@@ -1,0 +1,99 @@
+// The editor's command service (docs/ARCHITECTURE.md §4 "Applying an edit live", §5 "Command registry"): every UI
+// action that changes a level calls one of these. Each produces one History transaction of document changes and is
+// applied live to an attached World: intro moves through World::setIntroPlacement (the host moves the meshes in
+// Hooks::moved), everything else by publishing the project's overrides (formats::setUnitOverrides) and re-entering the
+// unit (World::reenterUnit). Undo / redo take the same path.
+#pragma once
+
+#include "edit/History.hpp"
+#include "edit/Key.hpp"
+#include "edit/Project.hpp"
+#include "game/Game.hpp"
+
+#include <glm/glm.hpp>
+
+#include <functional>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+namespace ou::edit {
+
+struct Transform {
+    glm::vec3 position{0}, rotation{0}, scale{1}; // unit frame; Euler radians, R = Rx * Ry * Rz
+};
+glm::mat4 toMatrix(const Transform& t);   // T * Rx * Ry * Rz * S
+Transform fromMatrix(const glm::mat4& m); // its inverse for such matrices
+
+struct Result {
+    bool ok = true;
+    std::string error;                 // why nothing changed (ok == false)
+    std::vector<std::string> warnings; // done, but worth telling (script references to a deleted intro, ...)
+    std::vector<Key> created;          // duplicate / create: the new instances
+};
+
+// The unit as the game data has it (formats::parseOriginalUnit), nullopt for an unknown unit.
+using OriginalUnits = std::function<std::optional<formats::Unit>(const std::string& unit)>;
+OriginalUnits originalUnits(const cdc::BigfileSet& bigfile); // cached per unit
+
+class Commands {
+public:
+    Commands(Project& project, History& history, OriginalUnits originals);
+
+    // The live target; null world = data only. `bigfile` publishes the overrides (formats::setUnitOverrides).
+    void attach(game::World* world, const cdc::BigfileSet* bigfile);
+    struct Hooks {
+        std::function<void(const std::string& unit, int32_t uid, const glm::mat4& world)> moved; // meshes "@intro <uid>"
+        std::function<void()> beforeReenter; // drop the host's cached unit scenes (World::reenterUnit follows)
+        std::function<void()> afterReenter;  // rebuild the render scene, the instance index
+        std::function<void(const std::string& unit)> unitDataChanged; // an IMF / light edit: re-decode that unit's scene
+    } hooks;
+
+    // Moves instances (intros, IMFs; lights take only the position). `mergeKey` != 0 folds successive calls (a gizmo
+    // drag) into one undo step; call endDrag() when the drag ends.
+    Result setTransform(std::span<const Key> keys, std::span<const Transform> transforms, uint64_t mergeKey = 0);
+    void endDrag();
+    // Sets one field of an instance's override record by JSON pointer below it: intros "objectId", "flags",
+    // "scale"; added intros the same plus "marker"; IMFs "matrix"; lights "values/radius", "values/color", "values/lit".
+    // Refused (nothing changes) when the result is not a valid document for the unit.
+    Result setProperty(const Key& key, std::string_view field, json value);
+    // New editor intros copying `keys` (intros only), moved by `offset`.
+    Result duplicate(std::span<const Key> keys, glm::vec3 offset = glm::vec3(0));
+    Result create(const std::string& unit, uint16_t objectId, const Transform& t);
+    // Retail intros get a tombstone ("deleted"); editor intros are removed. Warns about script objects whose functions
+    // name the intro (script::Object::links, from script::functionTargets) when a World is attached.
+    Result remove(std::span<const Key> keys);
+    // Editor metadata (the document's "editor" section; the game never reads it): "label", "tags" (array), "layer",
+    // "group", "locked" (bool: transform / property / remove refuse), "hidden" (bool: editor visibility). null clears.
+    Result setMeta(std::span<const Key> keys, std::string_view field, json value);
+    Result rename(const Key& key, std::string label) { return setMeta(std::span(&key, 1), "label", std::move(label)); }
+    json meta(const Key& key) const; // {} when none
+    bool locked(const Key& key) const;
+
+    bool undo() { return history_.undo(); }
+    bool redo() { return history_.redo(); }
+    // Publishes the overrides now (a drag publishes only at its end: setUnitOverrides re-reads the units' DRMs).
+    void flush();
+
+    // The current values: the unit with the project's overrides; an instance's transform there.
+    std::optional<formats::Unit> effectiveUnit(const std::string& unit) const;
+    std::optional<Transform> transform(const Key& key) const;
+
+private:
+    struct Builder;
+    Result commit(Builder& b, std::string label, uint64_t mergeKey);
+    void write(const Transaction& t, bool undo);
+    void live(const Transaction& t, bool undo);
+    void publish();
+    static std::pair<std::string, std::string> address(const Key& k); // document (section, key)
+
+    Project& project_;
+    History& history_;
+    OriginalUnits originals_;
+    game::World* world_ = nullptr;
+    const cdc::BigfileSet* bigfile_ = nullptr;
+    bool unpublished_ = false;
+};
+
+} // namespace ou::edit
