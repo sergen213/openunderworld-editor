@@ -17,11 +17,20 @@
 //     {"do": "set-property", "field": "objectId", "value": 12} (primary) | {"do": "set-meta", "field": "label", "value": "x"},
 //     {"do": "create", "objectId": 12, "position": [x, y, z], "unit": "..."} (unit frame; selects it),
 //     {"do": "duplicate"} | {"do": "delete"} | {"do": "undo"} | {"do": "redo"}     the registered commands
+//   Viewport (fractions of the viewport rectangle, 0..1 from its top-left; "mod": "shift" adds, "ctrl" toggles):
+//     {"do": "tool", "tool": "select|move|rotate|scale"} | {"do": "set-view", "local": true, "snapGrid": true, "grid": 100, ...},
+//     {"do": "click", "at": [0.5, 0.5] | "key": "unit/intro:12", "mod": ""}  (picking; nothing there clears),
+//     {"do": "box", "from": [fx, fy], "to": [fx, fy], "add": false},
+//     {"do": "gizmo", "translate": [x, y, z] | "rotate": [deg...] | "scale": [...], "steps": 1}  a gizmo drag over `steps`
+//       frames in the gizmo's axes (local / world per the toolbar), about the selection pivot: one merged transaction,
+//     {"do": "surface", "at": [fx, fy]} (a surface-snapped move released there) | {"do": "drop-to-surface"},
+//     {"do": "frame-all"} | {"do": "focus"} | {"do": "clear-selection"} | {"do": "bookmark", "store": 1 | "recall": 1}
 //     {"do": "toggle-panel", "panel": "Log", "open": false},                         open optional (= toggle)
 //     {"do": "play"} | {"do": "simulate"} | {"do": "pause"} | {"do": "step"} | {"do": "stop"},
-//     {"do": "mark"},                                                                  ticks.sinceMark counts from here
+//     {"do": "mark"},                                       ticks.sinceMark and scene.sinceMark (scene uploads) count from here
 //     {"do": "screenshot", "path": "out.ppm"},
-//     {"do": "mouse", "to": "viewport"} | {"do": "mouse", "button": "right", "down": true} | {"do": "mouse", "dx": 10,
+//     {"do": "mouse", "to": "viewport" | [fx, fy] | "gizmo-x" (with "pixels": 40 from its centre along
+//      that gizmo axis on screen, or "along": 40 from the mouse)} | {"do": "mouse", "button": "right", "down": true} | {"do": "mouse", "dx": 10,
 //      "dy": 0} | {"do": "mouse", "wheel": 1},                                       SDL events, as a user's
 
 //     {"expect": "mode", "eq": "edit"},                                               eq / ne / min / max
@@ -31,6 +40,8 @@
 // selection.distance (editor camera to the primary, -1 none),
 // palette (open), fps, panel.<Name>, frames
 // (editor frames drawn), ticks, ticks.sinceMark, ticks.sincePlay (0 after Stop restored the world), sceneMeshes, camera.x / camera.y / camera.z / camera.yawDeg / camera.speed, viewport.width / height.
+// Viewport probes: tool, gizmo (one is drawn), overlayLines, pick (what a click at the viewport centre meets:
+// "unit/kind:id", "surface", "none"), selection.key, selection.rotation.x|y|z (deg) / selection.scale.x|y|z.
 // Project probes: hiddenMeshes (meshes drawn at opacity 0: editor-hidden instances), project.open, project.dirty, project.name, project.problems (validation problems of the documents),
 // history.size / history.position, instances.count, selection.uid, selection.local.x|y|z (the primary's unit-frame
 // position in the project), instance.<unit/kind:id>.exists | .x|y|z (index world position) | .objectId | .category, world.object.<uid>.x|y|z

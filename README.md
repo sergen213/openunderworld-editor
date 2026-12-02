@@ -45,3 +45,5 @@ Original game data is read only and never written; the editor stores everything 
 
 * [Dear ImGui](https://github.com/ocornut/imgui) v1.93.1-docking by Omar Cornut and contributors, MIT license: the
   editor's UI, with its SDL3, Vulkan and OpenGL 3 backends.
+* [ImGuizmo](https://github.com/CedricGuillemet/ImGuizmo) by Cedric Guillemet and contributors, MIT license: the
+  viewport's translate / rotate / scale gizmo.

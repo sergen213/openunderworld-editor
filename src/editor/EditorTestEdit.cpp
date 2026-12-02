@@ -2,6 +2,7 @@
 // EditorContext and edit::Commands, the registered commands where one exists.
 #include <filesystem>
 
+#include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
 #include "editor/EditorApp.hpp"
@@ -94,9 +95,91 @@ std::optional<std::string> EditorApp::editStep(const std::string& d, const nlohm
         c.selection.select(r.created.front());
         return "";
     }
+    // ---- viewport ----
+    const auto at = [&](const nlohmann::json& f) { // a fraction of the viewport -> logical point
+        const auto& r = c.viewportRect;
+        return glm::vec2(r[0] + f[0].get<float>() * r[2], r[1] + f[1].get<float>() * r[3]);
+    };
+    const auto modOf = [&] { const std::string m = s.value("mod", ""); return m == "shift" ? 1 : m == "ctrl" ? 2 : 0; };
+    if (d == "tool") return c.commands.execute("view.tool-" + s.value("tool", std::string("move")), c);
+    if (d == "click") { // at a viewport fraction, or at an instance (its bounds' centre, else its origin) as the camera sees it
+        glm::vec2 p;
+        if (s.contains("at")) {
+            p = at(s["at"]);
+        } else {
+            c.refreshInstances();
+            const auto k = parseKey(s.value("key", std::string()));
+            const edit::Instance* in = k ? c.instances.find(*k) : nullptr;
+            if (!in) return "no instance " + s.value("key", std::string());
+            const glm::vec3 w = in->bounds ? ((*in->bounds)[0] + (*in->bounds)[1]) * 0.5f : glm::vec3(in->world[3]);
+            const auto sp = c.toScreen(w);
+            if (!sp) return std::string("the instance is behind the camera");
+            p = *sp;
+        }
+        c.clickSelect(p, modOf());
+        return "";
+    }
+    if (d == "box") return c.boxSelect(at(s["from"]), at(s["to"]), s.value("add", false)), "";
+    if (d == "gizmo") { // what a gizmo drag over `steps` frames does: translate / rotate (deg) / scale about the pivot
+        const auto pivot = c.gizmoMatrix();
+        if (!pivot) return std::string("nothing transformable selected");
+        glm::mat4 axes = *pivot; // the gizmo's frame without its scale
+        for (int i = 0; i < 3; ++i) axes[i] = glm::vec4(glm::normalize(glm::vec3(axes[i])), 0);
+        const int steps = std::max(1, s.value("steps", 1));
+        if (auto why = c.beginTransform(*pivot); !why.empty()) return why;
+        edit::Result r;
+        for (int i = 1; i <= steps && r.ok; ++i) {
+            const float f = float(i) / float(steps);
+            glm::mat4 local(1);
+            if (s.contains("translate")) local = glm::translate(local, vec3(s["translate"]) * f);
+            if (s.contains("rotate")) {
+                const glm::vec3 a = glm::radians(vec3(s["rotate"])) * f;
+                local = glm::rotate(local, a.x, {1, 0, 0}), local = glm::rotate(local, a.y, {0, 1, 0}), local = glm::rotate(local, a.z, {0, 0, 1});
+            }
+            if (s.contains("scale")) local = glm::scale(local, glm::mix(glm::vec3(1), vec3(s["scale"]), f));
+            glm::mat4 total = axes * local * glm::inverse(axes);
+            if (s.contains("translate") && c.view.snapGrid && c.view.grid > 0) { // as the gizmo snaps the pivot
+                const glm::vec3 q(total * (*pivot)[3]);
+                total = glm::translate(glm::mat4(1), glm::round(q / c.view.grid) * c.view.grid - q) * total;
+            }
+            r = c.updateTransform(total);
+        }
+        c.endTransform();
+        return r.ok ? "" : r.error;
+    }
+    if (d == "surface") { // a Move drag with surface snapping released over the viewport point
+        const auto pivot = c.gizmoMatrix();
+        if (!pivot) return std::string("nothing transformable selected");
+        if (auto why = c.beginTransform(*pivot); !why.empty()) return why;
+        const auto total = c.surfaceTotal(at(s["at"]));
+        const auto r = total ? c.updateTransform(*total) : edit::Result{false, "no surface there"};
+        c.endTransform();
+        return r.ok ? "" : r.error;
+    }
+    if (d == "bookmark") {
+        if (s.contains("store")) return c.commands.execute("view.bookmark-store-" + std::to_string(s["store"].get<int>()), c);
+        return c.commands.execute("view.bookmark-recall-" + std::to_string(s.value("recall", 1)), c);
+    }
+    if (d == "set-view") { // toolbar / Show menu values: {"field": value}
+        auto& v = c.view;
+        for (const auto& [k, val] : s.items()) {
+            if (k == "do") continue;
+            bool* b = k == "local" ? &v.local : k == "snapGrid" ? &v.snapGrid : k == "snapAngle" ? &v.snapAngle : k == "snapScale" ? &v.snapScale
+                    : k == "surface" ? &v.surface : k == "alignNormal" ? &v.alignNormal : k == "showMarkers" ? &v.showMarkers
+                    : k == "showTriggers" ? &v.showTriggers : k == "showLights" ? &v.showLights : k == "showWater" ? &v.showWater
+                    : k == "showPortals" ? &v.showPortals : nullptr;
+            float* f = k == "grid" ? &v.grid : k == "angle" ? &v.angle : k == "scaleStep" ? &v.scaleStep : nullptr;
+            if (b) *b = val.get<bool>();
+            else if (f) *f = val.get<float>();
+            else return "unknown view setting " + k;
+        }
+        return "";
+    }
     // the registered commands, as the menus / shortcuts run them
     static const std::map<std::string, std::string> kCommands{{"duplicate", "edit.duplicate"}, {"delete", "edit.delete"}, {"undo", "edit.undo"},
-                                                              {"redo", "edit.redo"}};
+                                                              {"redo", "edit.redo"},
+                                                              {"frame-all", "view.frame-all"}, {"drop-to-surface", "view.drop-to-surface"},
+                                                              {"focus", "edit.focus-selection"}, {"clear-selection", "edit.clear-selection"}};
     if (const auto it = kCommands.find(d); it != kCommands.end()) return c.commands.execute(it->second, c);
     return std::nullopt;
 }
@@ -104,6 +187,21 @@ std::optional<std::string> EditorApp::editStep(const std::string& d, const nlohm
 std::optional<nlohmann::json> EditorApp::editProbe(const std::string& name) {
     EditorContext& c = ctx_;
     if (name == "project.open") return c.project.has_value();
+    if (name == "pick") { // what a click at the viewport's centre meets: "unit/kind:id", "surface" (no instance), "none"
+        const auto& r = c.viewportRect;
+        const auto ray = c.rayAt({r[0] + r[2] / 2, r[1] + r[3] / 2});
+        const auto hit = ray ? c.pickRay(*ray) : std::nullopt;
+        return !hit ? "none" : hit->key ? hit->key->unit + "/" + hit->key->local() : "surface";
+    }
+    if (name == "tool") return std::array{"select", "move", "rotate", "scale"}[size_t(c.view.tool)];
+    if (name == "gizmo") // the viewport draws a gizmo for the selection
+        return c.mode != Mode::Play && c.view.tool != EditorContext::Tool::Select && c.editBlocked().empty() && c.gizmoMatrix().has_value();
+    if (name.starts_with("selection.rotation.") || name.starts_with("selection.scale.")) { // primary's, degrees / factor
+        if (!c.edits || !c.selection.primary()) return nullptr;
+        const auto t = c.edits->transform(*c.selection.primary());
+        if (!t) return nullptr;
+        return name[10] == 'r' ? axis(glm::degrees(t->rotation), name.substr(19)) : axis(t->scale, name.substr(16));
+    }
     if (name == "project.dirty") return c.dirty();
     if (name == "project.name") return c.project ? nlohmann::json(c.project->name()) : nlohmann::json();
     if (name == "history.size") return c.history.size();
@@ -123,6 +221,7 @@ std::optional<nlohmann::json> EditorApp::editProbe(const std::string& name) {
         const auto t = c.edits->transform(*c.selection.primary());
         return t ? axis(t->position, parts[2]) : nullptr;
     }
+    if (name == "selection.key") return c.selection.primary() ? nlohmann::json(c.selection.primary()->unit + "/" + c.selection.primary()->local()) : nlohmann::json();
     if (name == "selection.uid") return c.selection.primary() ? nlohmann::json(c.selection.primary()->id) : nlohmann::json(-1);
     // instance.<unit/kind:id>.exists | .x/.y/.z (the index's world position: the loader's view with the overrides)
     if (name.starts_with("instance.")) {

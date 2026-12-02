@@ -61,7 +61,7 @@ private:
     void drawProjectUi(); // ProjectUi.cpp
     void meshVisibility(render::FrameOptions& fo);
     void updateTitle();
-    void selectionLines(render::FrameOptions& fo);
+    void selectionLines(render::FrameOptions& fo); // overlays + selection (EditorContext::overlayLines)
     // EditorTestEdit.cpp: the project / edit steps and probes (nullopt: not one of them)
     std::optional<std::string> editStep(const std::string& d, const nlohmann::json& step);
     std::optional<nlohmann::json> editProbe(const std::string& name);
@@ -80,6 +80,9 @@ private:
 
     std::vector<render::DebugLine> lines_[2];
     std::vector<render::MeshOpacity> opacity_[2]; // editor-hidden instances' meshes (alternate frames' storage)
+    uint64_t markScene_ = 0;              // HostContext::sceneVersion at the editor test's last mark
+    std::optional<glm::vec2> testMouse_; // where the editor test's last mouse move put the pointer
+    size_t overlayLines_ = 0;
     size_t hiddenMeshes_ = 0;                      // of them, the last frame's
     std::string title_;                            // the window title set last
     std::string dialogDir_, dialogName_, dialogError_; // the New / Open Project dialog

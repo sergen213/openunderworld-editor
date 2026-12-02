@@ -12,7 +12,9 @@ const std::set<std::string> kCommands{"open-level", "wait-frames", "set-camera",
                                       "simulate",   "pause",       "step",       "stop",       "mark",         "screenshot", "mouse",
                                       "command",    "key",         "new-project", "open-project", "close-project", "save-project",
                                       "reload",     "select-key",  "set-transform", "set-property", "set-meta",  "create",
-                                      "duplicate",  "delete",      "undo",       "redo"};
+                                      "duplicate",  "delete",      "undo",       "redo",
+                                      "tool",       "click",       "box",        "gizmo",      "surface",   "bookmark",
+                                      "set-view",   "frame-all",   "drop-to-surface", "focus", "clear-selection"};
 const std::set<std::string> kOps{"eq", "ne", "min", "max"};
 
 [[noreturn]] void bad(size_t i, const std::string& why) { throw std::runtime_error("step " + std::to_string(i + 1) + ": " + why); }
@@ -78,6 +80,19 @@ EditorTest EditorTest::parse(const nlohmann::json& j) {
                 bad(i, d + " needs \"field\" and \"value\"");
             if (d == "create" && !(s.contains("objectId") && s["objectId"].is_number_integer())) bad(i, "create needs \"objectId\"");
             if (d == "create") requireVec3(s, "position", i);
+            const auto frac = [&](const char* k) {
+                if (!(s.contains(k) && s[k].is_array() && s[k].size() == 2 && s[k][0].is_number() && s[k][1].is_number()))
+                    bad(i, d + " needs \"" + k + "\": [fx, fy]");
+            };
+            if (d == "click" && !s.contains("key")) frac("at");
+            if (d == "box") frac("from"), frac("to");
+            if (d == "surface") frac("at");
+            if (d == "gizmo") {
+                if (!s.contains("translate") && !s.contains("rotate") && !s.contains("scale")) bad(i, "gizmo needs translate / rotate / scale");
+                for (const char* k : {"translate", "rotate", "scale"})
+                    if (s.contains(k)) requireVec3(s, k, i);
+            }
+            if (d == "bookmark" && !s.contains("store") && !s.contains("recall")) bad(i, "bookmark needs \"store\" or \"recall\": 1..9");
             if (d == "key" && !s.value("key", std::string()).size()) bad(i, "key needs \"key\" (e.g. \"Ctrl+Shift+P\")");
         }
         t.steps_.push_back(s);

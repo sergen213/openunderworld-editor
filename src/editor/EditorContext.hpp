@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -18,6 +19,7 @@
 #include <glm/glm.hpp>
 
 #include "app/game/EditorHooks.hpp"
+#include "edit/Picking.hpp"
 #include "edit/Commands.hpp"
 #include "edit/History.hpp"
 #include "edit/InstanceIndex.hpp"
@@ -76,12 +78,67 @@ struct EditorContext {
 
     bool resetLayout = false, showAbout = false, showMetrics = false;
 
+    // ---- viewport editing (ViewportTools.cpp) ----
+    enum class Tool : uint8_t { Select, Move, Rotate, Scale };
+    struct ViewportSettings { // the toolbar's and the Show menu's; persisted in the preferences (/viewport)
+        Tool tool = Tool::Move;
+        bool local = false; // gizmo axes: the primary's own (local) or the world's
+        bool snapGrid = false, snapAngle = false, snapScale = false;
+        float grid = 50, angle = 15, scaleStep = 0.1f;
+        bool surface = false, alignNormal = false; // Move drops onto the surface under the cursor (also while V is held)
+        bool showMarkers = true, showTriggers = false, showLights = true, showWater = false, showPortals = false;
+    } view;
+    render::Camera viewCamera; // the scene camera the last frame drew (picking, gizmo, box select)
+    // An open gizmo / test transform: the selection as it was when it began, each change applied to that.
+    struct TransformDrag {
+        std::vector<edit::Key> keys;
+        std::vector<glm::mat4> world;  // world matrix at the start (unit frame + unit offset)
+        std::vector<glm::vec3> offset; // the unit's offset (world = unit frame + offset)
+        std::vector<glm::mat4> box;    // where each one's index bounds were drawn at the start (selection highlight)
+        glm::mat4 pivot{1};            // the gizmo's matrix at the start (world)
+        uint64_t mergeKey = 0;
+    };
+    std::optional<TransformDrag> transformDrag;
+    glm::mat4 transformTotal{1}; // the open drag's world-space change (selection highlight follows it)
+
+    void loadViewSettings();
+    void saveViewSettings();
+    // The scene's rectangle in logical (ImGui) coordinates converted: window pixel of a logical point.
+    std::optional<edit::Ray> rayAt(glm::vec2 logical) const;
+    // Nearest pickable hit along the ray: collision and render meshes (editor-hidden meshes skipped, moved meshes where
+    // they are now), its instance resolved. `skip`: colliders of these uids are seen through (surface snapping).
+    std::optional<edit::PickHit> pickRay(const edit::Ray& ray, bool meshes = true, const std::set<int32_t>& skip = {}) const;
+    // Click at a logical point: select what is there (`mod`: 0 replace, 1 add (Shift), 2 toggle (Ctrl)); nothing there
+    // clears (replace only). Returns the key picked.
+    std::optional<edit::Key> clickSelect(glm::vec2 logical, int mod);
+    // Box select over the logical rectangle: instances whose world origin projects inside (`add`: keep the selection).
+    size_t boxSelect(glm::vec2 a, glm::vec2 b, bool add);
+    std::optional<glm::vec2> toScreen(glm::vec3 world) const; // logical point of a world position (nullopt: behind / off)
+    // The gizmo's matrix for the selection (nullopt: nothing transformable): primary's frame for one, the centroid
+    // (axes per `view.local`: the primary's rotation) for several.
+    std::optional<glm::mat4> gizmoMatrix() const;
+    // Transform drags: begin captures the selection (its error, "" = begun), update applies `total` (world space) to every
+    // captured instance as one merged transaction, end closes it.
+    std::string beginTransform(const glm::mat4& pivot);
+    edit::Result updateTransform(const glm::mat4& total);
+    void endTransform();
+    // Surface snapping: the change that moves the pivot onto the surface under `logical` (aligned to its normal when
+    // view.alignNormal), the selection seen through. nullopt: no surface there.
+    std::optional<glm::mat4> surfaceTotal(glm::vec2 logical) const;
+    edit::Result dropToSurface(); // every selected instance straight down onto the first surface below it
+    void frameAll();              // the camera sees every instance of the current unit
+    std::string storeBookmark(int n); // camera bookmark n (1..9) of the current unit in the project's settings
+    std::string recallBookmark(int n);
+    // Overlay and selection lines (world frame, RGBA8) for the frame.
+    void overlayLines(std::vector<render::DebugLine>& out) const;
+    bool settingsDirty = false; // project settings (bookmarks) changed since the last save
+
     // ---- project ----
     std::filesystem::path gameDir;     // --game-dir (projects may not live inside it); empty: unknown
     edit::OriginalUnits originals;     // the game data's own units (validation, effective values), cached
     bool recovered = false;            // documents replaced by their autosaves since the last save: unsaved
     double lastAutosave = 0;           // Notifications::now() of the last autosave (or open)
-    bool dragActive = false;           // a Details drag is in progress: its merged transaction is still growing
+    bool dragActive = false;           // a Details / gizmo drag is in progress: its merged transaction is still growing
     // A modal question (unsaved changes, recovery, rename, group name); `done` gets the button index pressed (the
     // last = cancel / closed) and the text field's value.
     struct Prompt {
@@ -94,7 +151,7 @@ struct EditorContext {
     enum class ProjectDialog : uint8_t { None, New, Open };
     ProjectDialog projectDialog = ProjectDialog::None;
 
-    bool dirty() const { return project && (history.dirty() || recovered); }
+    bool dirty() const { return project && (history.dirty() || recovered || settingsDirty); }
     std::string newProject(const std::filesystem::path& dir, std::string name); // "" = created and open
     std::string openProject(const std::filesystem::path& dir);                  // "" = open
     void closeProject();

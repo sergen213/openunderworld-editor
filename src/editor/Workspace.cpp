@@ -47,7 +47,8 @@ void EditorApp::drawUi() {
     ctx_.refreshInstances(); // panels read the index
     drawMenuBar();
     // keyboard shortcuts: never while typing into a field, nor while the game has the input (Play, viewport captured)
-    if (!ImGui::GetIO().WantTextInput && !(ctx_.mode == Mode::Play && ctx_.gameInput) &&
+    if (!ImGui::GetIO().WantTextInput && !(ctx_.mode == Mode::Play && ctx_.gameInput) && !ctx_.flying && // WASD/QE fly
+        !ctx_.orbiting &&
         !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel)) // nor under a dialog
         ctx_.commands.shortcuts(ctx_);
     drawToolbar();
@@ -123,6 +124,17 @@ void EditorApp::drawMenuBar() {
                       "edit.toggle-hidden", "edit.toggle-locked", nullptr, "edit.select-same-type", "edit.copy-key", "edit.clear-selection",
                       "edit.focus-selection"}))
         ImGui::EndMenu();
+    if (menu("View", {"view.tool-select", "view.tool-move", "view.tool-rotate", "view.tool-scale", "view.toggle-space", nullptr, "view.snap-grid",
+                      "view.snap-angle", "view.snap-scale", "view.surface-snap", "view.align-normal", nullptr, "view.frame-all",
+                      "edit.focus-selection", "view.drop-to-surface"})) {
+        if (ImGui::BeginMenu("Camera Bookmarks")) {
+            for (int n = 1; n <= 9; ++n) c.menuItem("view.bookmark-recall-" + std::to_string(n), ctx_);
+            ImGui::Separator();
+            for (int n = 1; n <= 9; ++n) c.menuItem("view.bookmark-store-" + std::to_string(n), ctx_);
+            ImGui::EndMenu();
+        }
+        ImGui::EndMenu();
+    }
     if (ImGui::BeginMenu("Window")) {
         for (const auto& p : ctx_.panels)
             if (p->closable()) c.menuItem("window." + p->id(), ctx_);
@@ -147,27 +159,49 @@ void EditorApp::drawToolbar() {
     c.button("edit.undo", ctx_), ImGui::SameLine();
     c.button("edit.redo", ctx_);
     ImGui::SameLine(0, 24);
+    c.button("view.tool-select", ctx_, "Select"), ImGui::SameLine(0, 2);
+    c.button("view.tool-move", ctx_, "Move"), ImGui::SameLine(0, 2);
+    c.button("view.tool-rotate", ctx_, "Rotate"), ImGui::SameLine(0, 2);
+    c.button("view.tool-scale", ctx_, "Scale"), ImGui::SameLine();
+    c.button("view.toggle-space", ctx_, ctx_.view.local ? "Local" : "World"), ImGui::SameLine(0, 12);
+    auto& v = ctx_.view;
+    bool changed = false;
+    const auto snapField = [&](const char* id, const char* cmd, float* value, float lo, float hi, const char* fmt) {
+        c.button(cmd, ctx_, id), ImGui::SameLine(0, 2);
+        ImGui::SetNextItemWidth(48);
+        ImGui::PushID(cmd);
+        changed |= ImGui::DragFloat("##v", value, lo, lo, hi, fmt, ImGuiSliderFlags_AlwaysClamp);
+        ImGui::PopID();
+        ImGui::SetItemTooltip("The step (the button turns snapping on or off).");
+        ImGui::SameLine();
+    };
+    snapField("Grid", "view.snap-grid", &v.grid, 1, 10000, "%.0f");
+    snapField("Angle", "view.snap-angle", &v.angle, 1, 180, "%.0f");
+    snapField("Scale##snap", "view.snap-scale", &v.scaleStep, 0.01f, 10, "%.2f");
+    c.button("view.surface-snap", ctx_, "Surface");
+    if (changed) ctx_.saveViewSettings();
+    ImGui::SameLine(0, 24);
     c.button("play.play", ctx_), ImGui::SameLine();
     c.button("play.simulate", ctx_), ImGui::SameLine();
     c.button("play.pause", ctx_, ctx_.paused ? "Resume" : "Pause"), ImGui::SameLine();
     c.button("play.step", ctx_), ImGui::SameLine();
     c.button("play.stop", ctx_);
     ImGui::SameLine(0, 24);
-    ImGui::SetNextItemWidth(90);
+    ImGui::SetNextItemWidth(60);
     char label[16];
     std::snprintf(label, sizeof label, "x%g", ctx_.timeScale);
-    if (ImGui::BeginCombo("Time scale", label)) {
+    if (ImGui::BeginCombo("##time", label)) {
         for (const double t : kTimeScales) {
             std::snprintf(label, sizeof label, "x%g", t);
             if (ImGui::Selectable(label, t == ctx_.timeScale)) ctx_.timeScale = t;
         }
         ImGui::EndCombo();
     }
-    ImGui::SetItemTooltip("Scales the frame time fed to the simulation clock; each tick stays 1/60 s.");
+    ImGui::SetItemTooltip("Time scale: scales the frame time fed to the simulation clock; each tick stays 1/60 s.");
     ImGui::SameLine(0, 24);
-    ImGui::SetNextItemWidth(160);
-    ImGui::SliderFloat("Camera speed", &ctx_.camera.speed, EditorCamera::kMinSpeed, EditorCamera::kMaxSpeed, "%.0f u/s", ImGuiSliderFlags_Logarithmic);
-    ImGui::SetItemTooltip("Fly speed (world units per second). The mouse wheel while holding the right button scales it; Shift = x4.");
+    ImGui::SetNextItemWidth(110);
+    ImGui::SliderFloat("##speed", &ctx_.camera.speed, EditorCamera::kMinSpeed, EditorCamera::kMaxSpeed, "%.0f u/s", ImGuiSliderFlags_Logarithmic);
+    ImGui::SetItemTooltip("Camera speed: fly speed (world units per second). The mouse wheel while holding the right button scales it; Shift = x4.");
     ImGui::End();
 }
 

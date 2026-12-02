@@ -107,7 +107,7 @@ void EditorContext::closeProject() {
     history.clear();
     history.setApplier({});
     project.reset();
-    recovered = false;
+    recovered = settingsDirty = false;
     formats::clearUnitOverrides();
     if (mode == Mode::Edit) reenter(); // else Stop's restore reloads it
     std::fprintf(stderr, "ou-editor: project closed\n");
@@ -123,7 +123,7 @@ bool EditorContext::saveProject() {
         return false;
     }
     history.markSaved();
-    recovered = false;
+    recovered = settingsDirty = false;
     notify.status("Saved " + project->name() + " (" + project->dir().string() + ")");
     std::fprintf(stderr, "ou-editor: project %s saved\n", project->name().c_str());
     return true;
@@ -162,7 +162,7 @@ bool EditorContext::report(const edit::Result& r) {
 }
 
 void EditorContext::settle() {
-    if (dragActive && !ImGui::IsAnyItemActive()) { // the drag's control was released: one transaction, published now
+    if (dragActive && !ImGui::IsAnyItemActive() && !transformDrag) { // the drag's control was released: one transaction, published now
         if (edits) edits->endDrag();
         dragActive = false;
     }

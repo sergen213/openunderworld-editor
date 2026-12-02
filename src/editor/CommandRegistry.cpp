@@ -74,7 +74,10 @@ void CommandRegistry::button(const std::string& id, EditorContext& ctx, const ch
     if (!c) return;
     const std::string why = blocked(id, ctx), keys = chordName(c->shortcut);
     ImGui::BeginDisabled(!why.empty());
+    const bool on = c->checked && c->checked(ctx); // a toggle that is on shows pressed
+    if (on) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
     const bool pressed = ImGui::Button(label ? label : c->label.c_str());
+    if (on) ImGui::PopStyleColor();
     ImGui::EndDisabled();
     const std::string tip = !why.empty() ? why : (c->labelOf ? c->labelOf(ctx) + "\n" : "") + c->tooltip + (keys.empty() ? "" : " (" + keys + ")");
     if (!tip.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_ForTooltip)) ImGui::SetTooltip("%s", tip.c_str());

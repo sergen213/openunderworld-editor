@@ -1,5 +1,6 @@
 // The editor's registered commands: every menu item, toolbar button, shortcut and palette entry runs one of these.
 #include <algorithm>
+#include <cctype>
 
 #include <imgui.h>
 
@@ -139,6 +140,51 @@ void EditorApp::registerCommands() {
                for (const auto& k : c.selection.keys()) all += k.unit + "/" + k.local() + "\n";
                ImGui::SetClipboardText(all.c_str());
            }});
+    // View: viewport tools (ViewportTools.cpp, panels/ViewportPanel.cpp)
+    using Tool = EditorContext::Tool;
+    const std::pair<Tool, const char*> tools[] = {{Tool::Select, "select"}, {Tool::Move, "move"}, {Tool::Rotate, "rotate"}, {Tool::Scale, "scale"}};
+    const ImGuiKey toolKeys[] = {ImGuiKey_Q, ImGuiKey_W, ImGuiKey_E, ImGuiKey_R};
+    const char* toolTips[] = {"Click and box selection only, no gizmo.", "Translate gizmo: arrows move along an axis, squares in a plane.",
+                              "Rotate gizmo: rings turn about an axis.", "Scale gizmo: along an axis, the centre scales uniformly."};
+    for (int i = 0; i < 4; ++i) {
+        std::string label = tools[i].second;
+        label[0] = char(std::toupper(label[0]));
+        r.add({std::string("view.tool-") + tools[i].second, label + " Tool", "View", toolKeys[i], toolTips[i], {},
+               [t = tools[i].first](EditorContext& c) { c.view.tool = t, c.saveViewSettings(); },
+               [t = tools[i].first](EditorContext& c) { return c.view.tool == t; }});
+    }
+    const auto toggle = [&](const char* id, const char* label, ImGuiKeyChord key, const char* tip, bool EditorContext::ViewportSettings::*field) {
+        r.add({id, label, "View", key, tip, {}, [field](EditorContext& c) { c.view.*field = !(c.view.*field), c.saveViewSettings(); },
+               [field](EditorContext& c) { return c.view.*field; }});
+    };
+    toggle("view.toggle-space", "Local Axes", ImGuiMod_Ctrl | ImGuiKey_GraveAccent, "Gizmo axes along the primary's own rotation (off: world axes).",
+           &EditorContext::ViewportSettings::local);
+    toggle("view.snap-grid", "Snap to Grid", ImGuiKey_None, "Move puts the pivot on the world grid (step beside the button).",
+           &EditorContext::ViewportSettings::snapGrid);
+    toggle("view.snap-angle", "Snap Rotation", ImGuiKey_None, "Rotate turns in steps of the angle beside the button (degrees).",
+           &EditorContext::ViewportSettings::snapAngle);
+    toggle("view.snap-scale", "Snap Scale", ImGuiKey_None, "Scale changes in steps of the value beside the button.", &EditorContext::ViewportSettings::snapScale);
+    toggle("view.surface-snap", "Surface Snapping", ImGuiKey_None, "Move drops the selection onto the surface under the cursor (also while V is held).",
+           &EditorContext::ViewportSettings::surface);
+    toggle("view.align-normal", "Align to Surface", ImGuiKey_None, "Surface snapping also turns the selection's up axis to the surface normal.",
+           &EditorContext::ViewportSettings::alignNormal);
+    r.add({"view.frame-all", "Frame All", "View", ImGuiKey_Home, "The camera sees every instance of the current unit.",
+           [](EditorContext& c) -> std::string { return c.flying ? "Not while flying (right mouse button held)." : ""; },
+           [](EditorContext& c) { c.frameAll(); }});
+    r.add({"view.drop-to-surface", "Drop to Surface", "View", ImGuiKey_End, "Each selected instance straight down onto the first surface below it.",
+           editing(anySelected), [](EditorContext& c) { c.report(c.dropToSurface()); }});
+    for (int n = 1; n <= 9; ++n) {
+        const std::string s = std::to_string(n);
+        const auto noProject = [](EditorContext& c) -> std::string { return c.project ? "" : "Bookmarks are saved in the project: open one first."; };
+        r.add({"view.bookmark-store-" + s, "Store Camera Bookmark " + s, "View", ImGuiMod_Ctrl | ImGuiKey(ImGuiKey_0 + n),
+               "Saves the camera for this unit in the project.", noProject, [n](EditorContext& c) {
+                   if (const auto why = c.storeBookmark(n); !why.empty()) c.notify.error(why);
+               }});
+        r.add({"view.bookmark-recall-" + s, "Camera Bookmark " + s, "View", ImGuiKey(ImGuiKey_0 + n), "Moves the camera to the stored bookmark.",
+               noProject, [n](EditorContext& c) {
+                   if (const auto why = c.recallBookmark(n); !why.empty()) c.notify.error(why);
+               }});
+    }
     // Window
     for (const auto& p : ctx_.panels) {
         if (!p->closable()) continue;

@@ -86,6 +86,7 @@ bool EditorApp::start(app::HostContext& host) {
     for (const auto& p : ctx_.panels)
         if (p->closable()) p->visible = ctx_.prefs.get("/panels/" + p->id(), p->visible);
     ctx_.camera.speed = std::clamp(ctx_.prefs.get("/cameraSpeed", ctx_.camera.speed), EditorCamera::kMinSpeed, EditorCamera::kMaxSpeed);
+    ctx_.loadViewSettings();
     ctx_.timeScale = std::clamp(ctx_.prefs.get("/timeScale", ctx_.timeScale), 0.125, 4.0);
     if (!initBackends()) { // nothing of the UI stays (the renderer goes right after)
         ImGui::DestroyContext();
@@ -188,6 +189,7 @@ void EditorApp::shutdown() {
     formats::clearUnitOverrides();
     for (const auto& p : ctx_.panels)
         if (p->closable()) ctx_.prefs.set("/panels/" + p->id(), p->visible);
+    ctx_.saveViewSettings();
     ctx_.prefs.set("/cameraSpeed", ctx_.camera.speed), ctx_.prefs.set("/timeScale", ctx_.timeScale);
     ctx_.prefs.save();
     ImGui::SaveIniSettingsToDisk(iniPath_.c_str());
@@ -274,6 +276,7 @@ void EditorApp::camera(render::Camera& cam) {
     }
     mouseDelta_ = {}, wheel_ = 0;
     cam = c.camera(cam);
+    ctx_.viewCamera = cam;
 }
 
 void EditorApp::frame(render::FrameOptions& fo, bool loading) {
@@ -346,24 +349,13 @@ void EditorApp::updateTitle() {
 }
 
 void EditorApp::selectionLines(render::FrameOptions& fo) {
-    if (ctx_.selection.keys().empty()) return;
+    if (ctx_.mode == Mode::Play) return;
     auto& lines = lines_[ctx_.frames & 1]; // the GL backend caches line uploads by pointer and size: alternate buffers
     lines.assign(fo.debugLines.begin(), fo.debugLines.end());
-    const uint32_t colors[3] = {0xFF4040FFu, 0xFF40FF40u, 0xFFFF6040u}; // RGBA8 little-endian: red, green, blue axes
-    for (const edit::Key& k : ctx_.selection.keys()) {
-        const auto at = ctx_.position(k);
-        if (!at) continue;
-        const glm::vec3 p = *at;
-        const float r = &k == ctx_.selection.primary() ? 150.0f : 90.0f; // the primary's cross is the big one
-        for (int a = 0; a < 3; ++a) {
-            glm::vec3 d(0);
-            d[a] = r;
-            lines.push_back({{p.x - d.x, p.y - d.y, p.z - d.z}, {p.x + d.x, p.y + d.y, p.z + d.z}, colors[a]});
-        }
-    }
-    fo.debugLines = lines;
+    ctx_.overlayLines(lines);
+    overlayLines_ = lines.size() - fo.debugLines.size();
+    if (overlayLines_) fo.debugLines = lines;
 }
-
 // ------------------------------------------------------------------------------------------------------------ test host
 
 std::optional<nlohmann::json> EditorApp::probe(const std::string& name) {
@@ -382,11 +374,13 @@ std::optional<nlohmann::json> EditorApp::probe(const std::string& name) {
         return at ? glm::distance(*at, ctx_.camera.position) : -1.0f;
     }
     if (name == "palette") return ctx_.commands.paletteOpen();
+    if (name == "overlayLines") return overlayLines_; // overlay + selection lines the last frame drew
     if (name == "hiddenMeshes") return hiddenMeshes_; // meshes the last frame drew at opacity 0 (editor-hidden instances)
     if (name == "fps") return ImGui::GetIO().Framerate; // Dear ImGui's moving average over the last 60 frames
     if (name == "frames") return ctx_.frames;
     if (name == "ticks") return w.ticks();
     if (name == "ticks.sinceMark") return w.ticks() - ctx_.markTicks;
+    if (name == "scene.sinceMark") return ctx_.host->sceneVersion - markScene_; // render scene uploads since the last mark
     if (name == "ticks.sincePlay") return int64_t(w.ticks()) - int64_t(ctx_.playTicks); // 0 after Stop: restored
     if (name == "sceneMeshes") return ctx_.host->scene->meshes.size();
     if (name == "camera.x") return ctx_.camera.position.x;
@@ -438,17 +432,35 @@ std::string EditorApp::run(const nlohmann::json& s) {
         if (ctx_.mode == Mode::Edit) return "not playing";
         ctx_.stop();
     } else if (d == "mark") {
-        ctx_.markTicks = ctx_.host->world->ticks();
+        ctx_.markTicks = ctx_.host->world->ticks(), markScene_ = ctx_.host->sceneVersion;
     } else if (d == "mouse") { // real SDL events into the queue: the next frame's poll takes them through event()
         SDL_Event e{};
         const SDL_WindowID id = SDL_GetWindowID(ctx_.host->window);
         float mx = 0, my = 0;
         SDL_GetMouseState(&mx, &my);
+        if (testMouse_) mx = testMouse_->x, my = testMouse_->y; // the queue may not have reached SDL's state yet
         const auto& vr = ctx_.viewportRect;
-        if (s.value("to", "") == "viewport") { // the viewport's centre (hovered from the next frame on)
+        if (s.contains("to")) { // the viewport's centre, a fraction of it, or a point `pixels` along a gizmo axis
+            glm::vec2 to{vr[0] + vr[2] / 2, vr[1] + vr[3] / 2};
+            if (s["to"].is_array()) {
+                to = {vr[0] + s["to"][0].get<float>() * vr[2], vr[1] + s["to"][1].get<float>() * vr[3]};
+            } else if (const std::string t = s["to"]; t.starts_with("gizmo-")) {
+                const auto m = ctx_.gizmoMatrix();
+                if (!m || t.size() != 7 || t[6] < 'x' || t[6] > 'z') return "no gizmo axis " + t;
+                glm::vec3 axis = glm::normalize(glm::vec3((*m)[t[6] - 'x']));
+                if (!ctx_.view.local) axis = glm::vec3(0), axis[t[6] - 'x'] = 1;
+                const auto p0 = ctx_.toScreen(glm::vec3((*m)[3])), p1 = ctx_.toScreen(glm::vec3((*m)[3]) + axis * 10.0f);
+                if (!p0 || !p1) return std::string("the gizmo is off screen");
+                const glm::vec2 dir = glm::normalize(*p1 - *p0);
+                // "pixels": that far from the gizmo's centre; "along": that far from the mouse (a drag along the axis)
+                to = s.contains("along") ? glm::vec2(mx, my) + dir * s["along"].get<float>() : *p0 + dir * s.value("pixels", 40.0f);
+            } else if (t != "viewport") {
+                return "unknown mouse target " + t;
+            }
             e.type = SDL_EVENT_MOUSE_MOTION, e.motion.windowID = id;
-            e.motion.x = vr[0] + vr[2] / 2, e.motion.y = vr[1] + vr[3] / 2;
+            e.motion.x = to.x, e.motion.y = to.y;
             e.motion.xrel = e.motion.x - mx, e.motion.yrel = e.motion.y - my;
+            testMouse_ = to;
         } else if (s.contains("button")) {
             const std::string b = s["button"];
             e.type = s.value("down", true) ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
