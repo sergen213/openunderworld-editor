@@ -47,7 +47,9 @@ void EditorApp::drawUi() {
     ctx_.refreshInstances(); // panels read the index
     drawMenuBar();
     // keyboard shortcuts: never while typing into a field, nor while the game has the input (Play, viewport captured)
-    if (!ImGui::GetIO().WantTextInput && !(ctx_.mode == Mode::Play && ctx_.gameInput)) ctx_.commands.shortcuts(ctx_);
+    if (!ImGui::GetIO().WantTextInput && !(ctx_.mode == Mode::Play && ctx_.gameInput) &&
+        !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel)) // nor under a dialog
+        ctx_.commands.shortcuts(ctx_);
     drawToolbar();
     drawStatusBar();
     const ImGuiID dock = ImGui::GetID("OUEditorDockSpace");
@@ -57,11 +59,22 @@ void EditorApp::drawUi() {
     ImGui::PushStyleColor(ImGuiCol_WindowBg, IM_COL32(0, 0, 0, 0));
     ImGui::DockSpaceOverViewport(dock, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
     ImGui::PopStyleColor();
-    for (const auto& p : ctx_.panels)
-        if (p->visible) p->draw(ctx_);
+    for (const auto& p : ctx_.panels) {
+        if (!p->visible) continue;
+        // A panel imgui.ini does not know yet (added in a later version): docked with a panel of its default slot.
+        for (const auto& q : ctx_.panels)
+            if (q != p && q->slot() == p->slot())
+                if (const ImGuiWindow* w = ImGui::FindWindowByName(q->id().c_str()); w && w->DockId) {
+                    ImGui::SetNextWindowDockID(w->DockId, ImGuiCond_FirstUseEver);
+                    break;
+                }
+        p->draw(ctx_);
+    }
     if (ctx_.showAbout) drawAbout();
     if (ctx_.showMetrics) ImGui::ShowMetricsWindow(&ctx_.showMetrics);
     ctx_.commands.drawPalette(ctx_);
+    drawProjectUi();
+    ctx_.settle();
 }
 
 void EditorApp::buildDefaultLayout(unsigned dock) {
@@ -91,8 +104,25 @@ void EditorApp::drawMenuBar() {
         for (const char* id : ids) id ? c.menuItem(id, ctx_) : ImGui::Separator();
         return true;
     };
-    if (menu("File", {"file.open-level", "file.reload-level", nullptr, "file.screenshot", nullptr, "file.exit"})) ImGui::EndMenu();
-    if (menu("Edit", {"edit.clear-selection", "edit.focus-selection"})) ImGui::EndMenu();
+    if (menu("File", {"file.new-project", "file.open-project"})) {
+        const auto recent = ctx_.recentProjects();
+        if (ImGui::BeginMenu("Recent Projects", !recent.empty() && ctx_.mode == Mode::Edit)) {
+            for (const auto& dir : recent)
+                if (ImGui::MenuItem(dir.c_str()))
+                    ctx_.confirmDiscard("opening another project", [dir](EditorContext& x) {
+                        if (const auto why = x.openProject(dir); !why.empty()) x.notify.error(why);
+                    });
+            ImGui::EndMenu();
+        }
+        for (const char* id : std::initializer_list<const char*>{"file.save", "file.save-all", "file.close-project", nullptr, "file.open-level", "file.reload-level", nullptr,
+                               "file.screenshot", nullptr, "file.exit"})
+            id ? c.menuItem(id, ctx_) : ImGui::Separator();
+        ImGui::EndMenu();
+    }
+    if (menu("Edit", {"edit.undo", "edit.redo", nullptr, "edit.duplicate", "edit.delete", "edit.rename", "edit.group", "edit.ungroup",
+                      "edit.toggle-hidden", "edit.toggle-locked", nullptr, "edit.select-same-type", "edit.copy-key", "edit.clear-selection",
+                      "edit.focus-selection"}))
+        ImGui::EndMenu();
     if (ImGui::BeginMenu("Window")) {
         for (const auto& p : ctx_.panels)
             if (p->closable()) c.menuItem("window." + p->id(), ctx_);
@@ -113,6 +143,10 @@ void EditorApp::drawToolbar() {
         return;
     }
     CommandRegistry& c = ctx_.commands;
+    c.button("file.save", ctx_), ImGui::SameLine();
+    c.button("edit.undo", ctx_), ImGui::SameLine();
+    c.button("edit.redo", ctx_);
+    ImGui::SameLine(0, 24);
     c.button("play.play", ctx_), ImGui::SameLine();
     c.button("play.simulate", ctx_), ImGui::SameLine();
     c.button("play.pause", ctx_, ctx_.paused ? "Resume" : "Pause"), ImGui::SameLine();
@@ -147,6 +181,9 @@ void EditorApp::drawStatusBar() {
         const char* mode = ctx_.mode == Mode::Edit ? "EDIT" : ctx_.mode == Mode::Play ? "PLAY" : "SIMULATE";
         const ImVec4 colour = ctx_.mode == Mode::Edit ? ImVec4(0.7f, 0.7f, 0.7f, 1) : ImVec4(0.35f, 0.85f, 0.35f, 1);
         ImGui::TextColored(colour, "%s%s", mode, ctx_.paused ? " (paused)" : "");
+        ImGui::Separator();
+        if (ctx_.project) ImGui::Text("%s%s", ctx_.project->name().c_str(), ctx_.dirty() ? "*" : "");
+        else ImGui::TextDisabled("no project");
         const auto& w = *ctx_.host->world;
         const app::HostContext& h = *ctx_.host;
         ImGui::Separator();

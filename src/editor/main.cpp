@@ -1,6 +1,7 @@
 // ou-editor: ou-game's host loop (app::gameMain) with the editor's hooks. Takes every ou-game flag, plus
 // --editor-test FILE.json (EditorTest.hpp). Without --level / --chapter / --load / --cine it opens chapter 0's unit.
 #include <cstdio>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -13,6 +14,7 @@
 int main(int argc, char** argv) {
     std::vector<std::string> args{argv[0]};
     std::optional<std::string> testFile;
+    std::filesystem::path gameDir;
     bool entry = false;
     for (int i = 1; i < argc; ++i) {
         const std::string_view a = argv[i];
@@ -20,6 +22,7 @@ int main(int argc, char** argv) {
             testFile = argv[++i];
             continue;
         }
+        if (a == "--game-dir" && i + 1 < argc) gameDir = std::filesystem::absolute(argv[i + 1]);
         if (a == "--editor") continue; // ou-game --editor forwards it stripped; harmless if repeated
         entry = entry || a == "--level" || a == "--chapter" || a == "--load" || a == "--cine";
         args.emplace_back(a);
@@ -39,7 +42,7 @@ int main(int argc, char** argv) {
     const bool captured = log.start();
     int code = 0;
     {
-        ou::editor::EditorApp app(captured ? &log : nullptr, std::move(test));
+        ou::editor::EditorApp app(captured ? &log : nullptr, std::move(test), gameDir);
         std::vector<char*> cargs;
         for (auto& s : args) cargs.push_back(s.data());
         code = ou::app::gameMain(int(cargs.size()), cargs.data(), &app);

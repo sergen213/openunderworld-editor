@@ -10,7 +10,9 @@ namespace {
 
 const std::set<std::string> kCommands{"open-level", "wait-frames", "set-camera", "select-uid", "toggle-panel", "play",
                                       "simulate",   "pause",       "step",       "stop",       "mark",         "screenshot", "mouse",
-                                      "command",    "key"};
+                                      "command",    "key",         "new-project", "open-project", "close-project", "save-project",
+                                      "reload",     "select-key",  "set-transform", "set-property", "set-meta",  "create",
+                                      "duplicate",  "delete",      "undo",       "redo"};
 const std::set<std::string> kOps{"eq", "ne", "min", "max"};
 
 [[noreturn]] void bad(size_t i, const std::string& why) { throw std::runtime_error("step " + std::to_string(i + 1) + ": " + why); }
@@ -64,6 +66,18 @@ EditorTest EditorTest::parse(const nlohmann::json& j) {
             if (d == "toggle-panel" && !s.value("panel", std::string()).size()) bad(i, "toggle-panel needs \"panel\"");
             if (d == "screenshot" && !s.value("path", std::string()).size()) bad(i, "screenshot needs \"path\"");
             if (d == "command" && !s.value("id", std::string()).size()) bad(i, "command needs \"id\"");
+            if ((d == "new-project" || d == "open-project") && !s.value("path", std::string()).size()) bad(i, d + " needs \"path\"");
+            if (d == "select-key" && !s.value("key", std::string()).size()) bad(i, "select-key needs \"key\" (unit/kind:id)");
+            if (d == "set-transform") {
+                if (!s.contains("position") && !s.contains("offset") && !s.contains("rotation") && !s.contains("scale"))
+                    bad(i, "set-transform needs position / offset / rotation / scale");
+                for (const char* k : {"position", "offset", "rotation", "scale"})
+                    if (s.contains(k)) requireVec3(s, k, i);
+            }
+            if ((d == "set-property" || d == "set-meta") && (!s.value("field", std::string()).size() || !s.contains("value")))
+                bad(i, d + " needs \"field\" and \"value\"");
+            if (d == "create" && !(s.contains("objectId") && s["objectId"].is_number_integer())) bad(i, "create needs \"objectId\"");
+            if (d == "create") requireVec3(s, "position", i);
             if (d == "key" && !s.value("key", std::string()).size()) bad(i, "key needs \"key\" (e.g. \"Ctrl+Shift+P\")");
         }
         t.steps_.push_back(s);

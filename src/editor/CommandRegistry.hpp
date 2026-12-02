@@ -23,6 +23,8 @@ struct Command {
     std::function<std::string(EditorContext&)> disabled;
     std::function<void(EditorContext&)> run;
     std::function<bool(EditorContext&)> checked; // a toggle's state (menus show a check mark); null = not a toggle
+    ImGuiKeyChord shortcut2 = ImGuiKey_None;     // a second chord (Redo: Ctrl+Y and Ctrl+Shift+Z)
+    std::function<std::string(EditorContext&)> labelOf; // the label now ("Undo Move intro:12"); null = `label`
 };
 
 class CommandRegistry {
@@ -49,6 +51,7 @@ public:
     bool paletteOpen() const { return paletteOpen_; }
 
     static std::string chordName(ImGuiKeyChord chord); // "Ctrl+Shift+P"; "" for none
+    static std::string labelNow(const Command& c, EditorContext& ctx) { return c.labelOf ? c.labelOf(ctx) : c.label; }
     // The palette's match: every space-separated word of `filter` in "category: label" (case-insensitive).
     static bool matches(const Command& c, const std::string& filter);
 

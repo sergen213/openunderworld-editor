@@ -51,16 +51,36 @@ private:
         if (!open.empty()) ctx.openLevel(open);
     }
 
-    void types(const EditorContext& ctx) {
-        ImGui::TextDisabled("objectlist.txt: %zu object types (read-only).", ctx.objectList.size());
+    void types(EditorContext& ctx) {
+        ImGui::TextDisabled("objectlist.txt: %zu object types. Double-click (or right-click) places one at the camera's pivot.", ctx.objectList.size());
         if (!ImGui::BeginTable("##types", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY)) return;
         ImGui::TableSetupColumn("Id", ImGuiTableColumnFlags_WidthFixed, 60), ImGui::TableSetupColumn("Name"), ImGui::TableHeadersRow();
         for (const auto& [id, name] : ctx.objectList) {
             if (!matches(name, filter_)) continue;
-            ImGui::TableNextRow(), ImGui::TableNextColumn(), ImGui::Text("%u", unsigned(id));
+            ImGui::TableNextRow(), ImGui::TableNextColumn();
+            ImGui::PushID(int(id));
+            const std::string label = std::to_string(id);
+            bool place = ImGui::Selectable(label.c_str(), false, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick) &&
+                         ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
+            if (ImGui::BeginPopupContextItem("##place")) {
+                const std::string why = ctx.editBlocked();
+                if (ImGui::MenuItem("Place at the camera's pivot", nullptr, false, why.empty())) place = true;
+                if (!why.empty()) ImGui::SetItemTooltip("%s", why.c_str());
+                ImGui::EndPopup();
+            }
+            ImGui::PopID();
             ImGui::TableNextColumn(), ImGui::TextUnformatted(name.c_str());
+            if (place) placeAtCamera(ctx, id);
         }
         ImGui::EndTable();
+    }
+
+    // A new editor instance of `type` in the current unit, at the editor camera's orbit pivot.
+    static void placeAtCamera(EditorContext& ctx, uint16_t type) {
+        if (const std::string why = ctx.editBlocked(); !why.empty()) return ctx.notify.warn(why);
+        const auto& u = ctx.host->world->currentUnit();
+        const auto r = ctx.edits->create(u.data.name, type, {ctx.camera.pivot() - u.offset, glm::vec3(0), glm::vec3(1)});
+        if (ctx.report(r) && !r.created.empty()) ctx.selection.select(r.created.front());
     }
 
     std::string filter_;

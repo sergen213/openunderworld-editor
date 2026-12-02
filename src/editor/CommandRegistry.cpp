@@ -62,7 +62,8 @@ void CommandRegistry::menuItem(const std::string& id, EditorContext& ctx) {
     const Command* c = find(id);
     if (!c) return;
     const std::string why = blocked(id, ctx), keys = chordName(c->shortcut);
-    if (ImGui::MenuItem(c->label.c_str(), keys.empty() ? nullptr : keys.c_str(), c->checked && c->checked(ctx), why.empty()))
+    const std::string label = labelNow(*c, ctx) + "##" + id;
+    if (ImGui::MenuItem(label.c_str(), keys.empty() ? nullptr : keys.c_str(), c->checked && c->checked(ctx), why.empty()))
         execute(id, ctx);
     if (!why.empty()) ImGui::SetItemTooltip("%s", why.c_str());
     else if (!c->tooltip.empty()) ImGui::SetItemTooltip("%s", c->tooltip.c_str());
@@ -75,7 +76,7 @@ void CommandRegistry::button(const std::string& id, EditorContext& ctx, const ch
     ImGui::BeginDisabled(!why.empty());
     const bool pressed = ImGui::Button(label ? label : c->label.c_str());
     ImGui::EndDisabled();
-    const std::string tip = !why.empty() ? why : c->tooltip + (keys.empty() ? "" : " (" + keys + ")");
+    const std::string tip = !why.empty() ? why : (c->labelOf ? c->labelOf(ctx) + "\n" : "") + c->tooltip + (keys.empty() ? "" : " (" + keys + ")");
     if (!tip.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_ForTooltip)) ImGui::SetTooltip("%s", tip.c_str());
     if (pressed) execute(id, ctx);
 }
@@ -83,7 +84,8 @@ void CommandRegistry::button(const std::string& id, EditorContext& ctx, const ch
 void CommandRegistry::shortcuts(EditorContext& ctx) {
     std::vector<std::string> due; // collected first: a command's run may change the registry
     for (const Command& c : commands_)
-        if (c.shortcut != ImGuiKey_None && ImGui::IsKeyChordPressed(c.shortcut)) due.push_back(c.id);
+        if ((c.shortcut != ImGuiKey_None && ImGui::IsKeyChordPressed(c.shortcut)) || (c.shortcut2 != ImGuiKey_None && ImGui::IsKeyChordPressed(c.shortcut2)))
+            due.push_back(c.id);
     for (const auto& id : due) execute(id, ctx);
 }
 
@@ -110,7 +112,7 @@ void CommandRegistry::drawPalette(EditorContext& ctx) {
         for (int i = 0; i < int(shown.size()); ++i) {
             const Command& c = *shown[size_t(i)];
             const std::string why = blocked(c.id, ctx), keys = chordName(c.shortcut);
-            const std::string label = c.category + ": " + c.label + "##" + c.id;
+            const std::string label = c.category + ": " + labelNow(c, ctx) + "##" + c.id;
             ImGui::BeginDisabled(!why.empty());
             if (ImGui::Selectable(label.c_str(), i == paletteIndex_)) run = c.id;
             ImGui::EndDisabled();

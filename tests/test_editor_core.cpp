@@ -1,6 +1,10 @@
 // The editor core's services without a window: selection, command registry, notifications.
 #include <gtest/gtest.h>
 
+#include <unistd.h>
+
+#include <filesystem>
+
 #include "editor/EditorContext.hpp"
 
 using namespace ou::editor;
@@ -99,4 +103,29 @@ TEST(Notifications, ToastsExpireAndCap) {
     n.status("saved", 10);
     EXPECT_EQ(n.status(Notifications::now()), "saved");
     EXPECT_EQ(n.status(Notifications::now() + 11), "");
+}
+
+TEST(EditorContext, UnsavedChangesAreNeverDiscardedSilently) {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / ("ou-editor-core-" + std::to_string(::getpid()));
+    fs::remove_all(dir);
+    EditorContext ctx;
+    int ran = 0;
+    ctx.confirmDiscard("closing", [&](EditorContext&) { ++ran; });
+    EXPECT_EQ(ran, 1) << "no project: nothing to lose";
+    ctx.project.emplace(ou::edit::Project::create(dir, "T", "/nonexistent-game"));
+    ctx.confirmDiscard("closing", [&](EditorContext&) { ++ran; });
+    EXPECT_EQ(ran, 2) << "clean project";
+    ctx.history.push({"Move", {{"u", "intros", "1", nullptr, {{"position", {1, 2, 3}}}}}});
+    ASSERT_TRUE(ctx.dirty());
+    ctx.confirmDiscard("closing", [&](EditorContext&) { ++ran; });
+    EXPECT_EQ(ran, 2) << "asked first";
+    ASSERT_TRUE(ctx.prompt);
+    auto cancel = *ctx.prompt;
+    cancel.done(ctx, 2, ""); // Cancel
+    EXPECT_EQ(ran, 2);
+    cancel.done(ctx, 1, ""); // Discard
+    EXPECT_EQ(ran, 3);
+    ctx.project.reset();
+    fs::remove_all(dir);
 }

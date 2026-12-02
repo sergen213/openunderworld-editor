@@ -9,6 +9,14 @@
 //     {"do": "select-uid", "uid": 1234, "toggle": true},                             toggle optional (Ctrl+click)
 //     {"do": "command", "id": "play.simulate"},                                       a registered command, as a menu runs it
 //     {"do": "key", "key": "Ctrl+Shift+P"},                                           a key chord as SDL events
+//   Projects and edits (EditorTestEdit.cpp; paths relative to the working directory):
+//     {"do": "new-project", "path": "proj", "name": "N"} | {"do": "open-project", "path": "proj", "discard": false} |
+//     {"do": "close-project", "discard": false} | {"do": "save-project"} | {"do": "reload"} (the current unit again),
+//     {"do": "select-key", "key": "l2_cliffclimb/intro:3831", "toggle": false},
+//     {"do": "set-transform", "offset": [x, y, z] | "position": [...] | "rotation": [deg...] | "scale": [...]},  selection
+//     {"do": "set-property", "field": "objectId", "value": 12} (primary) | {"do": "set-meta", "field": "label", "value": "x"},
+//     {"do": "create", "objectId": 12, "position": [x, y, z], "unit": "..."} (unit frame; selects it),
+//     {"do": "duplicate"} | {"do": "delete"} | {"do": "undo"} | {"do": "redo"}     the registered commands
 //     {"do": "toggle-panel", "panel": "Log", "open": false},                         open optional (= toggle)
 //     {"do": "play"} | {"do": "simulate"} | {"do": "pause"} | {"do": "step"} | {"do": "stop"},
 //     {"do": "mark"},                                                                  ticks.sinceMark counts from here
@@ -23,6 +31,11 @@
 // selection.distance (editor camera to the primary, -1 none),
 // palette (open), fps, panel.<Name>, frames
 // (editor frames drawn), ticks, ticks.sinceMark, ticks.sincePlay (0 after Stop restored the world), sceneMeshes, camera.x / camera.y / camera.z / camera.yawDeg / camera.speed, viewport.width / height.
+// Project probes: hiddenMeshes (meshes drawn at opacity 0: editor-hidden instances), project.open, project.dirty, project.name, project.problems (validation problems of the documents),
+// history.size / history.position, instances.count, selection.uid, selection.local.x|y|z (the primary's unit-frame
+// position in the project), instance.<unit/kind:id>.exists | .x|y|z (index world position) | .objectId | .category, world.object.<uid>.x|y|z
+// (the live script object), saved.<unit>.added, saved.<unit>.intro.<uid>.x|y|z|deleted|objectId (formats::loadOverrides
+// of the saved levels/).
 // Each step takes one frame; wait-frames N takes N.
 #pragma once
 

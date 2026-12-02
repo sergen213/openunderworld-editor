@@ -12,6 +12,7 @@
 #include <vulkan/vulkan.h>
 
 #include "formats/Formats.hpp"
+#include "formats/Overrides.hpp"
 
 namespace ou::editor {
 namespace {
@@ -52,14 +53,15 @@ std::string pushKey(SDL_WindowID window, const std::string& chord) {
 
 } // namespace
 
-EditorApp::EditorApp(LogCapture* log, std::optional<EditorTest> test) : test_(std::move(test)) {
-    ctx_.log = log;
+EditorApp::EditorApp(LogCapture* log, std::optional<EditorTest> test, std::filesystem::path gameDir) : test_(std::move(test)) {
+    ctx_.log = log, ctx_.gameDir = std::move(gameDir);
     ctx_.panels.push_back(makeViewportPanel());
     ctx_.panels.push_back(makeOutlinerPanel());
     ctx_.panels.push_back(makeDetailsPanel());
     ctx_.panels.push_back(makeContentBrowserPanel());
     ctx_.panels.push_back(makeLogPanel());
     ctx_.panels.push_back(makeWorldSettingsPanel());
+    ctx_.panels.push_back(makeHistoryPanel());
     registerCommands();
 }
 EditorApp::~EditorApp() { shutdown(); }
@@ -90,6 +92,7 @@ bool EditorApp::start(app::HostContext& host) {
         return false;
     }
     imguiReady_ = true;
+    ctx_.originals = edit::originalUnits(*host.bigfile);
     if (const auto list = host.bigfile->read("\\tr8\\pc-w\\objectlist.txt"))
         ctx_.objectList = formats::parseObjectList({reinterpret_cast<const char*>(list->data()), list->size()});
     const auto& c = host.world->camera(); // the editor camera starts where the game's is
@@ -176,6 +179,13 @@ void EditorApp::rendererChanged(app::HostContext& host) {
 void EditorApp::shutdown() {
     if (!imguiReady_) return;
     imguiReady_ = false;
+    if (ctx_.dirty()) { // the window was closed (or the run ended) with unsaved edits: kept for recovery, never dropped
+        ctx_.autosave();
+        std::fprintf(stderr, "ou-editor: warning: %s had unsaved changes: autosaved to %s (offered on the next open)\n",
+                     ctx_.project->name().c_str(), (ctx_.project->dir() / ".autosave").c_str());
+    }
+    ctx_.edits.reset(), ctx_.project.reset(); // before the World goes
+    formats::clearUnitOverrides();
     for (const auto& p : ctx_.panels)
         if (p->closable()) ctx_.prefs.set("/panels/" + p->id(), p->visible);
     ctx_.prefs.set("/cameraSpeed", ctx_.camera.speed), ctx_.prefs.set("/timeScale", ctx_.timeScale);
@@ -303,12 +313,36 @@ void EditorApp::frame(render::FrameOptions& fo, bool loading) {
         fo.overlay = {}; // the status bar has it
         if (ctx_.mode != Mode::Play) fo.ui = {}; // HUD and menus are the game's, in Play
         selectionLines(fo);
+        meshVisibility(fo);
+        updateTitle();
     }
     if (backend_ != Backend::None)
         fo.nativeUi = [b = backend_, dd = drawData_](void* cmd) { // per presented image (frame generation: twice)
             if (b == Backend::Vulkan) ImGui_ImplVulkan_RenderDrawData(dd, VkCommandBuffer(cmd));
             else ImGui_ImplOpenGL3_RenderDrawData(dd);
         };
+}
+
+void EditorApp::meshVisibility(render::FrameOptions& fo) {
+    hiddenMeshes_ = 0;
+    if (!ctx_.project) return;
+    auto& list = opacity_[ctx_.frames & 1];
+    list.assign(fo.meshOpacity.begin(), fo.meshOpacity.end());
+    const size_t base = list.size();
+    for (const auto& [unit, doc] : ctx_.project->documents())
+        for (const auto& [local, m] : doc.section("editor").items())
+            if (m.is_object() && m.value("hidden", false))
+                if (const auto k = edit::Key::parseLocal(unit, local))
+                    if (const edit::Instance* in = ctx_.instances.find(*k))
+                        for (const size_t mesh : in->meshes) list.push_back({uint32_t(mesh), 0.0f});
+    hiddenMeshes_ = list.size() - base;
+    if (hiddenMeshes_) fo.meshOpacity = list;
+}
+
+void EditorApp::updateTitle() {
+    std::string t = "OpenUnderworld Editor";
+    if (ctx_.project) t += " - " + ctx_.project->name() + (ctx_.dirty() ? "*" : "");
+    if (t != title_) SDL_SetWindowTitle(ctx_.host->window, t.c_str()), title_ = std::move(t);
 }
 
 void EditorApp::selectionLines(render::FrameOptions& fo) {
@@ -348,6 +382,7 @@ std::optional<nlohmann::json> EditorApp::probe(const std::string& name) {
         return at ? glm::distance(*at, ctx_.camera.position) : -1.0f;
     }
     if (name == "palette") return ctx_.commands.paletteOpen();
+    if (name == "hiddenMeshes") return hiddenMeshes_; // meshes the last frame drew at opacity 0 (editor-hidden instances)
     if (name == "fps") return ImGui::GetIO().Framerate; // Dear ImGui's moving average over the last 60 frames
     if (name == "frames") return ctx_.frames;
     if (name == "ticks") return w.ticks();
@@ -361,6 +396,7 @@ std::optional<nlohmann::json> EditorApp::probe(const std::string& name) {
     if (name == "camera.speed") return ctx_.camera.speed;
     if (name == "viewport.width") return ctx_.sceneRect ? ctx_.sceneRect->width : 0;
     if (name == "viewport.height") return ctx_.sceneRect ? ctx_.sceneRect->height : 0;
+    if (auto v = editProbe(name)) return v;
     if (name.starts_with("panel."))
         if (const Panel* p = ctx_.panel(name.substr(6))) return p->visible;
     return std::nullopt;
@@ -386,6 +422,8 @@ std::string EditorApp::run(const nlohmann::json& s) {
         Panel* p = ctx_.panel(s["panel"].get<std::string>());
         if (!p || !p->closable()) return "no panel " + s["panel"].get<std::string>();
         p->visible = s.contains("open") ? s["open"].get<bool>() : !p->visible;
+    } else if (auto r = editStep(d, s)) {
+        return *r;
     } else if (d == "command") { // a registered command, as a menu / shortcut / the palette runs it
         return ctx_.commands.execute(s["id"], ctx_);
     } else if (d == "play" || d == "simulate") {

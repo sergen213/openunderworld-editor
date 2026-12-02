@@ -7,6 +7,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <vector>
@@ -23,7 +24,8 @@ namespace ou::editor {
 
 class EditorApp final : public app::EditorHooks, public EditorTest::Host {
 public:
-    EditorApp(LogCapture* log, std::optional<EditorTest> test);
+    // `gameDir`: --game-dir as given (projects may not live inside it); empty when the config supplied it.
+    EditorApp(LogCapture* log, std::optional<EditorTest> test, std::filesystem::path gameDir = {});
     ~EditorApp() override;
 
     // The editor test's verdict once the loop ended: nullopt = no test; 0 passed, 1 failed / not finished.
@@ -56,7 +58,13 @@ private:
     void drawStatusBar();
     void buildDefaultLayout(unsigned dockId);
     void drawAbout();
+    void drawProjectUi(); // ProjectUi.cpp
+    void meshVisibility(render::FrameOptions& fo);
+    void updateTitle();
     void selectionLines(render::FrameOptions& fo);
+    // EditorTestEdit.cpp: the project / edit steps and probes (nullopt: not one of them)
+    std::optional<std::string> editStep(const std::string& d, const nlohmann::json& step);
+    std::optional<nlohmann::json> editProbe(const std::string& name);
 
     EditorContext ctx_;
     std::optional<EditorTest> test_;
@@ -71,6 +79,10 @@ private:
     uint64_t lastCameraNs_ = 0;
 
     std::vector<render::DebugLine> lines_[2];
+    std::vector<render::MeshOpacity> opacity_[2]; // editor-hidden instances' meshes (alternate frames' storage)
+    size_t hiddenMeshes_ = 0;                      // of them, the last frame's
+    std::string title_;                            // the window title set last
+    std::string dialogDir_, dialogName_, dialogError_; // the New / Open Project dialog
     ImDrawData* drawData_ = nullptr;
 };
 

@@ -1,4 +1,6 @@
 // The editor's registered commands: every menu item, toolbar button, shortcut and palette entry runs one of these.
+#include <algorithm>
+
 #include <imgui.h>
 
 #include "editor/EditorApp.hpp"
@@ -8,6 +10,28 @@ namespace {
 
 std::string notEditing(EditorContext& c) { return c.mode == Mode::Edit ? "" : "Stop Play / Simulate first."; }
 std::string notRunning(EditorContext& c) { return c.mode != Mode::Edit ? "" : "Nothing is running: Play or Simulate first."; }
+
+std::vector<edit::Key> selectedIntros(const EditorContext& c) {
+    std::vector<edit::Key> out;
+    for (const auto& k : c.selection.keys())
+        if (k.kind == edit::Kind::Intro) out.push_back(k);
+    return out;
+}
+// editBlocked(), else `extra`'s answer.
+std::function<std::string(EditorContext&)> editing(std::function<std::string(EditorContext&)> extra = {}) {
+    return [extra = std::move(extra)](EditorContext& c) -> std::string {
+        if (auto why = c.editBlocked(); !why.empty()) return why;
+        return extra ? extra(c) : "";
+    };
+}
+std::string anySelected(EditorContext& c) { return c.selection.keys().empty() ? "Select instances first (Outliner)." : ""; }
+std::string introsSelected(EditorContext& c) { return selectedIntros(c).empty() ? "Select placed objects (intros) first." : ""; }
+// The selection's meta `field` set to true, or cleared when every one has it already (a toggle).
+void toggleMeta(EditorContext& c, const char* field) {
+    const auto& keys = c.selection.keys();
+    const bool all = std::ranges::all_of(keys, [&](const edit::Key& k) { return c.meta(k).value(field, false); });
+    c.report(c.edits->setMeta(keys, field, all ? nlohmann::json() : nlohmann::json(true)));
+}
 
 } // namespace
 
@@ -25,7 +49,27 @@ void EditorApp::registerCommands() {
                c.screenshot();
                c.notify.status("Screenshot: ou-editor-" + std::to_string(c.frames) + ".ppm");
            }});
-    r.add({"file.exit", "Exit", "File", ImGuiKey_None, "", {}, [](EditorContext& c) { c.host->quit(); }});
+    r.add({"file.new-project", "New Project...", "File", ImGuiKey_None, "A new project directory (outside the game directory).",
+           [](EditorContext& c) { return c.mode == Mode::Edit ? "" : "Stop Play / Simulate first."; },
+           [](EditorContext& c) { c.confirmDiscard("creating a project", [](EditorContext& x) { x.projectDialog = EditorContext::ProjectDialog::New; }); }});
+    r.add({"file.open-project", "Open Project...", "File", ImGuiKey_None, "Opens a project: its overrides apply to the levels at once.",
+           [](EditorContext& c) { return c.mode == Mode::Edit ? "" : "Stop Play / Simulate first."; },
+           [](EditorContext& c) { c.confirmDiscard("opening another project", [](EditorContext& x) { x.projectDialog = EditorContext::ProjectDialog::Open; }); }});
+    r.add({"file.save", "Save", "File", ImGuiMod_Ctrl | ImGuiKey_S, "Validates and writes the project's level documents (atomic, .bak kept).",
+           [](EditorContext& c) { return c.project ? "" : "No project open."; }, [](EditorContext& c) { c.saveProject(); }});
+    r.add({"file.save-all", "Save All", "File", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_S, "The project, the editor preferences and the layout.", {},
+           [](EditorContext& c) {
+               if (c.project) c.saveProject();
+               c.prefs.save();
+               ImGui::SaveIniSettingsToDisk(ImGui::GetIO().IniFilename);
+           }});
+    r.add({"file.close-project", "Close Project", "File", ImGuiKey_None, "The levels return to the game data's own placement.",
+           [](EditorContext& c) -> std::string {
+               if (!c.project) return "No project open.";
+               return c.mode == Mode::Edit ? "" : "Stop Play / Simulate first.";
+           },
+           [](EditorContext& c) { c.confirmDiscard("closing it", [](EditorContext& x) { x.closeProject(); }); }});
+    r.add({"file.exit", "Exit", "File", ImGuiKey_None, "", {}, [](EditorContext& c) { c.confirmDiscard("exiting", [](EditorContext& x) { x.host->quit(); }); }});
     // Edit
     r.add({"edit.clear-selection", "Clear Selection", "Edit", ImGuiKey_None, "",
            [](EditorContext& c) { return c.selection.empty() ? "Nothing is selected." : ""; }, [](EditorContext& c) { c.selection.clear(); }});
@@ -35,6 +79,66 @@ void EditorApp::registerCommands() {
                return c.selectionPosition() ? "" : "Select an object first.";
            },
            [](EditorContext& c) { c.focusSelection(); }});
+    r.add({"edit.undo", "Undo", "Edit", ImGuiMod_Ctrl | ImGuiKey_Z, "Undoes the last edit.",
+           editing([](EditorContext& c) { return c.history.canUndo() ? "" : "Nothing to undo."; }), [](EditorContext& c) { c.edits->undo(); }, {},
+           ImGuiKey_None, [](EditorContext& c) { return c.history.canUndo() ? "Undo " + c.history.undoLabel() : std::string("Undo"); }});
+    r.add({"edit.redo", "Redo", "Edit", ImGuiMod_Ctrl | ImGuiKey_Y, "Redoes the last undone edit (also Ctrl+Shift+Z).",
+           editing([](EditorContext& c) { return c.history.canRedo() ? "" : "Nothing to redo."; }), [](EditorContext& c) { c.edits->redo(); }, {},
+           ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z,
+           [](EditorContext& c) { return c.history.canRedo() ? "Redo " + c.history.redoLabel() : std::string("Redo"); }});
+    r.add({"edit.duplicate", "Duplicate", "Edit", ImGuiMod_Ctrl | ImGuiKey_D, "New editor instances copying the selected objects, 100 units along +X.",
+           editing(introsSelected), [](EditorContext& c) {
+               const auto r = c.edits->duplicate(selectedIntros(c), {100, 0, 0});
+               if (!c.report(r)) return;
+               c.selection.clear();
+               for (const auto& k : r.created) c.selection.add(k);
+           }});
+    r.add({"edit.delete", "Delete", "Edit", ImGuiKey_Delete,
+           "Removes the selected objects (game objects get a tombstone in the project; the game data is untouched).", editing(introsSelected),
+           [](EditorContext& c) {
+               if (c.report(c.edits->remove(selectedIntros(c)))) c.selection.clear();
+           }});
+    r.add({"edit.rename", "Rename...", "Edit", ImGuiKey_F2, "The editor label (shown in the Outliner; the game never reads it).",
+           editing([](EditorContext& c) { return c.selection.keys().size() == 1 ? "" : "Select exactly one instance."; }), [](EditorContext& c) {
+               const edit::Key k = *c.selection.primary();
+               c.prompt = EditorContext::Prompt{"Rename", "Label for " + k.unit + "/" + k.local() + " (empty: none)", c.meta(k).value("label", ""), true,
+                                                {"Rename", "Cancel"}, [k](EditorContext& x, size_t b, const std::string& text) {
+                                                    if (b == 0 && x.edits) x.report(x.edits->setMeta(std::span(&k, 1), "label", text.empty() ? nlohmann::json() : nlohmann::json(text)));
+                                                }};
+           }});
+    r.add({"edit.group", "Group...", "Edit", ImGuiMod_Ctrl | ImGuiKey_G, "Puts the selection into a named Outliner group (editor metadata).",
+           editing(anySelected), [](EditorContext& c) {
+               const auto keys = c.selection.keys();
+               c.prompt = EditorContext::Prompt{"Group", "Group name for " + std::to_string(keys.size()) + " instance(s)", "", true, {"Group", "Cancel"},
+                                                [keys](EditorContext& x, size_t b, const std::string& text) {
+                                                    if (b == 0 && x.edits && !text.empty()) x.report(x.edits->setMeta(keys, "group", text));
+                                                }};
+           }});
+    r.add({"edit.ungroup", "Ungroup", "Edit", ImGuiKey_None, "Takes the selection out of its group.", editing(anySelected),
+           [](EditorContext& c) { c.report(c.edits->setMeta(c.selection.keys(), "group", nlohmann::json())); }});
+    r.add({"edit.toggle-hidden", "Hide / Show", "Edit", ImGuiKey_H, "Hides the selection in the editor viewport only (saved in the project; the game shows it).",
+           editing(anySelected), [](EditorContext& c) { toggleMeta(c, "hidden"); }});
+    r.add({"edit.toggle-locked", "Lock / Unlock", "Edit", ImGuiKey_None, "Locked instances refuse moves, property edits and deletion.",
+           editing(anySelected), [](EditorContext& c) { toggleMeta(c, "locked"); }});
+    r.add({"edit.select-same-type", "Select Same Type", "Edit", ImGuiKey_None, "Every loaded object of the primary's object type.",
+           [](EditorContext& c) -> std::string {
+               const edit::Instance* in = c.primaryInstance();
+               return in && in->key.kind == edit::Kind::Intro ? "" : "Select a placed object first.";
+           },
+           [](EditorContext& c) {
+               const uint16_t type = c.primaryInstance()->objectId;
+               const edit::Key primary = *c.selection.primary();
+               c.selection.clear();
+               for (const auto& in : c.instances.all())
+                   if (in.key.kind == edit::Kind::Intro && in.objectId == type && in.key != primary) c.selection.add(in.key);
+               c.selection.add(primary);
+           }});
+    r.add({"edit.copy-key", "Copy Key", "Edit", ImGuiKey_None, "The selection's keys (unit/kind:id, one per line) to the clipboard.", anySelected,
+           [](EditorContext& c) {
+               std::string all;
+               for (const auto& k : c.selection.keys()) all += k.unit + "/" + k.local() + "\n";
+               ImGui::SetClipboardText(all.c_str());
+           }});
     // Window
     for (const auto& p : ctx_.panels) {
         if (!p->closable()) continue;

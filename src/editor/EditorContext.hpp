@@ -6,6 +6,8 @@
 
 #include <array>
 #include <cstdint>
+#include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -46,6 +48,7 @@ struct EditorContext {
     std::unique_ptr<edit::Commands> edits; // live edit commands on `project` (null without one)
     edit::InstanceIndex instances;         // refreshInstances() keeps it current
     uint64_t instancesRevision = 0;        // bumps when the index rebuilt
+    uint64_t historyRevision = 0;          // bumps on every History change (documents changed)
     Selection selection;
     CommandRegistry commands;
     Notifications notify;
@@ -73,6 +76,42 @@ struct EditorContext {
 
     bool resetLayout = false, showAbout = false, showMetrics = false;
 
+    // ---- project ----
+    std::filesystem::path gameDir;     // --game-dir (projects may not live inside it); empty: unknown
+    edit::OriginalUnits originals;     // the game data's own units (validation, effective values), cached
+    bool recovered = false;            // documents replaced by their autosaves since the last save: unsaved
+    double lastAutosave = 0;           // Notifications::now() of the last autosave (or open)
+    bool dragActive = false;           // a Details drag is in progress: its merged transaction is still growing
+    // A modal question (unsaved changes, recovery, rename, group name); `done` gets the button index pressed (the
+    // last = cancel / closed) and the text field's value.
+    struct Prompt {
+        std::string title, message, text;
+        bool input = false;
+        std::vector<std::string> buttons;
+        std::function<void(EditorContext&, size_t button, const std::string& text)> done;
+    };
+    std::optional<Prompt> prompt;
+    enum class ProjectDialog : uint8_t { None, New, Open };
+    ProjectDialog projectDialog = ProjectDialog::None;
+
+    bool dirty() const { return project && (history.dirty() || recovered); }
+    std::string newProject(const std::filesystem::path& dir, std::string name); // "" = created and open
+    std::string openProject(const std::filesystem::path& dir);                  // "" = open
+    void closeProject();
+    bool saveProject(); // false: refused (validation problems, a write error: notified)
+    void autosave();
+    // Runs `then` now when nothing is unsaved, else asks Save / Discard / Cancel first (`what`: "Open Project", ...).
+    void confirmDiscard(const std::string& what, std::function<void(EditorContext&)> then);
+    // Why an edit command cannot run now ("" = it can): no project, not in Edit mode.
+    std::string editBlocked() const;
+    // A command's result told to the user (its error, its warnings); returns ok.
+    bool report(const edit::Result& r);
+    // After History changes: the index and (for data edits) the render scene follow once no drag is open.
+    void settle();
+    // The meta field of a key in the open project's document (null: none / no project).
+    nlohmann::json meta(const edit::Key& k) const;
+    std::vector<std::string> recentProjects() const;
+
     // ---- operations ----
     std::string play(Mode m); // "" = started, else why not
     void stop();              // back to Edit, the world restored
@@ -92,8 +131,19 @@ struct EditorContext {
 
     Panel* panel(std::string_view id) const;
 
+    // The history listener (once, from the constructor on): edits mark the index and scene stale.
+    EditorContext();
+    EditorContext(const EditorContext&) = delete;
+    EditorContext& operator=(const EditorContext&) = delete;
+
 private:
+    void attachEdits(); // Commands on `project`, hooks wired, overrides published
+    void reenter();     // the current unit again with the published overrides, scene re-decoded
+    void moveMeshes(int32_t uid, const glm::mat4& world);
+    void addRecent(const std::filesystem::path& dir);
     uint64_t indexedUnits_ = UINT64_MAX; // World::unitsVersion() at the last refresh while ticking
+    uint64_t indexedScene_ = UINT64_MAX; // HostContext::sceneVersion the index was built with
+    bool indexStale_ = false, sceneStale_ = false;
 };
 
 } // namespace ou::editor
