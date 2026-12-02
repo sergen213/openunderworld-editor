@@ -1,0 +1,4 @@
+[submodule "engine"]
+	path = engine
+	url = ../openunderworld.git
+	branch = int/editor

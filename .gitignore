@@ -1,0 +1,11 @@
+/build*/
+/out/
+*.user
+compile_commands.json
+.cache/
+imgui.ini
+# Never commit original game data or proprietary-derived exports
+*.drm
+*.000
+*.001
+*.002
