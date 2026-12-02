@@ -24,12 +24,12 @@ Persistent log of the editor work (brief rule 26). Newest first within each sect
 |---|---|---|
 | 0 | Audit, baseline, architecture | done |
 | 1 | Foundation: editor executable, ImGui docking workspace, renderer UI pass, modes | done (2026-12-02) |
-| 2 | Essential editing: viewport, camera, selection, gizmos, outliner, details, undo/redo, save/load | in progress (data model done) |
+| 2 | Essential editing: viewport, camera, selection, gizmos, outliner, details, undo/redo, save/load | done (2026-12-02) |
 | 3 | Content management | planned |
 | 4 | Underworld level editor | planned |
 | 5 | Rendering and physics tools | planned |
 | 6 | Gameplay authoring | planned |
-| 7 | Play in Editor | planned |
+| 7 | Play in Editor | engine side done (fresh-World Stop, play-from-here); editor still uses snapshot restore |
 | 8 | Professionalisation | planned |
 
 ## Log
@@ -52,3 +52,37 @@ Persistent log of the editor work (brief rule 26). Newest first within each sect
 * Known issues: PIE Stop does not fully restore physics (`save::apply` logs "saved scene not rebuilt alike"); the
   chapter shown after Stop can differ; Vulkan editor frame rate (~20 FPS) far below OpenGL (~140 FPS) in the test
   compositor.
+
+### 2026-12-02 — Milestone 2 complete; work paused at the user's request
+
+* Engine (`int/editor` 4a6c530): PIE isolation — `HostContext::reloadWorld` builds a fresh World (stateHash equal to
+  a fresh load over 240 ticks on l2_cliffclimb and l4_ballcourt), `playFrom` places Lara without a load; root cause of
+  the old Stop problem: a never-ticked world cannot be captured and applied (no physics scene / script objects yet), so
+  `save::apply` of a tick-0 capture rebuilt a different physics scene. Runtime inspection accessors
+  (`PlayerDriver::chartState`, `HostContext::fx`). Renderer: `FrameOptions::debugView` (albedo, wireframe, normals,
+  depth, AO, lighting, shadows, materials, overdraw; GL and Vulkan match), scene-rect resize rebuilds only the scene
+  targets, `Renderer::uiTexture`, off-screen `Renderer::renderPreview`. `rebuildScene` re-decodes unit scenes.
+* Editor: modular core (`EditorContext`, one file per panel, `Selection`, `CommandRegistry` + Ctrl+Shift+P palette,
+  notifications, preferences); projects (new / open / save / save all / close / recent, autosave + recovery, unsaved
+  prompts, refusal inside the game directory); undo / redo + History panel; Outliner and Details on the edit model
+  (multi-select, rename, duplicate, delete with script-reference warning, groups, hide, lock, transform / type / flags
+  / light / IMF editing); viewport click and box picking, ImGuizmo move / rotate / scale with local / world axes, grid
+  / angle / scale / surface snapping, Show overlays, focus / frame all / drop to surface, camera bookmarks.
+* Checks after merging everything: editor ctest **37/37** in a private compositor (OpenGL and Vulkan scenarios
+  `smoke`, `commands`, `edit_roundtrip`, `viewport_edit`; shell, core and edit unit tests incl. real data). Agent
+  engine runs: full engine ctest with the debug-view work 14 failures, all from the 16-test baseline (two baseline
+  failures now pass); ou_game_tests / ou_save_tests / 143 replays and self-tests: baseline failures only.
+* The Vulkan "20 FPS" was the private compositor's lock screen holding vsync; with `--no-lockscreen` the editor runs at
+  60 Hz (vsync) / ~245 FPS (no vsync).
+
+Open items when work resumes:
+1. Editor Stop should call `HostContext::reloadWorld(unit, spawn, chapterAtPlay)` instead of `restore`; add a "Play from
+   here" command on `playFrom`; assert stateHash equality in a scenario.
+2. Physics / collision debug drawing (`physics::Scene::debugInfo` / `debugLines`) — not started.
+3. Editor panels for the new engine features: debug-view menu, content-browser thumbnails (`renderPreview`, cached),
+   texture viewer (`uiTexture`).
+4. The window-close event is handled by the engine before the editor, so it cannot be cancelled (unsaved work is
+   autosaved and offered on reopen).
+5. Non-move edits reload the unit (~0.5 s each); moves needing a reload defer it to the end of a drag.
+6. Milestones 3–8 (content management, level tools, rendering / physics / gameplay / animation / audio / effects
+   editors, profiling, packaging).
