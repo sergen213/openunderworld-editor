@@ -1,0 +1,37 @@
+// The editor's preferences: $XDG_CONFIG_HOME/openunderworld-editor/editor.json (absolute XDG_CONFIG_HOME only: the spec
+// ignores a relative one), next to Dear ImGui's imgui.ini. A JSON object read at start and written atomically at exit;
+// the services and panels read and write their own keys ("panels/<id>", "cameraSpeed", "timeScale").
+#pragma once
+
+#include <filesystem>
+#include <string>
+
+#include <nlohmann/json.hpp>
+
+namespace ou::editor {
+
+class Preferences {
+public:
+    static std::filesystem::path configDir(); // made by load()
+
+    void load(); // a missing file = defaults; a malformed one warns and uses defaults
+    void save() const;
+    const std::filesystem::path& path() const { return path_; }
+
+    // The value at a JSON pointer ("/panels/Log"), `fallback` when absent or of another type.
+    template <class T> T get(const std::string& pointer, T fallback) const {
+        try {
+            const auto p = nlohmann::json::json_pointer(pointer);
+            return data_.contains(p) ? data_.at(p).get<T>() : fallback;
+        } catch (const nlohmann::json::exception&) {
+            return fallback;
+        }
+    }
+    void set(const std::string& pointer, nlohmann::json value) { data_[nlohmann::json::json_pointer(pointer)] = std::move(value); }
+
+private:
+    std::filesystem::path path_;
+    nlohmann::json data_ = nlohmann::json::object();
+};
+
+} // namespace ou::editor

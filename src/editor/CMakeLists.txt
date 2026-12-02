@@ -2,15 +2,19 @@
 # (the engine's ou_game_app) with it plugged in. docs/ARCHITECTURE.md §1, §5.
 include(${PROJECT_SOURCE_DIR}/cmake/ImGui.cmake)
 
-add_library(ou_editor STATIC EditorApp.cpp Panels.cpp EditorCamera.cpp LogCapture.cpp EditorTest.cpp)
+add_library(ou_editor STATIC
+  EditorApp.cpp EditorCommands.cpp EditorContext.cpp Workspace.cpp CommandRegistry.cpp Selection.cpp Notifications.cpp
+  Preferences.cpp EditorCamera.cpp LogCapture.cpp EditorTest.cpp
+  panels/ViewportPanel.cpp panels/OutlinerPanel.cpp panels/DetailsPanel.cpp panels/ContentBrowserPanel.cpp
+  panels/LogPanel.cpp panels/WorldSettingsPanel.cpp)
 target_include_directories(ou_editor PUBLIC ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(ou_editor PUBLIC ou_game_app ou_imgui)
+target_link_libraries(ou_editor PUBLIC ou_game_app ou_edit ou_imgui)
 add_executable(ou-editor main.cpp)
 target_link_libraries(ou-editor PRIVATE ou_editor)
 install(TARGETS ou-editor RUNTIME DESTINATION bin)
 
 if(OU_EDITOR_TESTS)
-  add_executable(ou_editor_shell_tests ${PROJECT_SOURCE_DIR}/tests/test_editor_shell.cpp)
+  add_executable(ou_editor_shell_tests ${PROJECT_SOURCE_DIR}/tests/test_editor_shell.cpp ${PROJECT_SOURCE_DIR}/tests/test_editor_core.cpp)
   target_link_libraries(ou_editor_shell_tests PRIVATE ou_editor GTest::gtest_main)
   gtest_discover_tests(ou_editor_shell_tests DISCOVERY_TIMEOUT 30)
   # Editor scenarios (EditorTest.hpp) against the real game data in a window: OU_GAME_DIR and a display, else 77. The

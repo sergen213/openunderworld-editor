@@ -9,7 +9,8 @@ namespace ou::editor {
 namespace {
 
 const std::set<std::string> kCommands{"open-level", "wait-frames", "set-camera", "select-uid", "toggle-panel", "play",
-                                      "simulate",   "pause",       "step",       "stop",       "mark",         "screenshot", "mouse"};
+                                      "simulate",   "pause",       "step",       "stop",       "mark",         "screenshot", "mouse",
+                                      "command",    "key"};
 const std::set<std::string> kOps{"eq", "ne", "min", "max"};
 
 [[noreturn]] void bad(size_t i, const std::string& why) { throw std::runtime_error("step " + std::to_string(i + 1) + ": " + why); }
@@ -62,6 +63,8 @@ EditorTest EditorTest::parse(const nlohmann::json& j) {
             if (d == "select-uid" && !(s.contains("uid") && s["uid"].is_number_integer())) bad(i, "select-uid needs \"uid\"");
             if (d == "toggle-panel" && !s.value("panel", std::string()).size()) bad(i, "toggle-panel needs \"panel\"");
             if (d == "screenshot" && !s.value("path", std::string()).size()) bad(i, "screenshot needs \"path\"");
+            if (d == "command" && !s.value("id", std::string()).size()) bad(i, "command needs \"id\"");
+            if (d == "key" && !s.value("key", std::string()).size()) bad(i, "key needs \"key\" (e.g. \"Ctrl+Shift+P\")");
         }
         t.steps_.push_back(s);
     }

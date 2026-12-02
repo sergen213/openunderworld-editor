@@ -6,7 +6,9 @@
 //     {"do": "open-level", "unit": "l2_cliffclimb", "spawn": [x, y, z, yawDeg]},   spawn optional (unit frame)
 //     {"do": "wait-frames", "frames": 30},
 //     {"do": "set-camera", "position": [x, y, z], "target": [x, y, z]},
-//     {"do": "select-uid", "uid": 1234},
+//     {"do": "select-uid", "uid": 1234, "toggle": true},                             toggle optional (Ctrl+click)
+//     {"do": "command", "id": "play.simulate"},                                       a registered command, as a menu runs it
+//     {"do": "key", "key": "Ctrl+Shift+P"},                                           a key chord as SDL events
 //     {"do": "toggle-panel", "panel": "Log", "open": false},                         open optional (= toggle)
 //     {"do": "play"} | {"do": "simulate"} | {"do": "pause"} | {"do": "step"} | {"do": "stop"},
 //     {"do": "mark"},                                                                  ticks.sinceMark counts from here
@@ -17,7 +19,9 @@
 //     {"expect": "mode", "eq": "edit"},                                               eq / ne / min / max
 //   ]}
 //
-// Probes: mode (edit | play | simulate), paused, unit, loadedUnits, selection (uid, -1 none), panel.<Name>, frames
+// Probes: mode (edit | play | simulate), paused, unit, loadedUnits, selection (primary uid, -1 none), selection.count,
+// selection.distance (editor camera to the primary, -1 none),
+// palette (open), fps, panel.<Name>, frames
 // (editor frames drawn), ticks, ticks.sinceMark, ticks.sincePlay (0 after Stop restored the world), sceneMeshes, camera.x / camera.y / camera.z / camera.yawDeg / camera.speed, viewport.width / height.
 // Each step takes one frame; wait-frames N takes N.
 #pragma once
