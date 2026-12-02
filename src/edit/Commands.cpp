@@ -174,6 +174,12 @@ void Commands::publish() {
 
 void Commands::flush() {
     if (unpublished_) publish();
+    if (deferredReenter_ && world_) {
+        deferredReenter_ = false;
+        if (hooks.beforeReenter) hooks.beforeReenter();
+        world_->reenterUnit();
+        if (hooks.afterReenter) hooks.afterReenter();
+    }
 }
 
 void Commands::endDrag() {
@@ -220,8 +226,11 @@ void Commands::live(const Transaction& t, bool undo) {
             const auto e = world_->setIntroPlacement(unit, uid, tr->position, tr->rotation, tr->scale);
             if (!e) continue;
             if (e->needsReenter) {
-                reenter = true;
-                break;
+                if (undo || t.mergeKey == 0) {
+                    reenter = true;
+                    break;
+                }
+                deferredReenter_ = true; // a drag: one reload when it ends (flush), the meshes follow meanwhile
             }
             if (hooks.moved) hooks.moved(unit, uid, e->world);
         }

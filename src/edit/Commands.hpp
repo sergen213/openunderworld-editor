@@ -73,7 +73,8 @@ public:
 
     bool undo() { return history_.undo(); }
     bool redo() { return history_.redo(); }
-    // Publishes the overrides now (a drag publishes only at its end: setUnitOverrides re-reads the units' DRMs).
+    // Publishes the overrides now (a drag publishes only at its end: setUnitOverrides re-reads the units' DRMs), and
+    // reloads the unit once when the drag moved an intro whose runtime state needs it (World::PlacementEdit::needsReenter).
     void flush();
 
     // The current values: the unit with the project's overrides; an instance's transform there.
@@ -94,6 +95,7 @@ private:
     game::World* world_ = nullptr;
     const cdc::BigfileSet* bigfile_ = nullptr;
     bool unpublished_ = false;
+    bool deferredReenter_ = false; // a merged drag moved an intro that needs a reload: flush() does it
 };
 
 } // namespace ou::edit
