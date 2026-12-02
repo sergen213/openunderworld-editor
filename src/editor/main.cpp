@@ -1,0 +1,50 @@
+// ou-editor: ou-game's host loop (app::gameMain) with the editor's hooks. Takes every ou-game flag, plus
+// --editor-test FILE.json (EditorTest.hpp). Without --level / --chapter / --load / --cine it opens chapter 0's unit.
+#include <cstdio>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "app/game/EditorHooks.hpp"
+#include "editor/EditorApp.hpp"
+#include "game/Progress.hpp"
+
+int main(int argc, char** argv) {
+    std::vector<std::string> args{argv[0]};
+    std::optional<std::string> testFile;
+    bool entry = false;
+    for (int i = 1; i < argc; ++i) {
+        const std::string_view a = argv[i];
+        if (a == "--editor-test" && i + 1 < argc) {
+            testFile = argv[++i];
+            continue;
+        }
+        if (a == "--editor") continue; // ou-game --editor forwards it stripped; harmless if repeated
+        entry = entry || a == "--level" || a == "--chapter" || a == "--load" || a == "--cine";
+        args.emplace_back(a);
+    }
+    if (!entry) args.push_back("--level"), args.push_back("pc-w\\" + std::string(ou::game::kChapters[0].unit) + ".drm");
+
+    std::optional<ou::editor::EditorTest> test;
+    if (testFile) {
+        try {
+            test = ou::editor::EditorTest::load(*testFile);
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "ou-editor: editor test %s: %s\n", testFile->c_str(), e.what());
+            return 2;
+        }
+    }
+    ou::editor::LogCapture log;
+    const bool captured = log.start();
+    int code = 0;
+    {
+        ou::editor::EditorApp app(captured ? &log : nullptr, std::move(test));
+        std::vector<char*> cargs;
+        for (auto& s : args) cargs.push_back(s.data());
+        code = ou::app::gameMain(int(cargs.size()), cargs.data(), &app);
+        if (code == 0 && app.testResult()) code = *app.testResult(); // 77 / 1 / 2 from the engine stay as they are
+    }
+    log.stop();
+    return code;
+}

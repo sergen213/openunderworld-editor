@@ -1,0 +1,65 @@
+// ou-editor --editor-test FILE.json: editor commands run frame by frame against the live engine, with expectations on
+// probe values; exit 0 every expectation held, 1 one failed (or a command failed / the run timed out), 2 malformed
+// scenario, 77 no display (as ou-game --self-test; docs/SELFTEST.md).
+//
+//   {"version": 1, "name": "...", "maxFrames": 3600, "steps": [
+//     {"do": "open-level", "unit": "l2_cliffclimb", "spawn": [x, y, z, yawDeg]},   spawn optional (unit frame)
+//     {"do": "wait-frames", "frames": 30},
+//     {"do": "set-camera", "position": [x, y, z], "target": [x, y, z]},
+//     {"do": "select-uid", "uid": 1234},
+//     {"do": "toggle-panel", "panel": "Log", "open": false},                         open optional (= toggle)
+//     {"do": "play"} | {"do": "simulate"} | {"do": "pause"} | {"do": "step"} | {"do": "stop"},
+//     {"do": "mark"},                                                                  ticks.sinceMark counts from here
+//     {"do": "screenshot", "path": "out.ppm"},
+//     {"do": "mouse", "to": "viewport"} | {"do": "mouse", "button": "right", "down": true} | {"do": "mouse", "dx": 10,
+//      "dy": 0} | {"do": "mouse", "wheel": 1},                                       SDL events, as a user's
+
+//     {"expect": "mode", "eq": "edit"},                                               eq / ne / min / max
+//   ]}
+//
+// Probes: mode (edit | play | simulate), paused, unit, loadedUnits, selection (uid, -1 none), panel.<Name>, frames
+// (editor frames drawn), ticks, ticks.sinceMark, ticks.sincePlay (0 after Stop restored the world), sceneMeshes, camera.x / camera.y / camera.z / camera.yawDeg / camera.speed, viewport.width / height.
+// Each step takes one frame; wait-frames N takes N.
+#pragma once
+
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
+namespace ou::editor {
+
+class EditorTest {
+public:
+    // What the editor provides: a probe's current value (nullopt: unknown probe) and a command's execution ("" = done).
+    struct Host {
+        virtual ~Host() = default;
+        virtual std::optional<nlohmann::json> probe(const std::string& name) = 0;
+        virtual std::string run(const nlohmann::json& step) = 0;
+    };
+
+    static EditorTest load(const std::filesystem::path& file); // throws std::runtime_error: malformed
+    static EditorTest parse(const nlohmann::json& j);          // throws std::runtime_error: malformed
+
+    // Once per drawn editor frame. Returns true when the scenario is over (passed, failed or timed out).
+    bool frame(Host& host);
+    bool done() const { return done_; }
+    bool passed() const { return done_ && failures_.empty(); }
+    const std::vector<std::string>& failures() const { return failures_; }
+    const std::string& name() const { return name_; }
+
+private:
+    std::string name_;
+    std::vector<nlohmann::json> steps_;
+    size_t next_ = 0;
+    int waiting_ = 0, frames_ = 0, maxFrames_ = 3600;
+    bool done_ = false;
+    std::vector<std::string> failures_;
+};
+
+// One expectation: `expected` holds one of eq / ne / min / max. "" = holds, else why not.
+std::string checkExpectation(const nlohmann::json& expected, const nlohmann::json& value);
+
+} // namespace ou::editor

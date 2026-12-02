@@ -18,6 +18,21 @@ ninja -C build ou-editor
 `-DOU_ENGINE_DIR=/path/to/openunderworld` builds against another engine checkout. Requirements are the engine's
 (docs/BUILDING.md in the engine) plus GTest for the editor tests; Dear ImGui is fetched by CMake at a pinned hash.
 
+## Run
+
+```sh
+ou-editor --game-dir "/path/to/Tomb Raider Underworld" --level 'pc-w\l2_cliffclimb.drm' [--renderer opengl|vulkan]
+```
+
+`ou-editor` takes every `ou-game` flag (`ou-game --editor ...` starts it too). It opens in Edit mode: the world is
+loaded and paused, the viewport camera flies with the right mouse button + WASD / QE (wheel: speed), pans with the
+middle button and orbits with Alt + left button. Play (Alt+P) runs the game in the viewport (click it to control Lara,
+Shift+F1 releases the mouse, Esc stops); Simulate (Alt+S) runs physics, scripts and AI without input. Stop puts the
+world back as it was at Play. Layout and preferences live in `$XDG_CONFIG_HOME/openunderworld-editor/`.
+
+`ou-editor --editor-test tests/editor/smoke.json ...` runs a scripted editor session with checks (exit 0 pass, 1 fail,
+2 malformed, 77 no display); ctest runs it as `editor_selftest_*`.
+
 ## Documentation
 
 * [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — design
@@ -25,3 +40,8 @@ ninja -C build ou-editor
 * [docs/PROGRESS.md](docs/PROGRESS.md) — engineering progress report
 
 Original game data is read only and never written; the editor stores everything in a project directory.
+
+## Credits
+
+* [Dear ImGui](https://github.com/ocornut/imgui) v1.93.1-docking by Omar Cornut and contributors, MIT license: the
+  editor's UI, with its SDL3, Vulkan and OpenGL 3 backends.

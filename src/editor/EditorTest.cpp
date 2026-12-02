@@ -1,0 +1,114 @@
+#include "editor/EditorTest.hpp"
+
+#include <cstdio>
+#include <fstream>
+#include <set>
+#include <stdexcept>
+
+namespace ou::editor {
+namespace {
+
+const std::set<std::string> kCommands{"open-level", "wait-frames", "set-camera", "select-uid", "toggle-panel", "play",
+                                      "simulate",   "pause",       "step",       "stop",       "mark",         "screenshot", "mouse"};
+const std::set<std::string> kOps{"eq", "ne", "min", "max"};
+
+[[noreturn]] void bad(size_t i, const std::string& why) { throw std::runtime_error("step " + std::to_string(i + 1) + ": " + why); }
+
+void requireVec3(const nlohmann::json& s, const char* key, size_t i) {
+    if (!s.contains(key) || !s[key].is_array() || s[key].size() != 3) bad(i, std::string(key) + " must be [x, y, z]");
+    for (const auto& v : s[key])
+        if (!v.is_number()) bad(i, std::string(key) + " must be numbers");
+}
+
+} // namespace
+
+EditorTest EditorTest::load(const std::filesystem::path& file) {
+    std::ifstream in(file);
+    if (!in) throw std::runtime_error("cannot read " + file.string());
+    try {
+        return parse(nlohmann::json::parse(in));
+    } catch (const nlohmann::json::exception& e) {
+        throw std::runtime_error(file.string() + ": " + e.what());
+    }
+}
+
+EditorTest EditorTest::parse(const nlohmann::json& j) {
+    if (!j.is_object() || j.value("version", 0) != 1) throw std::runtime_error("not an editor test (\"version\": 1 missing)");
+    for (const auto& [k, v] : j.items())
+        if (k != "version" && k != "name" && k != "steps" && k != "maxFrames") throw std::runtime_error("unknown key " + k);
+    if (!j.contains("steps") || !j["steps"].is_array() || j["steps"].empty()) throw std::runtime_error("\"steps\" must be a non-empty array");
+    EditorTest t;
+    t.name_ = j.value("name", std::string("editor test"));
+    t.maxFrames_ = j.value("maxFrames", 3600);
+    for (size_t i = 0; i < j["steps"].size(); ++i) {
+        const auto& s = j["steps"][i];
+        if (!s.is_object()) bad(i, "not an object");
+        if (s.contains("expect")) {
+            if (!s["expect"].is_string()) bad(i, "\"expect\" names a probe");
+            int ops = 0;
+            for (const auto& [k, v] : s.items())
+                if (kOps.contains(k)) ++ops;
+                else if (k != "expect") bad(i, "unknown key " + k);
+            if (ops != 1) bad(i, "an expectation has exactly one of eq / ne / min / max");
+            if ((s.contains("min") && !s["min"].is_number()) || (s.contains("max") && !s["max"].is_number())) bad(i, "min / max take numbers");
+        } else {
+            const std::string d = s.value("do", "");
+            if (!kCommands.contains(d)) bad(i, "unknown command \"" + d + "\"");
+            if (d == "open-level" && !s.value("unit", std::string()).size()) bad(i, "open-level needs \"unit\"");
+            if (d == "open-level" && s.contains("spawn") && (!s["spawn"].is_array() || s["spawn"].size() != 4)) bad(i, "spawn is [x, y, z, yawDeg]");
+            if (d == "wait-frames" && !(s.contains("frames") && s["frames"].is_number_integer() && s["frames"].get<int>() >= 0))
+                bad(i, "wait-frames needs \"frames\" >= 0");
+            if (d == "set-camera") requireVec3(s, "position", i), requireVec3(s, "target", i);
+            if (d == "select-uid" && !(s.contains("uid") && s["uid"].is_number_integer())) bad(i, "select-uid needs \"uid\"");
+            if (d == "toggle-panel" && !s.value("panel", std::string()).size()) bad(i, "toggle-panel needs \"panel\"");
+            if (d == "screenshot" && !s.value("path", std::string()).size()) bad(i, "screenshot needs \"path\"");
+        }
+        t.steps_.push_back(s);
+    }
+    return t;
+}
+
+std::string checkExpectation(const nlohmann::json& e, const nlohmann::json& v) {
+    if (e.contains("eq")) return v == e["eq"] ? "" : "expected " + e["eq"].dump() + ", got " + v.dump();
+    if (e.contains("ne")) return v != e["ne"] ? "" : "expected not " + e["ne"].dump();
+    if (!v.is_number()) return "expected a number, got " + v.dump();
+    if (e.contains("min")) return v.get<double>() >= e["min"].get<double>() ? "" : "expected >= " + e["min"].dump() + ", got " + v.dump();
+    return v.get<double>() <= e["max"].get<double>() ? "" : "expected <= " + e["max"].dump() + ", got " + v.dump();
+}
+
+bool EditorTest::frame(Host& host) {
+    if (done_) return true;
+    if (++frames_ > maxFrames_) {
+        failures_.push_back("timed out after " + std::to_string(maxFrames_) + " frames at step " + std::to_string(next_ + 1));
+        return done_ = true;
+    }
+    if (waiting_ > 0) {
+        --waiting_;
+        return false;
+    }
+    // Expectations run back to back in one frame; a command ends the frame.
+    while (next_ < steps_.size()) {
+        const auto& s = steps_[next_++];
+        const std::string where = "step " + std::to_string(next_);
+        if (s.contains("expect")) {
+            const std::string probe = s["expect"];
+            const auto v = host.probe(probe);
+            const std::string why = !v ? "unknown probe" : checkExpectation(s, *v);
+            std::printf("editor-test: %s expect %s: %s\n", where.c_str(), probe.c_str(), why.empty() ? ("ok (" + v->dump() + ")").c_str() : why.c_str());
+            if (!why.empty()) failures_.push_back(where + " " + probe + ": " + why);
+            continue;
+        }
+        const std::string d = s["do"];
+        if (d == "wait-frames") {
+            waiting_ = s["frames"].get<int>();
+            return false;
+        }
+        const std::string error = host.run(s);
+        std::printf("editor-test: %s %s%s%s\n", where.c_str(), d.c_str(), error.empty() ? "" : ": ", error.c_str());
+        if (!error.empty()) failures_.push_back(where + " " + d + ": " + error);
+        return false;
+    }
+    return done_ = true;
+}
+
+} // namespace ou::editor
