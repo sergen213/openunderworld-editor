@@ -49,6 +49,7 @@ public:
 
     size_t size() const { return done_.size(); }
     size_t position() const { return pos_; }
+    const Transaction& at(size_t i) const { return done_.at(i); } // [0, position()) applied, the rest undone
 
 private:
     void notify(Event e, const Transaction* t);
