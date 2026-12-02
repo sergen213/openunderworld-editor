@@ -1,0 +1,114 @@
+// Editor project (docs/ARCHITECTURE.md §4 "Non-destructive data layers", "Saving"): a directory the user chose, never
+// inside the game directory:
+//   project.json      {"schema": "ou-editor-project", "version": 1, "name", "gameDir", "settings": {}}
+//   levels/<unit>.json one Document per edited unit: the engine's unit override document (formats/Overrides.hpp,
+//                      read as is by formats::loadOverrides) plus the editor's own "editor" metadata section
+//   assets/, generated/, .autosave/, .cache/
+// Writes are atomic (temp file, fsync, rename; the previous file kept as .bak) and validated first.
+#pragma once
+
+#include "edit/Key.hpp"
+#include "formats/Formats.hpp"
+#include "formats/Overrides.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace ou::edit {
+
+using nlohmann::json;
+
+struct ProjectError : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
+// Versioned migration: step n turns a version-n document into version n + 1 (in place).
+using Migrations = std::map<int, std::function<void(json&)>>;
+// Migrates `doc[field]` from its version up to `target` with `steps`. Throws ProjectError for a newer version than
+// `target` or a missing step.
+void migrate(json& doc, const char* field, int target, const Migrations& steps);
+
+// One unit's overrides as the editor edits them. Sections hold one JSON record per key, in the engine schema:
+//   "intros"  uid -> {position, rotation, scale, objectId, flags, deleted}   (retail intros)
+//   "added"   uid -> {uid, copyOf, objectId, position, rotation, scale, flags, marker} (editor intros)
+//   "imfs"    index -> {original, matrix}
+//   "lights"  index -> {original, values}
+//   "editor"  Key::local() -> {label, tags, layer, group, locked, hidden} (editor metadata, ignored by the engine)
+class Document {
+public:
+    static constexpr int kVersion = 1; // "editorVersion" (the engine part has its own "version")
+    static inline const char* const kSections[] = {"intros", "added", "imfs", "lights", "editor"};
+
+    explicit Document(std::string unit = {});
+    const std::string& unit() const { return unit_; }
+
+    // The record at (section, key); null when absent.
+    json get(std::string_view section, std::string_view key) const;
+    // Sets it; null removes it.
+    void set(std::string_view section, std::string_view key, json value);
+    const json& section(std::string_view s) const;
+    bool empty() const; // nothing in any section
+
+    // The engine form: formats::overridesFromJson of the engine part. Throws cdc::FormatError when a record is malformed.
+    formats::UnitOverrides overrides() const;
+    std::string toJson() const; // the file (engine document + "editor" + "editorVersion")
+    static Document fromJson(std::string_view text, const Migrations& steps = {});
+    // Problems that stop a save: malformed records, unknown uids / indices, mismatched originals, editor uids that are
+    // not in the editor range or collide (formats::applyOverrides on `original`).
+    std::vector<std::string> validate(const formats::Unit& original) const;
+
+private:
+    json enginePart() const;
+    std::string unit_;
+    json data_;
+};
+
+// Writes `text` to `path` atomically: `path`.tmp written and fsynced, the old file copied to `path`.bak, the temp file
+// renamed over `path`, the directory fsynced. A crash leaves the old file or the new one, plus at most a stray .tmp.
+void writeAtomic(const std::filesystem::path& path, std::string_view text);
+
+class Project {
+public:
+    static constexpr int kVersion = 1;
+    // Creates the layout in `dir` (made if missing; refused when it holds a project already or lies inside `gameDir`).
+    static Project create(const std::filesystem::path& dir, std::string name, const std::filesystem::path& gameDir);
+    static Project open(const std::filesystem::path& dir, const Migrations& projectSteps = {}, const Migrations& documentSteps = {});
+
+    const std::filesystem::path& dir() const { return dir_; }
+    const std::string& name() const { return name_; }
+    const std::filesystem::path& gameDir() const { return gameDir_; }
+    json& settings() { return settings_; }
+
+    Document& document(const std::string& unit); // made empty when absent
+    const Document* find(const std::string& unit) const;
+    const std::map<std::string, Document>& documents() const { return documents_; }
+
+    // Validates every document against its unit's original data (`original`, e.g. formats::parseOriginalUnit of the
+    // bigfile's DRM; null skips that check, malformed records are still refused) and writes project.json and every
+    // document atomically. Throws ProjectError listing every problem; nothing is written then. Removes the autosaves.
+    void save(const std::function<std::optional<formats::Unit>(const std::string& unit)>& original = {});
+    // Writes every non-empty document to .autosave/ (no validation: a recovery copy).
+    void autosave() const;
+    // Units whose autosave is newer than their saved document (or that have no saved document): crash recovery.
+    std::vector<std::string> recoverable() const;
+    void recover(const std::string& unit); // replaces the document with its autosave
+
+    // The set to publish (formats::setUnitOverrides); throws cdc::FormatError on a malformed document.
+    std::map<std::string, formats::UnitOverrides> overrides() const;
+    // Next free editor uid (formats::editorUid) over every document of the project.
+    int32_t allocateUid() const;
+
+private:
+    std::filesystem::path dir_, gameDir_;
+    std::string name_;
+    json settings_ = json::object();
+    std::map<std::string, Document> documents_;
+};
+
+} // namespace ou::edit
