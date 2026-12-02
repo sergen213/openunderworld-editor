@@ -82,7 +82,7 @@ void InstanceIndex::build(const game::World& w, const std::map<uint16_t, std::st
         for (const auto& in : unit.intros) {
             Instance it;
             it.key = {ud.name, Kind::Intro, in.uniqueId};
-            it.objectId = in.objectId;
+            it.objectId = in.objectId, it.scriptId = in.scriptId;
             const auto n = names.find(in.objectId);
             it.typeName = n != names.end() ? n->second : in.objectId == formats::kMarkerObjectId ? "marker" : "object " + std::to_string(in.objectId);
             it.name = it.typeName + " " + std::to_string(in.uniqueId);

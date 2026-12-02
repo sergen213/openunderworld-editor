@@ -46,6 +46,7 @@ struct Instance {
     std::string name;     // what the outliner shows: object name (objectlist.txt), "imf <model>", "light 3", "portal -> unit"
     std::string typeName; // objectlist.txt name for intros, else empty
     uint16_t objectId = 0;
+    uint32_t scriptId = 0; // intros: the intro script section (0 none)
     Category category = Category::Prop;
     glm::mat4 local{1}, world{1};                     // unit frame / world frame (+ LoadedUnit::offset); intros T Rx Ry Rz S
     std::optional<std::array<glm::vec3, 2>> bounds;  // world AABB {min, max}: collision, else render meshes, else none
