@@ -369,6 +369,7 @@ void EditorContext::overlayLines(std::vector<render::DebugLine>& out) const {
             cross(out, dragged ? glm::vec3(transformTotal * glm::vec4(*p, 1)) : *p, &k == selection.primary() ? 150.0f : 90.0f, c);
         }
     }
+    out.insert(out.end(), panelLines.begin(), panelLines.end());
 }
 
 } // namespace ou::editor

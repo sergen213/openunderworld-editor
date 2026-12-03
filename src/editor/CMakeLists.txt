@@ -7,7 +7,8 @@ add_library(ou_editor STATIC
   EditorApp.cpp EditorCommands.cpp EditorContext.cpp Workspace.cpp CommandRegistry.cpp Selection.cpp Notifications.cpp
   Preferences.cpp EditorCamera.cpp LogCapture.cpp EditorTest.cpp EditorTestEdit.cpp ProjectUi.cpp ViewportTools.cpp
   panels/ViewportPanel.cpp panels/OutlinerPanel.cpp panels/DetailsPanel.cpp panels/ContentBrowserPanel.cpp
-  panels/LogPanel.cpp panels/WorldSettingsPanel.cpp panels/HistoryPanel.cpp)
+  panels/LogPanel.cpp panels/WorldSettingsPanel.cpp panels/HistoryPanel.cpp
+  Gameplay.cpp ScriptWiring.cpp EditorTestGameplay.cpp panels/NodeCanvas.cpp panels/InteractionPanel.cpp panels/EventGraphPanel.cpp)
 target_include_directories(ou_editor PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ou_editor PUBLIC ou_game_app ou_edit ou_imgui ou_imguizmo)
 add_executable(ou-editor main.cpp)

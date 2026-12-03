@@ -14,7 +14,9 @@ const std::set<std::string> kCommands{"open-level", "wait-frames", "set-camera",
                                       "reload",     "select-key",  "set-transform", "set-property", "set-meta",  "create",
                                       "duplicate",  "delete",      "undo",       "redo",
                                       "tool",       "click",       "box",        "gizmo",      "surface",   "bookmark",
-                                      "set-view",   "frame-all",   "drop-to-surface", "focus", "clear-selection"};
+                                      "set-view",   "frame-all",   "drop-to-surface", "focus", "clear-selection",
+                                      "graph-add-node", "graph-link", "graph-set-param", "graph-move-node", "graph-remove-node", "graph-tab",
+                                      "place-lara"};
 const std::set<std::string> kOps{"eq", "ne", "min", "max"};
 
 [[noreturn]] void bad(size_t i, const std::string& why) { throw std::runtime_error("step " + std::to_string(i + 1) + ": " + why); }

@@ -14,6 +14,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include <glm/glm.hpp>
@@ -31,6 +32,7 @@
 #include "editor/Panel.hpp"
 #include "editor/Preferences.hpp"
 #include "editor/Selection.hpp"
+#include "game/EventGraph.hpp"
 #include "save/Save.hpp"
 
 namespace ou::editor {
@@ -132,6 +134,23 @@ struct EditorContext {
     // Overlay and selection lines (world frame, RGBA8) for the frame.
     void overlayLines(std::vector<render::DebugLine>& out) const;
     bool settingsDirty = false; // project settings (bookmarks) changed since the last save
+
+    // ---- gameplay (Gameplay.cpp) ----
+    // The project's event graphs (docs/event-graph.md), run inside the World's tick (World::onScriptTick): in Play /
+    // Simulate only, as the Edit world does not tick.
+    game::graph::GraphRuntime graphRuntime;
+    std::vector<render::DebugLine> panelLines; // overlay lines panels add while they draw (this frame only)
+    // Script-to-script virtual calls seen while the world ticked (script::Runtime::onCall): (source, target, vt) -> count.
+    std::map<std::tuple<int32_t, int32_t, int16_t>, uint64_t> observedCalls;
+    void updateGameplay(); // per frame: the tick hook on the current World, the graphs synced from the project
+    std::string eventGraphTab; // a request: the Event Graph panel shows this tab ("Authored" | "Level wiring") once
+    std::string graphsSource_;            // the project dir + graphsVersion the runtime last took (Gameplay.cpp)
+    // The loaded units' script objects for inspection: the World's own once it ticked; before that (a fresh Edit world
+    // has none) a preview Runtime made from the same units (setUnits: objects, constructors run, never ticked).
+    // `preview` (optional) tells which one.
+    const script::Runtime& scriptView(bool* preview = nullptr);
+    std::unique_ptr<script::Runtime> scriptPreview_;
+    std::pair<const game::World*, uint64_t> previewOf_{nullptr, 0}; // the World and its unitsVersion the preview shows
 
     // ---- project ----
     std::filesystem::path gameDir;     // --game-dir (projects may not live inside it); empty: unknown

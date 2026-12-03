@@ -41,5 +41,7 @@ std::unique_ptr<Panel> makeContentBrowserPanel();
 std::unique_ptr<Panel> makeLogPanel();
 std::unique_ptr<Panel> makeWorldSettingsPanel();
 std::unique_ptr<Panel> makeHistoryPanel();
+std::unique_ptr<Panel> makeInteractionPanel(); // gameplay (InteractionPanel.cpp)
+std::unique_ptr<Panel> makeEventGraphPanel();  // gameplay (EventGraphPanel.cpp)
 
 } // namespace ou::editor
