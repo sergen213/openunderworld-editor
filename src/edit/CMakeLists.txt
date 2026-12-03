@@ -2,7 +2,7 @@
 # picking. docs/ARCHITECTURE.md §4.
 find_package(glm REQUIRED CONFIG)
 find_package(nlohmann_json REQUIRED CONFIG)
-add_library(ou_edit STATIC AssetCatalog.cpp Project.cpp History.cpp InstanceIndex.cpp Commands.cpp Picking.cpp)
+add_library(ou_edit STATIC AssetCatalog.cpp MeshInspection.cpp Project.cpp History.cpp InstanceIndex.cpp Commands.cpp Picking.cpp)
 target_include_directories(ou_edit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../)
 target_link_libraries(ou_edit PUBLIC ou_game ou_formats ou_collision glm::glm nlohmann_json::nlohmann_json)
 

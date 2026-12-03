@@ -26,6 +26,7 @@
 
 #include "edit/AssetCatalog.hpp"
 #include "edit/Key.hpp"
+#include "editor/Inspector.hpp"
 #include "scene/Assets.hpp"
 
 namespace ou::editor {
@@ -123,6 +124,8 @@ struct ContentServices {
     bool grid = true;
     float tile = 96;
     bool focus = false; // bring the browser's tab to the front on its next draw
+    Inspector inspector;         // the Asset Inspector panel's asset
+    bool inspectorFocus = false; // bring the inspector's tab to the front on its next draw
 
     const edit::Asset* at(AssetRef r) const; // nullptr: gone (a project file after a rescan)
     std::vector<AssetRef> query(EditorContext& ctx, const AssetQuery& q) const;
@@ -144,6 +147,8 @@ struct ContentServices {
     static std::string place(EditorContext& ctx, const edit::Asset& a);
     // Units open in the viewport (World::enterUnit); other assets cannot be opened ("" = opened).
     static std::string open(EditorContext& ctx, const edit::Asset& a);
+    // Decodes the asset into the Asset Inspector and brings it to the front ("" = shown).
+    std::string inspect(EditorContext& ctx, const edit::Asset& a);
 };
 
 ContentServices& content(EditorContext& ctx); // made on first use

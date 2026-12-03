@@ -54,3 +54,21 @@ count. Selecting an asset reads its header next.
 `content-open`, `content-favourite`, `content-rename`, `content-delete`, `content-write`, `content-refresh` and the
 `content.*` / `asset|<id>|<field>` probes (`src/editor/EditorTest.hpp`). Scenario: `tests/editor/content_browser.json`;
 catalog unit tests: `tests/edit/test_assets.cpp`.
+
+## Asset Inspector
+
+Content Browser > right-click > **Inspect** (or double-click an object, DRM, mesh or texture) decodes the asset and opens
+the **Asset Inspector**, a floating window (Window menu; closed by default after Reset Layout).
+
+| Tab | What it shows |
+| --- | --- |
+| Preview | The asset rendered by the active renderer (`Renderer::renderPreview`). LMB orbit, RMB/MMB pan, wheel zoom, Frame. Unlit (albedo) toggle. Overlays drawn on top (not depth tested): wireframe, normals (blue), tangents (red), bones (green, selected bone orange), collision primitives (cyan solid, dark cyan non-solid; magenta markers and object bounds), mesh bounds (yellow). Large meshes are thinned (60k triangles, 6k normals). |
+| Meshes | Per mesh: vertices, triangles, submeshes, bounds, LOD range, skin (skeleton, bones used), origin. Expand a mesh for its submeshes: material id, texture id (View opens it in the Texture tab), blend, two-sided, alpha test, draw group, shadow. |
+| Vertices | Min/max of every vertex attribute (position, normal, tangent, binormal, uv, uv1, colours) and a scrolling table of every vertex with skin weights. |
+| UVs | UV layout of one mesh / submesh (uv or light-map uv1), the 0..1 tile outlined; Fit range shows the whole tiling range; optional texture underneath (the submesh's texture, when the asset carries it). |
+| Skeleton | Bone tree with pivots and bind positions (bind pose has no rotations: a bone sits at the sum of the pivots up its chain). Click a bone to highlight it in the Preview. |
+| Collision | `physics::loadObjectPhysics` (model 0): segments, primitives (sphere / box / capsule, segment, size, solid flag, damage, mass), markers, HInfo markers, features, flags, bounds. Meshes and textures carry no collision: inspect the object DRM. |
+| Validation | Degenerate triangles, NaN/inf values, unused vertices, out-of-range indices, zero-length normals, index counts that are not a multiple of 3, submeshes past the index buffer; per mesh and total, with examples, plus the decoder's warnings. |
+| Texture | Texture viewer: mip level, channel isolation (RGBA / R / G / B / A / RGB), zoom, texel readout on hover (decoded values). Renderer's upload shows the texture the renderer uploaded for the current scene (`Renderer::uiTexture`, GL and Vulkan) when it is resident; otherwise the checkbox explains why it is off. Cube maps show face +X; mips over 2048 are not shown. |
+
+Units are not inspected (open them in the viewport); animations, materials, sounds and scripts are listed only.

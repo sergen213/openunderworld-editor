@@ -40,6 +40,9 @@
 //     {"do": "content-place" | "content-open" | "content-favourite" ("on") | "content-delete" ("force"), "asset": id},
 //     {"do": "content-rename", "asset": id, "name": "n", "force": false}, {"do": "content-write", "path": "assets/a.txt",
 //      "text": "..."} (a project file), {"do": "content-refresh"} (the project's files listed again),
+//     {"do": "content-inspect", "asset": id} (into the Asset Inspector), {"do": "content-view", "tab": "Preview", "mesh": -1,
+//      "yawDeg": 60, "pitchDeg": -20, "zoom": 1.5, "albedo" | "wireframe" | "normals" | "tangents" | "bones" | "collision" |
+//      "bounds" | "gpu": true, "bone": 3, "texture": <section id>, "mip": 0, "channels": 0..5, "zoomTexture": 1},
 //     {"expect": "mode", "eq": "edit"},                                               eq / ne / min / max
 //   ]}
 //
@@ -58,7 +61,10 @@
 // content.count.<Kind>, content.thumbnails.rendered / cacheHits, content.favourites, content.recent.first, and
 // asset|<id>|exists | kind | folder | size | objectId | archive | deps | sections | dep.<name> | dependents |
 // references (instances in the loaded units) | projectRefs | favourite | selected | thumbnail.lit (pixels unlike the
-// corner in the last content-thumbnail) | thumbnail.cached.
+// corner in the last content-thumbnail) | thumbnail.cached. Asset Inspector: content.inspect.asset | meshes | vertices |
+// triangles | skinnedMeshes | textures | bones | prims | issues[.degenerate|.nonFinite|.unused|.badIndices] | previews |
+// preview.lit | overlayLines | uvTriangles | texture.id | texture.width | texture.height | texture.mips | texture.gpu |
+// texture.distinct.
 // Any step with "fails": true must be refused (its error is the pass). Each step takes one frame; wait-frames N takes N.
 #pragma once
 

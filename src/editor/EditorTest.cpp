@@ -17,7 +17,7 @@ const std::set<std::string> kCommands{"open-level", "wait-frames", "set-camera",
                                       "set-view",   "frame-all",   "drop-to-surface", "focus", "clear-selection",
                                       "content-wait", "content-browse", "content-select", "content-thumbnail", "content-place",
                                       "content-open", "content-favourite", "content-rename", "content-delete", "content-write",
-                                      "content-refresh"};
+                                      "content-refresh", "content-inspect", "content-view"};
 const std::set<std::string> kOps{"eq", "ne", "min", "max"};
 
 [[noreturn]] void bad(size_t i, const std::string& why) { throw std::runtime_error("step " + std::to_string(i + 1) + ": " + why); }

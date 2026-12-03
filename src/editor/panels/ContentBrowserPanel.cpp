@@ -150,11 +150,12 @@ private:
         cs.catalog.request(a.parent != SIZE_MAX ? cs.catalog.assets()[a.parent].id : a.id);
     }
 
-    // Double-click: a unit opens, anything else is inspected (and remembered as recent).
+    // Double-click: a unit opens, anything else goes to the Asset Inspector (and is remembered as recent).
     void activate(EditorContext& ctx, ContentServices& cs, const Asset& a) {
         select(ctx, cs, a);
         if (a.kind == AssetKind::Unit) open_ = a.id; // after the frame's listing (the load changes what is shown)
-        else cs.touch(ctx, a.id), favouritesChanged_ = true;
+        else if (const std::string why = cs.inspect(ctx, a); !why.empty()) ctx.notify.warn("inspect: " + why), cs.touch(ctx, a.id);
+        favouritesChanged_ = true;
     }
 
     void grid(EditorContext& ctx, ContentServices& cs) {
@@ -244,6 +245,11 @@ private:
             return hit && why.empty();
         };
         if (item("Open", a.kind == AssetKind::Unit ? "" : "only level units open in the viewport")) open_ = a.id;
+        const bool decodable = a.kind == AssetKind::Object || a.kind == AssetKind::Drm || a.kind == AssetKind::Mesh || a.kind == AssetKind::Texture;
+        if (item("Inspect", decodable ? "" : "the inspector decodes objects, DRMs, meshes and textures")) {
+            if (const std::string why = cs.inspect(ctx, a); !why.empty()) ctx.notify.warn("inspect: " + why);
+            favouritesChanged_ = true;
+        }
         if (item("Place in level", a.objectId < 0 ? "only object assets (objectlist.txt) can be placed" : ctx.editBlocked())) {
             if (const std::string why = ContentServices::place(ctx, a); !why.empty()) ctx.notify.warn(why);
             favouritesChanged_ = true;

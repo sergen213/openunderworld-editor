@@ -107,3 +107,73 @@ TEST(Assets, ProjectFilesRenameDeleteWithReferences) {
     EXPECT_FALSE(fs::exists(t.path / "assets/meshes/crate.obj"));
     EXPECT_EQ(c.projectFiles().size(), 1u);
 }
+
+// ---- mesh inspection --------------------------------------------------------------------------------------------------
+#include "edit/MeshInspection.hpp"
+#include <cmath>
+#include "formats/Formats.hpp"
+
+namespace {
+scene::Vertex vtx(float x, float y, float z) {
+    scene::Vertex v{};
+    v.position[0] = x, v.position[1] = y, v.position[2] = z;
+    v.normal[2] = 1;
+    return v;
+}
+} // namespace
+
+TEST(Inspection, ValidationFindsEachProblem) {
+    scene::MeshData m;
+    m.vertices = {vtx(0, 0, 0), vtx(1, 0, 0), vtx(0, 1, 0), vtx(2, 2, 2), vtx(5, 5, 5), vtx(0, 0, 0)};
+    m.vertices[3].normal[2] = 0;                       // zero normal
+    m.vertices[4].position[0] = std::nanf("");          // NaN, also unused
+    m.indices = {0, 1, 2, 0, 0, 1, 0, 1, 5, 0, 1, 9, 3}; // ok, repeated index, zero area (5 = 0), bad index, a tail
+    m.submeshes.push_back({.firstIndex = 9, .indexCount = 6});
+    const auto g = edit::validateGeometry(m);
+    EXPECT_EQ(g.degenerate, 2u);
+    EXPECT_EQ(g.badIndices, 1u);
+    EXPECT_EQ(g.nonFinite, 1u);
+    EXPECT_EQ(g.badNormals, 1u);
+    EXPECT_EQ(g.unused, 2u); // 3 and 4 (index 3 is only in the ignored tail)
+    EXPECT_EQ(g.partialTriangle, 1u);
+    EXPECT_EQ(g.badSubmeshes, 1u);
+    EXPECT_FALSE(g.examples.empty());
+    const auto s = edit::meshStats(m);
+    EXPECT_EQ(s.triangles, 4u);
+    EXPECT_EQ(s.max, glm::vec3(2, 2, 2)); // the NaN vertex is left out of the bounds
+    const auto r = edit::attributeRanges(m);
+    EXPECT_STREQ(r[1].name, "normal");
+    EXPECT_TRUE(r[1].present);
+    EXPECT_FALSE(r[2].present); // no tangents
+}
+
+TEST(Inspection, BindPositionsAndTree) {
+    scene::Skeleton s;
+    s.bones = {{-1, {0, 0, 10}}, {0, {1, 0, 0}}, {1, {0, 2, 0}}, {0, {-1, 0, 0}}};
+    const auto p = edit::bindPositions(s);
+    EXPECT_EQ(p[2], glm::vec3(1, 2, 10));
+    EXPECT_EQ(p[3], glm::vec3(-1, 0, 10));
+    const auto t = edit::boneTree(s);
+    EXPECT_EQ(t.roots, std::vector<uint32_t>{0});
+    EXPECT_EQ(t.children[0], (std::vector<uint32_t>{1, 3}));
+}
+
+TEST(InspectionReal, LaraIsSkinnedWithASkeleton) {
+    if (!gameDir()) GTEST_SKIP() << "OU_GAME_DIR not set";
+    const cdc::BigfileSet bf(gameDir());
+    const auto sc = formats::loadDrmScene(bf, "pc-w\\lara.drm");
+    ASSERT_FALSE(sc.meshes.empty());
+    ASSERT_FALSE(sc.skeletons.empty());
+    EXPECT_GT(sc.skeletons[0].bones.size(), 20u);
+    size_t skinned = 0, triangles = 0;
+    edit::GeometryIssues all;
+    for (const auto& m : sc.meshes) {
+        const auto s = edit::meshStats(m);
+        skinned += s.skinned, triangles += s.triangles;
+        if (s.skinned) EXPECT_GE(s.skeleton, 0);
+        all.add(edit::validateGeometry(m));
+    }
+    EXPECT_GT(skinned, 0u);
+    EXPECT_GT(triangles, 1000u);
+    EXPECT_EQ(all.badIndices + all.badSubmeshes + all.nonFinite, 0u); // the decoder's output is well formed
+}

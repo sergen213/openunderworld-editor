@@ -88,6 +88,10 @@ void EditorApp::buildDefaultLayout(unsigned dock) {
     ImGuiID rightBottom = ImGui::DockBuilderSplitNode(right, ImGuiDir_Down, 0.55f, nullptr, &right);
     ImGuiID bottom = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Down, 0.28f, nullptr, &centre);
     for (const auto& p : ctx_.panels) {
+        if (p->slot() == Panel::Slot::Floating) { // opened where it is used (Content Browser > Inspect)
+            p->visible = false;
+            continue;
+        }
         const ImGuiID node = p->slot() == Panel::Slot::Right ? right : p->slot() == Panel::Slot::RightBottom ? rightBottom
                              : p->slot() == Panel::Slot::Bottom                                         ? bottom
                                                                                                         : centre;

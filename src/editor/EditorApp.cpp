@@ -62,6 +62,7 @@ EditorApp::EditorApp(LogCapture* log, std::optional<EditorTest> test, std::files
     ctx_.panels.push_back(makeLogPanel());
     ctx_.panels.push_back(makeWorldSettingsPanel());
     ctx_.panels.push_back(makeHistoryPanel());
+    ctx_.panels.push_back(makeAssetInspectorPanel());
     registerCommands();
 }
 EditorApp::~EditorApp() { shutdown(); }

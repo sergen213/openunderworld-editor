@@ -398,3 +398,13 @@ std::string ContentServices::open(EditorContext& ctx, const Asset& a) {
 }
 
 } // namespace ou::editor
+
+namespace ou::editor {
+std::string ContentServices::inspect(EditorContext& ctx, const Asset& a) {
+    std::string why = inspector.open(ctx, a);
+    if (!why.empty()) return why;
+    inspectorFocus = true;
+    if (Panel* p = ctx.panel("Asset Inspector")) p->visible = true;
+    return why;
+}
+} // namespace ou::editor
