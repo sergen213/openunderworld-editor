@@ -33,7 +33,7 @@ public:
                 ImGui::PopID();
             }
             ImGui::EndDisabled();
-            if (!blocked.empty() && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_ChildWindows))
+            if (!blocked.empty() && ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows)) // AllowWhenDisabled is item-only
                 ImGui::SetTooltip("%s", blocked.c_str());
         }
         ImGui::EndChild();
