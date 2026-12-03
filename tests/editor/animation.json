@@ -1,0 +1,304 @@
+{
+  "version": 1,
+  "name": "animation: Lara's clips in the off-screen preview (timeline, events, bones), a script object posed in the viewport and restored, Lara's live layers and transition log in Play",
+  "maxFrames": 3000,
+  "steps": [
+    {
+      "do": "open-level",
+      "unit": "l2_cliffclimb"
+    },
+    {
+      "do": "wait-frames",
+      "frames": 20
+    },
+    {
+      "do": "toggle-panel",
+      "panel": "Animation",
+      "open": true
+    },
+    {
+      "expect": "panel.Animation",
+      "eq": true
+    },
+    {
+      "do": "select-uid",
+      "uid": 3838
+    },
+    {
+      "do": "focus"
+    },
+    {
+      "do": "wait-frames",
+      "frames": 10
+    },
+    {
+      "do": "anim-subject",
+      "uid": 3838
+    },
+    {
+      "expect": "anim.clips",
+      "eq": 9
+    },
+    {
+      "expect": "anim.whyNot",
+      "eq": ""
+    },
+    {
+      "do": "anim-set",
+      "onInstance": true,
+      "inPlace": false,
+      "tab": "Bones"
+    },
+    {
+      "do": "anim-play",
+      "on": true
+    },
+    {
+      "do": "wait-frames",
+      "frames": 20
+    },
+    {
+      "expect": "anim.posedMeshes",
+      "min": 1
+    },
+    {
+      "expect": "anim.instancePoses",
+      "min": 2
+    },
+    {
+      "do": "anim-play",
+      "on": false
+    },
+    {
+      "do": "wait-frames",
+      "frames": 3
+    },
+    {
+      "do": "screenshot",
+      "path": "instance.ppm"
+    },
+    {
+      "do": "wait-frames",
+      "frames": 2
+    },
+    {
+      "do": "anim-set",
+      "onInstance": false
+    },
+    {
+      "do": "wait-frames",
+      "frames": 3
+    },
+    {
+      "expect": "anim.posedMeshes",
+      "eq": 0
+    },
+    {
+      "do": "anim-subject",
+      "subject": "lara"
+    },
+    {
+      "do": "anim-set",
+      "inPlace": true
+    },
+    {
+      "expect": "anim.clips",
+      "min": 1000
+    },
+    {
+      "expect": "anim.bones",
+      "min": 50
+    },
+    {
+      "do": "anim-clip",
+      "name": "drop_to_ledgeb"
+    },
+    {
+      "expect": "anim.clip",
+      "eq": "drop_to_ledgeb"
+    },
+    {
+      "expect": "anim.events",
+      "min": 1
+    },
+    {
+      "expect": "anim.duration",
+      "min": 0.5
+    },
+    {
+      "do": "anim-time",
+      "seconds": 0
+    },
+    {
+      "do": "wait-frames",
+      "frames": 3
+    },
+    {
+      "expect": "anim.renders",
+      "min": 1
+    },
+    {
+      "do": "anim-mark"
+    },
+    {
+      "do": "anim-time",
+      "seconds": 0.6
+    },
+    {
+      "do": "wait-frames",
+      "frames": 3
+    },
+    {
+      "expect": "anim.previewChanged",
+      "eq": true
+    },
+    {
+      "expect": "anim.renders",
+      "min": 2
+    },
+    {
+      "do": "anim-clip",
+      "name": "vpole_detach_forward"
+    },
+    {
+      "expect": "anim.rootH",
+      "min": 1000
+    },
+    {
+      "do": "anim-set",
+      "loop": true,
+      "tab": "Root motion",
+      "popOut": true
+    },
+    {
+      "do": "anim-play",
+      "on": true
+    },
+    {
+      "do": "wait-frames",
+      "frames": 30
+    },
+    {
+      "expect": "anim.renders",
+      "min": 8
+    },
+    {
+      "do": "anim-play",
+      "on": false
+    },
+    {
+      "do": "wait-frames",
+      "frames": 3
+    },
+    {
+      "do": "screenshot",
+      "path": "lara.ppm"
+    },
+    {
+      "do": "wait-frames",
+      "frames": 2
+    },
+    {
+      "do": "anim-set",
+      "tab": "Clip"
+    },
+    {
+      "do": "anim-clip",
+      "name": "drop_to_ledgeb"
+    },
+    {
+      "do": "anim-time",
+      "seconds": 0.6
+    },
+    {
+      "do": "wait-frames",
+      "frames": 3
+    },
+    {
+      "do": "screenshot",
+      "path": "events.ppm"
+    },
+    {
+      "do": "wait-frames",
+      "frames": 2
+    },
+    {
+      "do": "anim-subject",
+      "subject": "lara"
+    },
+    {
+      "do": "anim-set",
+      "tab": "Lara live"
+    },
+    {
+      "do": "play"
+    },
+    {
+      "do": "wait-frames",
+      "frames": 30
+    },
+    {
+      "expect": "anim.whyNot",
+      "ne": ""
+    },
+    {
+      "expect": "anim.live.layers",
+      "min": 1
+    },
+    {
+      "do": "place-lara",
+      "position": [
+        -23855.4,
+        -3287.94,
+        2346.09
+      ],
+      "yaw": 0
+    },
+    {
+      "do": "wait-frames",
+      "frames": 90
+    },
+    {
+      "expect": "anim.log",
+      "min": 1
+    },
+    {
+      "expect": "anim.log.stateChanges",
+      "min": 1
+    },
+    {
+      "do": "pause"
+    },
+    {
+      "do": "wait-frames",
+      "frames": 3
+    },
+    {
+      "do": "anim-set",
+      "popOut": true
+    },
+    {
+      "do": "wait-frames",
+      "frames": 3
+    },
+    {
+      "do": "screenshot",
+      "path": "live.ppm"
+    },
+    {
+      "do": "wait-frames",
+      "frames": 2
+    },
+    {
+      "do": "stop"
+    },
+    {
+      "do": "wait-frames",
+      "frames": 20
+    },
+    {
+      "expect": "mode",
+      "eq": "edit"
+    }
+  ]
+}

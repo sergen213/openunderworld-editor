@@ -1,5 +1,8 @@
-// The editor's gameplay services: the event-graph runtime on the live World (docs/event-graph.md).
+// The editor's gameplay services: the event-graph runtime on the live World (docs/event-graph.md), the Animation
+// workbench's per-frame update and Lara's transition log (docs/animation.md).
 #include <cstdio>
+
+#include <imgui.h>
 
 #include "app/game/Sound.hpp"
 #include "editor/EditorContext.hpp"
@@ -9,7 +12,10 @@ namespace ou::editor {
 void EditorContext::updateGameplay() {
     game::World& w = *host->world;
     if (!w.onScriptTick) { // a World the editor has not hooked yet (start; World::reloaded carries the hook)
-        w.onScriptTick = [this](game::World& world) { graphRuntime.tick(world); };
+        w.onScriptTick = [this](game::World& world) {
+            graphRuntime.tick(world);
+            anim.record(world);
+        };
         w.script().onCall = [this, prev = w.script().onCall](int32_t from, int32_t to, int16_t vt) {
             if (prev) prev(from, to, vt);
             ++observedCalls[{from, to, vt}];
@@ -23,6 +29,7 @@ void EditorContext::updateGameplay() {
             return host->startEffect && host->startEffect(object, def, m, owner);
         };
     }
+    anim.update(*this, ImGui::GetIO().DeltaTime);
     const std::string source = project ? project->dir().string() + "#" + std::to_string(project->graphsVersion()) : std::string();
     if (source == graphsSource_) return;
     graphsSource_ = source;
