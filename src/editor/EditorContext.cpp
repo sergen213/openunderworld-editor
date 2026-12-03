@@ -1,6 +1,7 @@
 #include "editor/EditorContext.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 #include <imgui.h>
@@ -109,7 +110,7 @@ void EditorContext::closeProject() {
     project.reset();
     recovered = settingsDirty = false;
     formats::clearUnitOverrides();
-    if (mode == Mode::Edit) reenter(); // else Stop's restore reloads it
+    if (mode == Mode::Edit) reenter(); // else Stop's fresh World loads without them
     std::fprintf(stderr, "ou-editor: project closed\n");
 }
 
@@ -187,50 +188,200 @@ void EditorContext::addRecent(const std::filesystem::path& dir) {
     prefs.save();
 }
 
-std::string EditorContext::play(Mode m) {
+std::variant<std::tuple<std::string, game::Spawn, glm::vec3>, std::string> EditorContext::playTarget(PlayFrom from) const {
+    const game::World& w = *host->world;
+    std::string unit;
+    glm::vec3 at{0};
+    if (from == PlayFrom::Selection) {
+        const edit::Key* k = selection.primary();
+        if (!k) return std::string("Select a player start or any instance first.");
+        const auto p = position(*k);
+        if (!p) return std::string("The selection has no position.");
+        unit = k->unit, at = *p;
+    } else if (from == PlayFrom::Camera) {
+        const auto hit = pickRay(edit::Ray{camera.position, {0, 0, -1}}, false); // collision only: what Lara can stand on
+        if (!hit) return std::string("No ground below the editor camera.");
+        at = hit->point;
+        if (const auto k = hit->uid ? instances.keyForUid(hit->uid) : std::nullopt) unit = k->unit;
+        // shortcut: terrain hits take the unit of the nearest indexed instance; a per-unit collision lookup would be exact
+        float best = INFINITY;
+        if (unit.empty())
+            for (const auto& in : instances.all())
+                if (const float d = glm::distance(glm::vec3(in.world[3]), at); d < best) best = d, unit = in.key.unit;
+        if (unit.empty()) unit = w.currentUnit().data.name;
+    } else {
+        return std::string("the level start needs no place");
+    }
+    const auto u = std::ranges::find_if(w.units(), [&](const game::LoadedUnit& l) { return l.data.name == unit; });
+    if (u == w.units().end()) return unit + " is not loaded.";
+    // 20 units up: World::placePlayer drops Lara onto the floor below, never through a surface she was put on
+    return std::tuple{unit, game::Spawn{at - u->offset + glm::vec3(0, 0, 20), camera.yaw}, at};
+}
+
+std::string EditorContext::play(Mode m, PlayFrom from) {
     if (mode != Mode::Edit) return mode == m ? "" : "already playing; stop first";
-    try {
-        snapshot = save::capture(*host->world);
-    } catch (const std::exception& e) {
-        notify.error(std::string("cannot snapshot the world for ") + (m == Mode::Play ? "Play" : "Simulate") + ": " + e.what());
-        return std::string("snapshot failed: ") + e.what();
+    const game::World& w = *host->world;
+    PlaySession s;
+    if (from != PlayFrom::Start) {
+        auto t = playTarget(from);
+        if (const auto* why = std::get_if<std::string>(&t)) return notify.error(*why), *why;
+        auto& [unit, spawn, at] = std::get<0>(t);
+        s.from = {unit, spawn}, s.fromWorld = at;
     }
     if (dirty()) autosave(); // a crash while playing loses nothing
-    markTicks = playTicks = host->world->ticks();
+    // the Edit world never ticks: its current unit is the one it loaded (editUnit is only what was asked: a load can fail)
+    s.unit = w.currentUnit().data.name;
+    s.spawn = editUnit == s.unit ? editSpawn : std::nullopt;
+    s.chapter = w.chapter, s.editHash = w.stateHash();
+    s.camera = camera, s.selection = selection.keys();
+    for (const auto& o : w.script().objects())
+        if (auto p = runtimePlacement(o.uid)) s.origins[o.uid] = *p;
+    // enemies appear with the first tick, at their intro's placement: that is their start
+    for (const auto& in : instances.all())
+        if (in.key.kind == edit::Kind::Intro && !s.origins.contains(int32_t(in.key.id)))
+            s.origins[int32_t(in.key.id)] = RuntimePlacement{glm::vec3(in.world[3]), std::nullopt};
+    if (s.from) host->playFrom(s.from->first, s.from->second);
+    lastEditHash = s.editHash;
+    session = std::move(s);
+    markTicks = playTicks = w.ticks();
     mode = m, paused = false, gameInput = m == Mode::Play && viewportHovered;
-    std::fprintf(stderr, "ou-editor: %s at tick %llu\n", m == Mode::Play ? "play" : "simulate", (unsigned long long)host->world->ticks());
+    std::fprintf(stderr, "ou-editor: %s at tick %llu from %s (edit world %s, state %016llx)\n", m == Mode::Play ? "play" : "simulate",
+                 (unsigned long long)w.ticks(), from == PlayFrom::Start ? "the level start" : from == PlayFrom::Selection ? "the selection" : "the camera",
+                 session->unit.c_str(), (unsigned long long)session->editHash);
     return "";
 }
 
-void EditorContext::stop() {
-    if (mode == Mode::Edit) return;
-    std::fprintf(stderr, "ou-editor: stop at tick %llu, world restored\n", (unsigned long long)host->world->ticks());
-    if (snapshot) host->restore(*std::exchange(snapshot, std::nullopt));
-    mode = Mode::Edit, paused = false, gameInput = false;
+std::optional<EditorContext::RuntimePlacement> EditorContext::runtimePlacement(int32_t uid) const {
+    const game::World& w = *host->world;
+    for (const auto& e : w.enemies().all())
+        if (e->uid() == uid) return RuntimePlacement{e->position(), std::nullopt};
+    if (const script::Object* o = w.script().find(uid)) return RuntimePlacement{w.objectOrigin(uid).value_or(o->pos), o->rot};
+    return std::nullopt;
 }
+
+namespace {
+bool changed(const EditorContext::RuntimePlacement& was, const EditorContext::RuntimePlacement& now) {
+    return glm::distance(now.origin, was.origin) > 1 || (now.rot && was.rot && glm::distance(*now.rot, *was.rot) > 1e-3f);
+}
+} // namespace
+
+std::vector<int32_t> EditorContext::runtimeMoved() const {
+    std::vector<int32_t> out;
+    if (session)
+        for (const auto& [uid, was] : session->origins)
+            if (const auto now = runtimePlacement(uid); now && changed(was, *now)) out.push_back(uid);
+    return out;
+}
+
+std::vector<std::pair<edit::Key, edit::Transform>> EditorContext::runtimeChanges() const {
+    std::vector<std::pair<edit::Key, edit::Transform>> out;
+    if (!session || !edits) return out;
+    for (const auto& k : selection.keys()) {
+        if (k.kind != edit::Kind::Intro || edits->locked(k)) continue;
+        const auto was = session->origins.find(int32_t(k.id));
+        const auto now = runtimePlacement(int32_t(k.id));
+        auto t = edits->transform(k);
+        if (was == session->origins.end() || !now || !t || !changed(was->second, *now)) continue;
+        t->position += now->origin - was->second.origin; // the origin's change: an origin off the intro's keeps its offset
+        if (now->rot && was->second.rot && glm::distance(*now->rot, *was->second.rot) > 1e-3f) t->rotation = *now->rot;
+        out.emplace_back(k, *t);
+    }
+    return out;
+}
+
+void EditorContext::stop(bool keep) {
+    if (mode == Mode::Edit) return;
+    std::fprintf(stderr, "ou-editor: stop at tick %llu, fresh world\n", (unsigned long long)host->world->ticks());
+    if (keep) {
+        pendingKeep = runtimeChanges();
+        if (pendingKeep.empty()) notify.info("Keep Simulation Changes: no selected placed object moved.");
+    }
+    if (session) {
+        reloadWorld(session->unit, session->spawn, session->chapter); // the Edit world was a fresh load of this
+        camera = session->camera;
+        pendingSelection = session->selection;
+    }
+    session.reset();
+    mode = Mode::Edit, paused = false, stepPending = false, gameInput = false;
+}
+
+std::string EditorContext::restart() {
+    if (mode == Mode::Edit || !session) return "Nothing is running.";
+    reloadWorld(session->unit, session->spawn, session->chapter);
+    if (session->from) host->playFrom(session->from->first, session->from->second); // deferred after the reload
+    markTicks = playTicks = 0, paused = false;
+    std::fprintf(stderr, "ou-editor: restart\n");
+    return "";
+}
+
+bool EditorContext::restored() const { return mode == Mode::Edit && lastEditHash && host->world->stateHash() == *lastEditHash; }
 
 void EditorContext::togglePause() {
     if (mode != Mode::Edit) paused = !paused;
 }
 
 void EditorContext::openLevel(const std::string& unit, std::optional<game::Spawn> spawn) {
-    stop(); // a running session ends first (its restore runs before the load)
-    selection.clear();
-    host->enterUnit(unit, spawn);
+    stop(); // a running session ends first
+    selection.clear(), pendingSelection.clear(), pendingKeep.clear();
+    editUnit = unit, editSpawn = spawn;
+    reloadWorld(unit, spawn, host->world->chapter); // a fresh World: what Stop brings back exactly
     std::fprintf(stderr, "ou-editor: open level %s\n", unit.c_str());
 }
 
 void EditorContext::startChapter(int chapter) {
     stop();
-    selection.clear();
+    selection.clear(), pendingSelection.clear(), pendingKeep.clear();
+    editUnit.clear(), editSpawn.reset(); // the chapter's start unit at its player intro
     host->startChapter(chapter);
 }
 
-void EditorContext::screenshot() {
-    host->screenshot("ou-editor-" + std::to_string(frames) + ".ppm");
+std::string EditorContext::screenshot() {
+    std::filesystem::path dir = ".";
+    if (project) {
+        std::error_code ec;
+        std::filesystem::create_directories(project->dir() / "screenshots", ec);
+        if (!ec) dir = project->dir() / "screenshots";
+    }
+    lastScreenshot = dir / ("ou-editor-" + std::to_string(frames) + ".ppm");
+    host->screenshot(lastScreenshot);
+    return lastScreenshot.string();
+}
+
+void EditorContext::reloadWorld(const std::string& unit, std::optional<game::Spawn> spawn, int chapter) {
+    host->reloadWorld(unit, spawn, chapter);
+    reloadAsked_ = frames;
+}
+
+void EditorContext::worldReplaced() {
+    world_ = host->world;
+    reloadAsked_.reset();
+    indexedUnits_ = UINT64_MAX;
+    instances.invalidate();
+    if (edits) try {
+            edits->attach(host->world, host->bigfile); // the old World is gone; the overrides are what it was loaded with
+        } catch (const std::exception& e) {
+            notify.error(std::string("edits on the new world: ") + e.what());
+        }
+    if (!pendingSelection.empty()) { // refreshInstances drops the keys this World does not have
+        selection.clear();
+        for (const auto& k : std::exchange(pendingSelection, {})) selection.add(k);
+    }
+    if (!pendingKeep.empty() && edits) {
+        std::vector<edit::Key> keys;
+        std::vector<edit::Transform> ts;
+        for (auto& [k, t] : std::exchange(pendingKeep, {})) keys.push_back(k), ts.push_back(t);
+        if (report(edits->setTransform(keys, ts)))
+            notify.info("Kept the simulation's transforms of " + std::to_string(keys.size()) + " object(s) (undoable).");
+    }
+    pendingKeep.clear();
 }
 
 void EditorContext::refreshInstances() {
+    if (host->world != world_) worldReplaced();
+    else if (reloadAsked_ && frames > *reloadAsked_) { // the request ran at this frame's start and the World stayed
+        reloadAsked_.reset(), pendingSelection.clear(), pendingKeep.clear();
+        notify.error("The level did not load (see the Log): the previous world stays.");
+    }
     const game::World& w = *host->world;
     bool rebuilt;
     if (mode == Mode::Edit) {
