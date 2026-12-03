@@ -76,6 +76,11 @@ public:
     // world is not touched: the editor's GraphRuntime reads the project's graphs.
     static constexpr const char* kGraphSection = "graph"; // the Change section of graph edits
     Result setGraph(const std::string& unit, json graph, std::string label, uint64_t mergeKey = 0);
+    // Sound emitter overrides (formats::SfxMarkerOverride, the document's "sfxMarkers"): marker `index` of `unit`'s
+    // audio::parseSfxMarkers list gets `record` ({"id", "original", "position"?, "radius"?}; null: the original back),
+    // published at once (GameSound re-reads the markers). One undo step; `mergeKey` folds a drag.
+    static constexpr const char* kSfxSection = "sfxMarkers";
+    Result setSfxMarker(const std::string& unit, size_t index, json record, std::string label, uint64_t mergeKey = 0);
 
     bool undo() { return history_.undo(); }
     bool redo() { return history_.redo(); }

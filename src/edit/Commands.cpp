@@ -187,6 +187,25 @@ Result Commands::setGraph(const std::string& unit, json graph, std::string label
     return {};
 }
 
+Result Commands::setSfxMarker(const std::string& unit, size_t index, json record, std::string label, uint64_t mergeKey) {
+    if (!record.is_null()) {
+        try { // what the engine will read: the whole document with this record
+            json doc = {{"schema", "ou-unit-overrides"}, {"version", formats::kOverridesVersion}, {"unit", unit}};
+            doc[kSfxSection][std::to_string(index)] = record;
+            formats::overridesFromJson(doc.dump());
+        } catch (const std::exception& e) {
+            return {false, e.what()};
+        }
+    }
+    const std::string key = std::to_string(index);
+    Transaction t{std::move(label), {Change{unit, kSfxSection, key, project_.document(unit).get(kSfxSection, key), record}}, mergeKey};
+    if (t.changes[0].before == t.changes[0].after) return {};
+    project_.document(unit).set(kSfxSection, key, std::move(record));
+    live(t, false);
+    history_.push(std::move(t));
+    return {};
+}
+
 void Commands::publish() {
     if (!bigfile_) return;
     formats::setUnitOverrides(*bigfile_, project_.overrides());
@@ -218,6 +237,7 @@ void Commands::live(const Transaction& t, bool undo) {
     for (const auto& c : t.changes) {
         if (c.section == "editor" || c.section == kGraphSection) continue; // graphs: the editor's GraphRuntime reads the project
         data = true;
+        if (c.section == kSfxSection) continue; // sound data: GameSound re-reads the markers once the overrides are published
         if (c.section == "imfs" || c.section == "lights") { // render data only: the host re-decodes the unit's scene
             if (hooks.unitDataChanged) hooks.unitDataChanged(c.unit);
             continue;
