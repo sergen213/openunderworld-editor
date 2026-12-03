@@ -16,6 +16,20 @@
    "min": 1
   },
   {
+   "do": "toggle-panel",
+   "panel": "Lighting",
+   "open": true
+  },
+  {
+   "do": "toggle-panel",
+   "panel": "Environment",
+   "open": true
+  },
+  {
+   "expect": "panel.Lighting",
+   "eq": true
+  },
+  {
    "do": "new-project",
    "path": "proj",
    "name": "Lighting"

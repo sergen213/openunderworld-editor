@@ -65,6 +65,8 @@ EditorApp::EditorApp(LogCapture* log, std::optional<EditorTest> test, std::files
     ctx_.panels.push_back(makeRenderingPanel());
     ctx_.panels.push_back(makeLightingPanel());
     ctx_.panels.push_back(makeEnvironmentPanel());
+    ctx_.panels.push_back(makeWaterPanel());
+    ctx_.panels.push_back(makeMaterialsPanel());
     registerCommands();
     registerRenderCommands(ctx_.commands);
 }

@@ -64,6 +64,10 @@ public:
     // values ("fogFar", "sunColor", "pssmSplits/0"); the first edit records the unit's own values as the original.
     // An empty field with a null value: the unit's own environment again.
     Result setEnvironment(const std::string& unit, std::string_view field, json value);
+    // A `watervolume` intro's water field (formats::WaterValues JSON pointer below "values": "depth", "halfExtents/2",
+    // "wave/1/0"); `original` = the intro data's own values (formats::WaterValues::read, as JSON), recorded on the first
+    // edit. The unit re-enters (game::findWater reads it at load). An empty field with a null value: the original again.
+    Result setWater(const std::string& unit, int32_t uid, const json& original, std::string_view field, json value);
     // New editor intros copying `keys` (intros only), moved by `offset`.
     Result duplicate(std::span<const Key> keys, glm::vec3 offset = glm::vec3(0));
     Result create(const std::string& unit, uint16_t objectId, const Transform& t);

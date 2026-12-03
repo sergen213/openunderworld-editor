@@ -39,6 +39,8 @@ Rect sceneRect(const EditorContext& ctx, const Ppm& p) {
 
 } // namespace
 
+std::optional<std::string> waterTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s); // EditorTestWater.cpp
+std::optional<nlohmann::json> waterTestProbe(EditorContext& ctx, const std::string& n);
 // The Lighting / Environment panels' functions (Lighting.hpp).
 static std::optional<std::string> lightingTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s) {
     const edit::Key* p = ctx.selection.primary();
@@ -101,7 +103,7 @@ static std::optional<std::string> lightingTestStep(EditorContext& ctx, const std
         else return "unknown light-shapes mode " + m;
         return std::string();
     }
-    return std::nullopt;
+    return waterTestStep(ctx, d, s);
 }
 
 static std::optional<nlohmann::json> lightingTestProbe(EditorContext& ctx, const std::string& n) {
@@ -140,7 +142,7 @@ static std::optional<nlohmann::json> lightingTestProbe(EditorContext& ctx, const
         if (u == all.end() || !u->second.environment) return nlohmann::json();
         return pointer(environmentJson(u->second.environment->values), n.substr(colon + 1));
     }
-    return std::nullopt;
+    return waterTestProbe(ctx, n);
 }
 
 std::optional<std::string> renderTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s) {

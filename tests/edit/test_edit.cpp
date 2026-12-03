@@ -314,6 +314,38 @@ TEST(Edit, CommandsEnvironmentAndLightExtras) {
     EXPECT_TRUE(p.find("u1")->get("environment", "original").is_null());
 }
 
+TEST(Edit, CommandsWaterOverride) {
+    TempDir t("cmd-water");
+    Project p = Project::create(t.path, "C", t.path / "nogame");
+    History h;
+    Commands c(p, h, [](const std::string& unit) -> std::optional<formats::Unit> {
+        if (unit != "u1") return std::nullopt;
+        auto u = syntheticUnit();
+        u.intros[1].data = cdc::Pointer{1, 0x40}; // intro 101: a watervolume with data
+        return u;
+    });
+    formats::WaterValues w;
+    w.halfExtents = {100, 200, 50}, w.waves = true, w.waveScale = 2;
+    formats::UnitOverrides doc;
+    doc.water[0] = {w, w};
+    const json original = json::parse(formats::overridesToJson("u1", doc))["water"]["0"]["values"];
+
+    ASSERT_TRUE(c.setWater("u1", 101, original, "depth", 40.0).ok);
+    ASSERT_TRUE(c.setWater("u1", 101, original, "wave/2/3", 1.25).ok);
+    EXPECT_FALSE(c.setWater("u1", 101, original, "waves", "yes").ok) << "refused: not a boolean";
+    EXPECT_FALSE(c.setWater("u1", 100, original, "depth", 1.0).ok) << "refused: intro 100 has no data";
+    EXPECT_EQ(h.size(), 2u);
+    p.save();
+    const auto saved = formats::loadOverrides(t.path / "levels").at("u1").water.at(101);
+    EXPECT_EQ(saved.original, w);
+    EXPECT_EQ(saved.values.depth, 40.f);
+    EXPECT_EQ(saved.values.wave[2][3], 1.25f);
+    ASSERT_TRUE(c.setWater("u1", 101, original, "", nullptr).ok);
+    EXPECT_TRUE(p.find("u1")->get("water", "101").is_null());
+    c.undo();
+    EXPECT_EQ(p.find("u1")->get("water", "101")["values"]["depth"], 40.0);
+}
+
 TEST(Edit, CommandsCreateDeleteDuplicateUndo) {
     TempDir t("cmd-structure");
     Project p = Project::create(t.path, "C", t.path / "nogame");

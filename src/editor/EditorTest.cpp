@@ -16,7 +16,8 @@ const std::set<std::string> kCommands{"open-level", "wait-frames", "set-camera",
                                       "tool",       "click",       "box",        "gizmo",      "surface",   "bookmark",
                                       "set-view",   "frame-all",   "drop-to-surface", "focus", "clear-selection",
                                       "graphics",   "revert-graphics", "brightness", "view-mode", "time-of-day", "show-overlays",
-                                      "select-light", "light-preview", "set-light", "set-environment", "environment-preview", "light-shapes"};
+                                      "select-light", "light-preview", "set-light", "set-environment", "environment-preview", "light-shapes",
+                                      "select-water", "set-water", "water-shapes", "water-debug", "select-material", "validate-shader"};
 const std::set<std::string> kOps{"eq", "ne", "min", "max"};
 
 [[noreturn]] void bad(size_t i, const std::string& why) { throw std::runtime_error("step " + std::to_string(i + 1) + ": " + why); }
@@ -104,6 +105,10 @@ EditorTest EditorTest::parse(const nlohmann::json& j) {
             if ((d == "set-light" || (d == "set-environment" && !s.value("reset", false)) || (d == "environment-preview" && !s.value("clear", false))) &&
                 !(s.contains("field") && s["field"].is_string() && s.contains("value")))
                 bad(i, d + " needs \"field\" and \"value\"");
+            if (d == "set-water" && !s.value("reset", false) && !s.contains("surface") && !(s.contains("field") && s["field"].is_string() && s.contains("value")))
+                bad(i, "set-water needs \"field\" and \"value\" (or \"reset\": true)");
+            if (d == "water-shapes" && !(s.contains("mode") && s["mode"].is_string())) bad(i, "water-shapes needs \"mode\": off | selected | all");
+            if (d == "water-debug" && !(s.contains("view") && s["view"].is_number_integer())) bad(i, "water-debug needs \"view\": 0..6");
             if (d == "light-shapes" && !(s.contains("mode") && s["mode"].is_string())) bad(i, "light-shapes needs \"mode\": off | selected | all");
         }
         t.steps_.push_back(s);

@@ -324,6 +324,25 @@ Result Commands::setEnvironment(const std::string& unit, std::string_view field,
     return commit(b, "Set " + std::string(field) + " of " + unit + "'s environment", 0);
 }
 
+Result Commands::setWater(const std::string& unit, int32_t uid, const json& original, std::string_view field, json value) {
+    Builder b{project_, {}};
+    const std::string key = std::to_string(uid);
+    if (field.empty()) { // the intro's own values again
+        if (!value.is_null()) return {false, "a water field is needed", {}, {}};
+        b.set(unit, "water", key, nullptr);
+        return commit(b, "Reset water " + key + " of " + unit, 0);
+    }
+    json rec = project_.document(unit).get("water", key);
+    if (rec.is_null()) rec = {{"original", original}, {"values", original}};
+    try {
+        rec[json::json_pointer("/values/" + std::string(field))] = std::move(value);
+    } catch (const json::exception& e) {
+        return {false, std::string(field) + ": " + e.what(), {}, {}};
+    }
+    b.set(unit, "water", key, std::move(rec));
+    return commit(b, "Set " + std::string(field) + " of water " + key, 0);
+}
+
 Result Commands::setProperty(const Key& k, std::string_view field, json value) {
     if (locked(k)) return {false, k.local() + " is locked", {}, {}};
     const auto [section, key] = address(k);
