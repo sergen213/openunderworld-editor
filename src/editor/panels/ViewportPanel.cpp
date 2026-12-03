@@ -130,7 +130,7 @@ private:
         boxing_ = false;
         const int mod = io.KeyCtrl ? 2 : io.KeyShift ? 1 : 0;
         if (far) ctx.boxSelect({boxFrom_.x, boxFrom_.y}, {to.x, to.y}, mod != 0);
-        else ctx.clickSelect({to.x, to.y}, mod);
+        else if (!physicsQueryClick(ctx, {to.x, to.y})) ctx.clickSelect({to.x, to.y}, mod); // the Physics query tool takes clicks
         (void)at;
     }
 
@@ -152,6 +152,7 @@ private:
         ImGui::SetItemTooltip("Unit portal bounds (streaming connections).");
         if (changed) ctx.saveViewSettings();
         renderShowItems(ctx);
+        physicsShowItems(ctx);
         ImGui::EndPopup();
     }
 

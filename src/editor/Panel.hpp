@@ -46,5 +46,6 @@ std::unique_ptr<Panel> makeLightingPanel();
 std::unique_ptr<Panel> makeEnvironmentPanel();
 std::unique_ptr<Panel> makeWaterPanel();
 std::unique_ptr<Panel> makeMaterialsPanel();
+std::unique_ptr<Panel> makePhysicsPanel();
 
 } // namespace ou::editor

@@ -10,7 +10,8 @@ add_library(ou_editor STATIC
   panels/LogPanel.cpp panels/WorldSettingsPanel.cpp panels/HistoryPanel.cpp
   RenderSettings.cpp EditorTestRender.cpp panels/RenderingPanel.cpp
   Lighting.cpp panels/LightingPanel.cpp panels/EnvironmentPanel.cpp
-  Water.cpp Materials.cpp EditorTestWater.cpp panels/WaterPanel.cpp panels/MaterialsPanel.cpp)
+  Water.cpp Materials.cpp EditorTestWater.cpp panels/WaterPanel.cpp panels/MaterialsPanel.cpp
+  Physics.cpp EditorTestPhysics.cpp panels/PhysicsPanel.cpp)
 target_include_directories(ou_editor PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ou_editor PUBLIC ou_game_app ou_edit ou_imgui ou_imguizmo)
 add_executable(ou-editor main.cpp)

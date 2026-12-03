@@ -9,7 +9,7 @@
 
 #include <imgui.h>
 
-#include "collision/Collision.hpp"
+#include "collision/CollisionDebug.hpp"
 #include "editor/EditorContext.hpp"
 
 namespace ou::editor {
@@ -35,17 +35,6 @@ std::string number(float v) {
     char b[32];
     std::snprintf(b, sizeof b, "%g", v);
     return b;
-}
-
-// ABGR as the renderer's RGBA8 little-endian
-constexpr uint32_t kSolid = 0xFF80E040u, kPassable = 0xFF909090u, kDynamic = 0xFF30A0FFu;
-
-void line(std::vector<render::DebugLine>& out, glm::vec3 a, glm::vec3 b, uint32_t c) { out.push_back({{a.x, a.y, a.z}, {b.x, b.y, b.z}, c}); }
-
-uint32_t markupColor(uint8_t type) { // a stable bright colour per markup type
-    const uint32_t h = uint32_t(type) * 2654435761u;
-    const auto ch = [&](int s) { return 96u + ((h >> s) & 0x9Fu); };
-    return 0xFF000000u | ch(8) | ch(16) << 8 | ch(24) << 16;
 }
 
 } // namespace
@@ -165,6 +154,7 @@ void startRendering(EditorContext& ctx) {
     r.showCollision = ctx.prefs.get("/viewport/showCollision", r.showCollision);
     r.showMarkup = ctx.prefs.get("/viewport/showMarkup", r.showMarkup);
     r.overlayRadius = std::clamp(ctx.prefs.get("/viewport/overlayRadius", r.overlayRadius), 500.0f, 50000.0f);
+    loadPhysicsView(ctx);
 }
 
 void saveViewPreferences(EditorContext& ctx) {
@@ -219,6 +209,7 @@ void renderFrame(EditorContext& ctx, render::FrameOptions& fo) {
     fo.debugDepthRange = ctx.render.depthRange;
     environmentPreview(ctx, fo);
     waterFrame(ctx, fo);
+    physicsFrame(ctx);
 }
 
 void renderOverlayLines(EditorContext& ctx, std::vector<render::DebugLine>& out) {
@@ -226,48 +217,20 @@ void renderOverlayLines(EditorContext& ctx, std::vector<render::DebugLine>& out)
     r.collisionLines = r.markupLines = 0;
     lightShapeLines(ctx, out);
     waterShapeLines(ctx, out);
+    physicsOverlayLines(ctx, out);
     if (!r.showCollision && !r.showMarkup) return;
-    const glm::vec3 eye = ctx.viewCamera.position; // the lines are drawn outside Play only (EditorApp::selectionLines)
-    const float r2 = r.overlayRadius * r.overlayRadius;
-    const auto near = [&](glm::vec3 p) { const glm::vec3 d = p - eye; return glm::dot(d, d) <= r2; };
+    // the engine's emitters (collision/CollisionDebug.hpp): solid green, not solid grey, disabled terrain groups red,
+    // moving solids orange
+    const collision::DebugFilter f{ctx.viewCamera.position, r.overlayRadius}; // drawn outside Play only (EditorApp::selectionLines)
     const auto& col = ctx.host->world->collision();
-    constexpr size_t kMaxLines = 300000; // shortcut: a hard cap instead of LOD; a larger radius just stops adding faces
+    std::vector<collision::DebugLine> lines;
     if (r.showCollision) {
-        const size_t before = out.size();
-        for (const auto& f : col.faces) {
-            if (out.size() - before >= kMaxLines) break;
-            const glm::vec3 a = col.vertices[f.v[0]], b = col.vertices[f.v[1]], c = col.vertices[f.v[2]];
-            if (!near(a) && !near(b) && !near(c)) continue;
-            const uint32_t k = (f.mask & collision::kSolidMask) ? kSolid : kPassable;
-            line(out, a, b, k), line(out, b, c, k), line(out, c, a, k);
-        }
-        for (const auto& d : col.dynamics) {
-            if (!d.shape || !near(glm::vec3(d.transform[3]))) continue;
-            const auto& s = *d.shape;
-            for (const auto& f : s.faces) {
-                if (out.size() - before >= kMaxLines) break;
-                glm::vec3 p[3];
-                for (int i = 0; i < 3; ++i) p[i] = glm::vec3(d.transform * glm::vec4(s.vertices[f.v[i]], 1));
-                line(out, p[0], p[1], kDynamic), line(out, p[1], p[2], kDynamic), line(out, p[2], p[0], kDynamic);
-            }
-        }
-        r.collisionLines = out.size() - before;
+        r.collisionLines = collision::terrainLines(col, lines, f);
+        if (r.physics.dynamics) r.collisionLines += collision::dynamicLines(col.dynamics, lines, f);
     }
-    if (r.showMarkup) {
-        const size_t before = out.size();
-        for (const auto& m : col.markup) {
-            if (m.points.empty() || std::ranges::none_of(m.points, near)) continue;
-            const uint32_t k = markupColor(m.type);
-            for (size_t i = 1; i < m.points.size(); ++i) line(out, m.points[i - 1], m.points[i], k);
-            const glm::vec3 p = m.points[0]; // a small cross marks the first point (a single-point markup is only that)
-            for (int a = 0; a < 3; ++a) {
-                glm::vec3 d(0);
-                d[a] = 12;
-                line(out, p - d, p + d, k);
-            }
-        }
-        r.markupLines = out.size() - before;
-    }
+    if (r.showMarkup) r.markupLines = collision::markupLines(col.markup, lines, f);
+    out.reserve(out.size() + lines.size());
+    for (const auto& l : lines) out.push_back({{l.a.x, l.a.y, l.a.z}, {l.b.x, l.b.y, l.b.z}, l.color});
 }
 
 void viewModeButton(EditorContext& ctx, float right, float y) {
@@ -289,7 +252,7 @@ void viewModeButton(EditorContext& ctx, float right, float y) {
 void renderShowItems(EditorContext& ctx) {
     auto& r = ctx.render;
     bool changed = ImGui::Checkbox("Collision", &r.showCollision);
-    ImGui::SetItemTooltip("Collision triangles near the camera: green solid, grey not solid (query mask), orange object shapes.");
+    ImGui::SetItemTooltip("Collision triangles near the camera: green solid, grey not solid (query mask), red disabled terrain groups, orange object shapes.");
     changed |= ImGui::Checkbox("Markup", &r.showMarkup);
     ImGui::SetItemTooltip("Traversal markup (ledges, ladders, poles, water, ...): its points, a colour per type.");
     ImGui::BeginDisabled(!r.showCollision && !r.showMarkup);

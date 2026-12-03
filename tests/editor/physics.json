@@ -1,0 +1,471 @@
+{
+ "version": 1,
+ "name": "physics: body list / inspector, collision queries, physics overlays, terrain group override (saved, undo, reset), Simulate and Stop",
+ "maxFrames": 2500,
+ "steps": [
+  {
+   "do": "open-level",
+   "unit": "l2_cliffclimb"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 30
+  },
+  {
+   "do": "toggle-panel",
+   "panel": "Physics",
+   "open": true
+  },
+  {
+   "expect": "panel.Physics",
+   "eq": true
+  },
+  {
+   "expect": "physics.bodies",
+   "eq": 0
+  },
+  {
+   "expect": "physics.layers",
+   "min": 3
+  },
+  {
+   "do": "new-project",
+   "path": "proj",
+   "name": "Physics"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "expect": "project.open",
+   "eq": true
+  },
+  {
+   "do": "set-camera",
+   "position": [
+    -35002.4,
+    -15613.9,
+    565.2
+   ],
+   "target": [
+    -34746.9,
+    -14647.1,
+    569.1
+   ]
+  },
+  {
+   "do": "physics-overlays",
+   "lara": true
+  },
+  {
+   "do": "show-overlays",
+   "collision": true,
+   "radius": 8000
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "physics.lines",
+   "min": 20
+  },
+  {
+   "expect": "overlay.collision",
+   "min": 100
+  },
+  {
+   "do": "screenshot",
+   "path": "edit.ppm"
+  },
+  {
+   "do": "physics-query",
+   "tool": "ray",
+   "at": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "expect": "query.hit",
+   "eq": true
+  },
+  {
+   "expect": "query.unit",
+   "eq": "l2_cliffclimb"
+  },
+  {
+   "expect": "query.group",
+   "min": 0
+  },
+  {
+   "expect": "query.owner",
+   "eq": 0
+  },
+  {
+   "do": "physics-query",
+   "tool": "sphere",
+   "radius": 100,
+   "at": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "expect": "query.hit",
+   "eq": true
+  },
+  {
+   "do": "physics-query",
+   "tool": "capsule",
+   "radius": 79,
+   "height": 512,
+   "at": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "expect": "query.hit",
+   "eq": true
+  },
+  {
+   "do": "physics-query",
+   "tool": "overlap",
+   "radius": 79,
+   "height": 512,
+   "at": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "expect": "query.hit",
+   "eq": true
+  },
+  {
+   "expect": "query.overlaps",
+   "min": 1
+  },
+  {
+   "do": "physics-query",
+   "tool": "ground",
+   "at": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "expect": "query.hit",
+   "eq": true
+  },
+  {
+   "do": "physics-query",
+   "tool": "off"
+  },
+  {
+   "do": "terrain-group",
+   "aim": 0
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "do": "physics-query",
+   "tool": "ray",
+   "at": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "expect": "query.unit",
+   "eq": "l2_cliffclimb"
+  },
+  {
+   "expect": "query.model",
+   "min": 0
+  },
+  {
+   "do": "physics-query",
+   "tool": "off"
+  },
+  {
+   "expect": "terrain.disabledLines",
+   "eq": 0
+  },
+  {
+   "do": "screenshot",
+   "path": "group_on.ppm"
+  },
+  {
+   "do": "terrain-group",
+   "pick": "hit",
+   "enabled": false
+  },
+  {
+   "do": "wait-frames",
+   "frames": 30
+  },
+  {
+   "expect": "terrain.picked.enabled",
+   "eq": false
+  },
+  {
+   "expect": "terrain.disabled",
+   "min": 1
+  },
+  {
+   "expect": "terrain.disabledLines",
+   "min": 3
+  },
+  {
+   "expect": "project.dirty",
+   "eq": true
+  },
+  {
+   "do": "screenshot",
+   "path": "group_off.ppm"
+  },
+  {
+   "do": "physics-query",
+   "tool": "ray",
+   "at": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "expect": "query.picked",
+   "eq": false
+  },
+  {
+   "do": "physics-query",
+   "tool": "off"
+  },
+  {
+   "do": "save-project"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 2
+  },
+  {
+   "expect": "terrain.picked.saved",
+   "eq": false
+  },
+  {
+   "do": "undo"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 30
+  },
+  {
+   "expect": "terrain.picked.enabled",
+   "eq": true
+  },
+  {
+   "do": "redo"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 30
+  },
+  {
+   "expect": "terrain.picked.enabled",
+   "eq": false
+  },
+  {
+   "do": "terrain-group",
+   "pick": "picked",
+   "enabled": null
+  },
+  {
+   "do": "wait-frames",
+   "frames": 30
+  },
+  {
+   "expect": "terrain.picked.enabled",
+   "eq": true
+  },
+  {
+   "expect": "terrain.disabledLines",
+   "eq": 0
+  },
+  {
+   "do": "save-project"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 2
+  },
+  {
+   "expect": "terrain.picked.saved",
+   "eq": null
+  },
+  {
+   "do": "set-camera",
+   "position": [
+    -35002.4,
+    -15613.9,
+    565.2
+   ],
+   "target": [
+    -34746.9,
+    -14647.1,
+    569.1
+   ]
+  },
+  {
+   "do": "simulate"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 90
+  },
+  {
+   "expect": "mode",
+   "eq": "simulate"
+  },
+  {
+   "expect": "physics.bodies",
+   "min": 3
+  },
+  {
+   "expect": "physics.kinds.loose",
+   "min": 1
+  },
+  {
+   "expect": "physics.kinds.terrain",
+   "min": 1
+  },
+  {
+   "expect": "physics.kinds.character",
+   "eq": 1
+  },
+  {
+   "expect": "physics.stepMs",
+   "min": 0.001
+  },
+  {
+   "do": "select-body",
+   "kind": "loose"
+  },
+  {
+   "expect": "body.uid",
+   "min": 1
+  },
+  {
+   "expect": "body.object",
+   "ne": ""
+  },
+  {
+   "expect": "body.mass",
+   "min": 1
+  },
+  {
+   "expect": "body.prims",
+   "min": 1
+  },
+  {
+   "expect": "body.dataMass",
+   "min": 1
+  },
+  {
+   "expect": "selection",
+   "min": 1
+  },
+  {
+   "do": "physics-overlays",
+   "all": true
+  },
+  {
+   "do": "wait-frames",
+   "frames": 30
+  },
+  {
+   "expect": "physics.recorded",
+   "eq": true
+  },
+  {
+   "expect": "physics.contacts",
+   "min": 1
+  },
+  {
+   "expect": "physics.lines",
+   "min": 200
+  },
+  {
+   "do": "pause"
+  },
+  {
+   "do": "physics-query",
+   "tool": "ray",
+   "at": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "expect": "query.hit",
+   "eq": true
+  },
+  {
+   "expect": "query.jolt",
+   "max": 1.0
+  },
+  {
+   "do": "clear-selection"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "do": "screenshot",
+   "path": "simulate.ppm"
+  },
+  {
+   "expect": "image.diff:edit.ppm,simulate.ppm",
+   "min": 0.5
+  },
+  {
+   "do": "physics-overlays",
+   "all": false
+  },
+  {
+   "do": "physics-query",
+   "tool": "off"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "do": "stop"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "mode",
+   "eq": "edit"
+  },
+  {
+   "expect": "ticks.sincePlay",
+   "eq": 0
+  },
+  {
+   "expect": "physics.bodies",
+   "eq": 0
+  },
+  {
+   "expect": "physics.contacts",
+   "eq": 0
+  }
+ ]
+}

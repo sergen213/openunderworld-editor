@@ -14,6 +14,7 @@
 #include "config/Config.hpp"
 #include "editor/Lighting.hpp"
 #include "editor/Materials.hpp"
+#include "editor/Physics.hpp"
 #include "editor/Water.hpp"
 #include "render/Renderer.hpp"
 
@@ -36,6 +37,7 @@ struct RenderView {
 
     LightingState lighting;     // the Lighting / Environment panels (Lighting.hpp)
     WaterViewState water;       // the Water panel (Water.hpp)
+    PhysicsViewState physics;   // the Physics panel, query tool and physics overlays (Physics.hpp)
     MaterialsState materials;   // the Materials panel (Materials.hpp)
     scene::Environment lookCopy; // environmentPreview's look for the frame
 };
