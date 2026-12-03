@@ -1,7 +1,10 @@
 // Editor-test steps and probes for Play in Editor (EditorTest.hpp lists them; docs/pie.md).
 #include <cinttypes>
 #include <cstdio>
+#include <algorithm>
 #include <filesystem>
+
+#include <imgui.h>
 
 #include "editor/EditorApp.hpp"
 
@@ -29,6 +32,14 @@ std::optional<std::string> EditorApp::pieStep(const std::string& d, const nlohma
         return "";
     }
     if (d == "restart") return c.restart();
+    if (d == "runtime-select") return selectRuntimeUid(c, s["uid"].get<int32_t>()) ? "" : "no instance with uid " + std::to_string(s["uid"].get<int32_t>());
+    if (d == "focus-panel") { // its tab comes to the front of its dock (screenshots)
+        const Panel* p = c.panel(s["panel"].get<std::string>());
+        if (!p) return "no panel " + s["panel"].get<std::string>();
+        ImGui::SetWindowFocus(p->id().c_str());
+        return "";
+    }
+    if (d == "trace") return c.runtime.setTracing(*c.host->world, s.value("on", true)), std::string();
     if (d == "time-scale") {
         const double t = s["scale"].get<double>();
         if (t < EditorContext::kMinTimeScale || t > EditorContext::kMaxTimeScale) return std::string("time scale out of 0.1 .. 4");
@@ -61,6 +72,39 @@ std::optional<nlohmann::json> EditorApp::pieProbe(const std::string& name) {
         nlohmann::json out = nlohmann::json::array();
         for (const auto& e : w.enemies().all()) out.push_back(e->uid());
         return out;
+    }
+    // the runtime panels' sources (RuntimeLog and the World's last tick)
+    if (name == "runtime.events") return c.runtime.events().size();
+    if (name == "runtime.eventKinds") { // distinct event kinds seen, in first-seen order
+        nlohmann::json out = nlohmann::json::array();
+        for (const auto& e : c.runtime.events())
+            if (const std::string k = script::eventName(e.kind); std::find(out.begin(), out.end(), k) == out.end()) out.push_back(k);
+        return out;
+    }
+    if (name == "runtime.inside") { // the volumes Lara is in (the Triggers panel's Inside rows with Lara)
+        nlohmann::json out = nlohmann::json::array();
+        for (const auto& o : w.script().objects())
+            if (o.inside) out.push_back(o.uid);
+        return out;
+    }
+    if (name == "runtime.samples") return c.runtime.samples().size();
+    if (name == "runtime.calls") return c.runtime.calls().size();
+    if (name == "runtime.tracing") return c.runtime.tracing();
+    if (name == "player.state") return std::string(game::stateName(w.player().state().state));
+    if (name == "player.clip") return w.player().state().clip;
+    if (name == "player.health") return w.health().value();
+    if (name == "gameCamera.mode") return w.cameraMode();
+    if (name == "gameCamera.triggers") { // the Camera panel's trigger rows (volume uids; markup blocks as -1000 - index)
+        const auto& l = w.cameraTriggerList();
+        return l.size() < 2 ? nlohmann::json::array() : nlohmann::json(std::vector<int32_t>(l.begin() + 1, l.end()));
+    }
+    if (name == "gameCamera.distance") return w.cameraDistance();
+    if (name == "physics.bodies") return w.physics().bodyCount();
+    if (name == "physics.active") return w.physics().activeBodyCount();
+    if (name == "enemies.alive") {
+        size_t n = 0;
+        for (const auto& e : w.enemies().all()) n += e->alive();
+        return n;
     }
     if (name == "pie.runtimeChanges") return c.runtimeChanges().size(); // what Stop and Keep would apply
     if (name == "screenshot.exists") return !c.lastScreenshot.empty() && std::filesystem::exists(c.lastScreenshot);

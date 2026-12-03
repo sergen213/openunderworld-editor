@@ -40,6 +40,7 @@ public:
     bool event(const SDL_Event& e) override;
     app::FrameControl control() override;
     void camera(render::Camera& cam) override;
+    void ticked(const game::World& w) override { ctx_.runtime.ticked(w); }
     void frame(render::FrameOptions& fo, bool loading) override;
     void shutdown() override;
 

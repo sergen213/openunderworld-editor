@@ -41,5 +41,11 @@ std::unique_ptr<Panel> makeContentBrowserPanel();
 std::unique_ptr<Panel> makeLogPanel();
 std::unique_ptr<Panel> makeWorldSettingsPanel();
 std::unique_ptr<Panel> makeHistoryPanel();
+// Runtime inspection (docs/runtime-panels.md)
+std::unique_ptr<Panel> makePlayerPanel();
+std::unique_ptr<Panel> makeCameraPanel();
+std::unique_ptr<Panel> makeTriggersPanel();
+std::unique_ptr<Panel> makeEnemiesPanel();
+std::unique_ptr<Panel> makeRuntimeStatsPanel();
 
 } // namespace ou::editor

@@ -33,6 +33,10 @@
 //     pie.session, timeScale, pie.tickRate (ticks per wall second since the mark), player.x|y|z, player.fromDistance
 //     (Lara to the play-from place, horizontal; -1 none), pie.moved / pie.movedUids (script objects moved since Play),
 //     pie.runtimeChanges (what Stop and Keep applies), screenshot.exists, screenshot.inProject.
+//   Runtime panels: {"do": "runtime-select", "uid": N} (a runtime row clicked) | {"do": "trace", "on": true} (call trace);
+//     probes runtime.events / runtime.eventKinds / runtime.samples / runtime.calls / runtime.tracing (RuntimeLog),
+//     player.state / player.clip / player.health, gameCamera.mode / gameCamera.distance, physics.bodies / physics.active,
+//     enemies.alive, enemies (uids).
 //     {"do": "mark"},                                       ticks.sinceMark and scene.sinceMark (scene uploads) count from here
 //     {"do": "screenshot", "path": "out.ppm"},
 //     {"do": "mouse", "to": "viewport" | [fx, fy] | "gizmo-x" (with "pixels": 40 from its centre along

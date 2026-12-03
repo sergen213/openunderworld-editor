@@ -15,7 +15,7 @@ const std::set<std::string> kCommands{"open-level", "wait-frames", "set-camera",
                                       "duplicate",  "delete",      "undo",       "redo",
                                       "tool",       "click",       "box",        "gizmo",      "surface",   "bookmark",
                                       "set-view",   "frame-all",   "drop-to-surface", "focus", "clear-selection",
-                                      "restart",    "time-scale"};
+                                      "restart",    "time-scale", "runtime-select", "trace", "focus-panel"};
 const std::set<std::string> kOps{"eq", "ne", "min", "max"};
 
 [[noreturn]] void bad(size_t i, const std::string& why) { throw std::runtime_error("step " + std::to_string(i + 1) + ": " + why); }
@@ -95,6 +95,7 @@ EditorTest EditorTest::parse(const nlohmann::json& j) {
             }
             if (d == "bookmark" && !s.contains("store") && !s.contains("recall")) bad(i, "bookmark needs \"store\" or \"recall\": 1..9");
             if (d == "key" && !s.value("key", std::string()).size()) bad(i, "key needs \"key\" (e.g. \"Ctrl+Shift+P\")");
+            if (d == "runtime-select" && !(s.contains("uid") && s["uid"].is_number_integer())) bad(i, "runtime-select needs \"uid\"");
             if (d == "time-scale" && !(s.contains("scale") && s["scale"].is_number())) bad(i, "time-scale needs \"scale\" (0.1 .. 4)");
             if ((d == "play" || d == "simulate") && s.contains("from") &&
                 !(s["from"] == "start" || s["from"] == "selection" || s["from"] == "camera"))

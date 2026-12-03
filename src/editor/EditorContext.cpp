@@ -354,6 +354,7 @@ void EditorContext::reloadWorld(const std::string& unit, std::optional<game::Spa
 
 void EditorContext::worldReplaced() {
     world_ = host->world;
+    runtime.worldReplaced(*world_);
     reloadAsked_.reset();
     indexedUnits_ = UINT64_MAX;
     instances.invalidate();
