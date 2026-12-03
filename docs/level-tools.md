@@ -118,6 +118,40 @@ Editor-only metadata, kept in the project and never published to the game:
   loaded or not. Focus points the camera at a portal; Open loads its unit as the current one. Units cannot be loaded or
   unloaded one by one: the World streams them around the player.
 
+## Levels (Levels window: Window > Levels)
+
+Every unit the install has (the palette's scan, cached with it), with its chapter (`*`: a chapter starts there), DRM
+size, retail intro / IMF / light / portal counts, distinct object types, whether the project edits it, and its portal
+neighbours (the units it depends on for streaming). Double click or Open loads a unit as the current one.
+
+- **Notes**: per-level text kept in `project.json` `settings.levels.<unit>.notes`.
+- **Preview**: Capture preview (the open unit only) points the editor camera at the unit's instances from above,
+  draws it unlit (the Albedo view: no fog), waits for the scene to settle, takes a viewport screenshot and keeps a 320x180 crop in
+  `<project>/.cache/level-previews/<unit>.ppm`; the camera and selection come back afterwards.
+- **Level files**: the game's DRMs are never written, so a "level" saved by the editor is always the base unit plus an
+  override document:
+
+  ```
+  {"schema": "ou-level", "version": 1, "unit": base unit, "name": label,
+   "document": the project document (levels/<unit>.json form),
+   "resolved": [{uid, objectId, position, rotation, scale, flags, scriptId, data, editor}, ...]}
+  ```
+
+  `resolved` lists the unit's intros with the overrides applied, for other tools; import ignores it.
+  - **Save as variant** (duplicate a level) writes one to `<project>/variants/<name>.ou-level.json`; **Load** replaces the
+    unit's edits with the variant's as one undo step.
+  - **Export** writes one anywhere; **Import** loads one into the open project (any project), also one undo step.
+    Editor objects whose uids another unit of the project uses are renumbered; project meshes whose asset the project
+    lacks are dropped (both warned). The document is validated against the unit first.
+
+## Measuring and bounds
+
+- **Measure** (Levels panel, or `tools.measure`): click points on surfaces in the viewport. Each segment shows its
+  length, rise, horizontal run and slope; a third point adds the angle at the middle point; a fourth click starts again.
+  Esc or right click stops.
+- **Bounds** (Levels panel, or `view.bounds`): the selected objects' world bounding boxes (collision, else render meshes)
+  with their size.
+
 ## Tests
 
 `tests/editor/level_placement.json` (OpenGL and Vulkan): the palette scan and its classification, a click placement,
@@ -131,3 +165,9 @@ and paste (same unit, another project, a neighbour unit, refused text), replace 
 layer hidden (meshes not drawn) and locked (a move refused), tags, a selection set, saved outliner filters, the
 sections. `ou_edit_tests` `Organize.*` covers batches, the arrange math, the clipboard format, layers, sets and filters
 without game data.
+
+`tests/editor/level_manage.json` (OpenGL and Vulkan): the level list's numbers, notes, a preview capture (cached file,
+its pixels, the panel texture), a variant saved / loaded, export, import into another project, measurements (exact
+points and real viewport clicks), bounds. `ou_edit_tests` `LevelFiles.*` covers the file format, uid renumbering, refused
+files and the measurement math; `EditReal.PlacementPaletteAndTriggerVolume` checks the level list's metadata on real
+data.

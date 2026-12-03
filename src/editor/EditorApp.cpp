@@ -14,6 +14,7 @@
 #include "formats/Formats.hpp"
 #include "formats/Overrides.hpp"
 #include "editor/LevelTools.hpp"
+#include "editor/Levels.hpp"
 #include "editor/Organize.hpp"
 
 namespace ou::editor {
@@ -80,10 +81,12 @@ EditorApp::EditorApp(LogCapture* log, std::optional<EditorTest> test, std::files
     ctx_.panels.push_back(makeWaterPanel());
     ctx_.panels.push_back(makePlacementPanel());
     ctx_.panels.push_back(makeOrganizePanel());
+    ctx_.panels.push_back(makeLevelsPanel());
     ctx_.panels.push_back(makeMaterialsPanel());
     registerCommands();
     registerRenderCommands(ctx_.commands);
     registerOrganizeCommands(ctx_.commands);
+    registerLevelCommands(ctx_.commands);
 }
 EditorApp::~EditorApp() { shutdown(); }
 
@@ -423,6 +426,7 @@ std::optional<nlohmann::json> EditorApp::probe(const std::string& name) {
     if (auto v = renderTestProbe(ctx_, name)) return v;
     if (auto v = levelTestProbe(ctx_, name)) return v;
     if (auto v = organizeTestProbe(ctx_, name)) return v;
+    if (auto v = levelsTestProbe(ctx_, name)) return v;
     if (name.starts_with("panel."))
         if (const Panel* p = ctx_.panel(name.substr(6))) return p->visible;
     return std::nullopt;
@@ -459,6 +463,8 @@ std::string EditorApp::run(const nlohmann::json& s) {
     } else if (auto r = levelTestStep(ctx_, d, s)) {
         return *r;
     } else if (auto r = organizeTestStep(ctx_, d, s)) {
+        return *r;
+    } else if (auto r = levelsTestStep(ctx_, d, s)) {
         return *r;
     } else if (d == "command") { // a registered command, as a menu / shortcut / the palette runs it
         return ctx_.commands.execute(s["id"], ctx_);

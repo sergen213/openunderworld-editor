@@ -6,6 +6,8 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <memory>
+#include <vector>
 #include <optional>
 #include <string>
 
@@ -16,11 +18,15 @@
 #include "edit/InstanceIndex.hpp"
 #include "edit/Organization.hpp"
 #include "edit/Placement.hpp"
+#include "editor/EditorCamera.hpp"
+#include "editor/EditorContext.hpp"
 #include "formats/Formats.hpp"
+
+struct ImTextureData;
 
 namespace ou::editor {
 
-struct EditorContext;
+// (EditorContext.hpp holds LevelServices by pointer only)
 
 struct LevelServices {
     edit::PlacementCatalog palette;
@@ -33,6 +39,23 @@ struct LevelServices {
     edit::RandomRanges random;
     uint32_t seed = 1;
     std::map<std::pair<std::string, uint32_t>, std::string> scriptBases;
+    // Levels (Levels.cpp): the measurement tool's points (world), bounds display, a preview capture in progress and the
+    // Levels panel's selected unit with its preview texture.
+    bool measuring = false, showBounds = false;
+    std::vector<glm::vec3> measurePoints;
+    size_t boundsLines = 0; // bounds edges drawn last frame (tests)
+    struct PreviewJob {
+        std::string unit;
+        int stage = 0, frames = 0; // 0 settling, 1 waiting for the screenshot file
+        EditorCamera camera;       // restored afterwards, with the selection
+        std::vector<edit::Key> selection;
+        std::array<float, 4> crop{}; // the viewport in framebuffer pixels at the capture
+        EditorContext::ViewportSettings view; // restored afterwards (overlays off while capturing)
+        render::DebugView debugView = render::DebugView::Lit; // restored (the capture draws albedo: no fog, no darkness)
+    };
+    std::optional<PreviewJob> preview;
+    std::string selectedLevel, previewUnit; // previewUnit: what previewTexture holds
+    std::shared_ptr<ImTextureData> previewTexture;
     // A trigger handle drag: the shape at its start and now (drawn as it goes, one edit at release).
     struct HandleDrag {
         edit::Key key;

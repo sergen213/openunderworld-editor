@@ -81,6 +81,9 @@
 //      {"do": "layer", "name", "hidden"?, "locked"?, "assign"?, "select"?, "remove"?}, {"do": "tag", "add" | "remove" |
 //      "select": tag}, {"do": "selection-set", "save" | "restore" | "remove": name}, {"do": "outliner-filter", "reset"?,
 //      "load"?, "set"? {Filter fields}, "save"?}, {"do": "section-open", "unit" | "neighbourOf" + "index"},
+//     Levels (Levels.cpp): {"do": "measure", "on"?, "clear"?, "point"? [world]}, {"do": "bounds", "on"}, {"do": "level-preview"},
+//      {"do": "level-select", "unit"}, {"do": "level-variant", "save" (+ "unit") | "load" | "remove": name},
+//      {"do": "level-export", "path", "unit"?}, {"do": "level-import", "path"}, {"do": "level-notes", "unit", "text"},
 //     A step with "fails": true must be refused.
 //     {"expect": "mode", "eq": "edit"},                                               eq / ne / min / max
 //   ]}
@@ -114,6 +117,10 @@
 // selectionSets.count, selectionSet.<name>, sections.units, sections.<unit>.portals, org.sorted.<position|rotation|scale>.<axis>
 // (the selection's, sorted), org.<position|rotation|scale>.<i>.<axis>, org.<objectId|type|layer|tags|hidden|locked>.<i>
 // (the i-th selected key).
+// Levels: levels.count, levels.<unit>.<bytes|chapter|chapterStart|intros|imfs|lights|portals|types|neighbours|notes>,
+// preview.busy, preview.texture, preview.<unit>.<exists|width|height|lit>, variants.count,
+// levelfile:<path>:<json pointer>[:size] (project-relative), measure.<on|points|distance|height|horizontal|slope|angle>,
+// bounds.lines, bounds.size.<axis> (the primary's).
 // Any step with "fails": true must be refused (its error is the pass). Each step takes one frame; wait-frames N takes N.
 // Rendering probes: graphics.<flag without "--"> (the config value: "full", "default", ...), gfx.rt|ao|water|msaa|fsr|
 // timeOfDay|brightness (resolved), renderer, renderer.initial, rt.supported, rt.activeAsSupported, rt.ao, fsr.supported,

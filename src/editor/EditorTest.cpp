@@ -25,7 +25,9 @@ const std::set<std::string> kCommands{"open-level", "wait-frames", "set-camera",
                                       "select-water", "set-water", "water-shapes", "water-debug", "select-material", "validate-shader",
                                       "palette-wait", "palette-place", "palette-arm", "set-trigger", "trigger-handle", // LevelTools.cpp
                                       "copy", "paste", "clipboard-text", "replace", "arrange", "layer", "tag", "selection-set",
-                                      "outliner-filter", "section-open"}; // Organize.cpp
+                                      "outliner-filter", "section-open", // Organize.cpp
+                                      "measure", "bounds", "level-preview", "level-select", "level-variant", "level-export",
+                                      "level-import", "level-notes"}; // Levels.cpp
 const std::set<std::string> kOps{"eq", "ne", "min", "max"};
 
 [[noreturn]] void bad(size_t i, const std::string& why) { throw std::runtime_error("step " + std::to_string(i + 1) + ": " + why); }

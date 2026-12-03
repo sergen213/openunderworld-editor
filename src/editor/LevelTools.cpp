@@ -1,4 +1,5 @@
 #include "editor/LevelTools.hpp"
+#include "editor/Levels.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -224,6 +225,7 @@ bool viewportLevelInput(EditorContext& ctx, glm::vec2 at, glm::vec2 size) {
         }
         if (ImGui::IsKeyPressed(ImGuiKey_Escape)) L.armed.reset();
     }
+    if (levelViewportTools(ctx, at, size, hovered)) took = true; // Levels.cpp: measurement, bounds, preview captures
     // Trigger handles of the primary selection.
     L.handleLines = 0;
     const edit::Key* primary = ctx.selection.primary();
