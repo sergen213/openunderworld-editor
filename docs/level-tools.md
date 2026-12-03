@@ -70,6 +70,54 @@ volume has no script, so it fires only those events.
 
 Deleting a trigger removes its shape record too; duplicating one copies it.
 
+## Arranging (Organize panel)
+
+The Organize panel's Arrange section, also in the command palette (`arrange.*`). Each operation is one undo step for
+the whole selection, which must lie in one unit (its frame). Pivots are the instances' origins.
+
+- **Align** X / Y / Z to the lowest, middle or highest pivot.
+- **Distribute** along an axis: 3 or more pivots, evenly spaced between the outermost two, their order kept.
+- **Mirror** through the selection's centre on an axis: positions reflected, each rotation R becomes S R S (the object
+  faces the mirrored way), scales kept.
+- **Randomise**: a random rotation offset within +/- the given degrees per axis, and a uniform scale factor in a range.
+- **Replace with** the Placement panel's selected type: the selected objects keep their transform and take the new
+  object id. Retail objects keep their intro data and script (a warning names them): those were written for the old
+  type.
+
+## Copy and paste
+
+Ctrl+C copies the selected placed objects as JSON to the system clipboard; Ctrl+V pastes them into the current unit,
+centred at the camera pivot, as new editor objects (one undo step). The text works in another unit, another project and
+another editor session:
+
+```
+{"schema": "ou-editor-clipboard", "version": 1, "centre": [x, y, z], "items": [
+  {"unit", "uid", "objectId", "position", "rotation", "scale", "flags": [4], "copyOf": uid | null,
+   "needsSource": bool, "trigger": TriggerShape | null}]}
+```
+
+An object's intro data and script live in its unit's DRM. An item that has them (`needsSource`) pastes only into its own
+unit, as a copy of the retail object `copyOf`; elsewhere it is skipped with a warning. Other items (blank editor objects,
+plain props) paste anywhere as new objects of their type, with their trigger shape. IMF placements and lights cannot be
+copied: units have fixed lists of them.
+
+## World organisation
+
+Editor-only metadata, kept in the project and never published to the game:
+
+- **Layers** (Organize > Layers): `project.json` `settings.layers` = `{name: {"hidden", "locked"}}`; an instance's layer is
+  its metadata `layer`. A hidden layer's objects are not drawn or picked in the editor viewport (the game shows them); a
+  locked layer refuses moves, property edits and deletion of its objects. Assign puts the selection on a layer.
+- **Tags** (Organize > Tags): metadata `tags`; tag / untag the selection, click a tag to select its objects.
+- **Selection sets**: `settings.selectionSets` = `{name: ["<unit>|intro:<uid>", ...]}`; restoring selects the members that
+  are loaded (missing ones are reported).
+- **Outliner filters** (Outliner > Filters): search text, kinds, layer, unit, tag, modified only (objects the project
+  changes: moved, set, added, deleted, reshaped) and script type (none, any, or the intro script's native base type such
+  as `triggervolumebase`). Save a filter under a name (`settings.outlinerFilters`) and load it later.
+- **Level sections** (Organize > Level sections): the loaded units and their portals (`formats::Portal::toUnit`), marked
+  loaded or not. Focus points the camera at a portal; Open loads its unit as the current one. Units cannot be loaded or
+  unloaded one by one: the World streams them around the player.
+
 ## Tests
 
 `tests/editor/level_placement.json` (OpenGL and Vulkan): the palette scan and its classification, a click placement,
@@ -77,3 +125,9 @@ drag-free placements of a prop and an enemy (rendered, live in Play), a new trig
 that makes Lara's start position fall inside it and the Enter event in Play, the saved document. `ou_edit_tests`
 `EditReal.PlacementPaletteAndTriggerVolume` checks the scan and the commands on real data; the engine's
 `ScriptRealData.TriggerShapeOverride` and `Overrides.*` check the override itself.
+
+`tests/editor/level_organize.json` (OpenGL and Vulkan): align / distribute / mirror / randomise with undo and redo, copy
+and paste (same unit, another project, a neighbour unit, refused text), replace with `bat_enemy` (live in Play), a
+layer hidden (meshes not drawn) and locked (a move refused), tags, a selection set, saved outliner filters, the
+sections. `ou_edit_tests` `Organize.*` covers batches, the arrange math, the clipboard format, layers, sets and filters
+without game data.

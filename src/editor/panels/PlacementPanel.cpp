@@ -60,7 +60,7 @@ public:
                 ImGui::TableNextRow();
                 ImGui::TableNextColumn();
                 ImGui::PushID(t.objectId);
-                if (ImGui::Selectable(t.name.c_str(), selected_ == t.objectId, ImGuiSelectableFlags_SpanAllColumns)) selected_ = t.objectId;
+                if (ImGui::Selectable(t.name.c_str(), L.selected == t.objectId, ImGuiSelectableFlags_SpanAllColumns)) L.selected = t.objectId;
                 if (how.mode != edit::PlaceHow::Mode::None && ImGui::BeginDragDropSource()) { // dropped on the viewport: placed there
                     ImGui::SetDragDropPayload("OU_PLACE_TYPE", &t.objectId, sizeof t.objectId);
                     ImGui::Text("Place %s", t.name.c_str());
@@ -82,7 +82,7 @@ public:
 
 private:
     void details(EditorContext& ctx, LevelServices& L, const std::string& unit) {
-        const edit::PlaceType* t = selected_ ? L.palette.find(*selected_) : nullptr;
+        const edit::PlaceType* t = L.selected ? L.palette.find(*L.selected) : nullptr;
         if (!t) {
             ImGui::TextDisabled("Select a type. Drag it onto the viewport to place it on the surface there.");
             notPlaceable();
@@ -126,7 +126,6 @@ private:
 
     char search_[128] = "";
     std::optional<edit::Category> category_;
-    std::optional<uint16_t> selected_;
     bool hereOnly_ = false;
 };
 

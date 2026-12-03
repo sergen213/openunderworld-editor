@@ -14,7 +14,7 @@ add_library(ou_editor STATIC
   RenderSettings.cpp EditorTestRender.cpp panels/RenderingPanel.cpp
   Lighting.cpp panels/LightingPanel.cpp panels/EnvironmentPanel.cpp
   Water.cpp Materials.cpp EditorTestWater.cpp panels/WaterPanel.cpp panels/MaterialsPanel.cpp
-  LevelTools.cpp panels/PlacementPanel.cpp)
+  LevelTools.cpp panels/PlacementPanel.cpp Organize.cpp panels/OrganizePanel.cpp)
 target_include_directories(ou_editor PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ou_editor PUBLIC ou_game_app ou_edit ou_imgui ou_imguizmo)
 add_executable(ou-editor main.cpp)

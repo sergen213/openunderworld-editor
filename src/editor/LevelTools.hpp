@@ -5,13 +5,16 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 
 #include <glm/glm.hpp>
 #include <nlohmann/json.hpp>
 
+#include "edit/Arrange.hpp"
 #include "edit/InstanceIndex.hpp"
+#include "edit/Organization.hpp"
 #include "edit/Placement.hpp"
 #include "formats/Formats.hpp"
 
@@ -21,7 +24,15 @@ struct EditorContext;
 
 struct LevelServices {
     edit::PlacementCatalog palette;
-    std::optional<uint16_t> armed; // the palette type a viewport click places (Esc / RMB disarm)
+    std::optional<uint16_t> armed;    // the palette type a viewport click places (Esc / RMB disarm)
+    std::optional<uint16_t> selected; // the palette's selected row (Replace with it: Organize)
+    // Organize (Organize.cpp): the outliner's filter, the last copy (when the system clipboard has none), randomise
+    // ranges, intro script base types by (unit, script id).
+    edit::Filter filter;
+    std::string clipboard;
+    edit::RandomRanges random;
+    uint32_t seed = 1;
+    std::map<std::pair<std::string, uint32_t>, std::string> scriptBases;
     // A trigger handle drag: the shape at its start and now (drawn as it goes, one edit at release).
     struct HandleDrag {
         edit::Key key;

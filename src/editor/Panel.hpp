@@ -60,5 +60,6 @@ std::unique_ptr<Panel> makeWaterPanel();
 std::unique_ptr<Panel> makeMaterialsPanel();
 // Level tools (docs/level-tools.md)
 std::unique_ptr<Panel> makePlacementPanel();
+std::unique_ptr<Panel> makeOrganizePanel();
 
 } // namespace ou::editor

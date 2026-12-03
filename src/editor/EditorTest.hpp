@@ -72,6 +72,16 @@
 //      "yUp"?}, {"do": "content-reimport", "key": "generated/meshes/n"}, {"do": "content-place-model", "key": k,
 //      "position"? [unit frame; default the camera pivot], "collide": false, "scale": 1}, {"do": "content-set-mesh", "uid": n,
 //      "record": {...} | null}, {"do": "content-export", "texture"?: index in the inspected asset, "mip"?} (the inspected asset),
+//     Level tools (LevelTools.cpp): {"do": "palette-wait"}, {"do": "palette-place" | "palette-arm", "name" | "objectId" |
+//      "category" (+ "mode": "copy|blank"), "at": [fx, fy] | "position" [world] | "atPlayer" [offset], "yawDeg"},
+//      {"do": "set-trigger", "half" | "radius" | "type" | "reset"}, {"do": "trigger-handle", "press" | "along" | "release"};
+//     Organize (Organize.cpp): {"do": "copy"}, {"do": "paste", "position"? [world; default the camera pivot]},
+//      {"do": "clipboard-text", "text"}, {"do": "replace", "name" | "objectId"}, {"do": "arrange", "op":
+//      "align|distribute|mirror|randomise", "axis": 0..2, "to": "min|centre|max", "seed", "rotationDeg": [3], "scale": [2]},
+//      {"do": "layer", "name", "hidden"?, "locked"?, "assign"?, "select"?, "remove"?}, {"do": "tag", "add" | "remove" |
+//      "select": tag}, {"do": "selection-set", "save" | "restore" | "remove": name}, {"do": "outliner-filter", "reset"?,
+//      "load"?, "set"? {Filter fields}, "save"?}, {"do": "section-open", "unit" | "neighbourOf" + "index"},
+//     A step with "fails": true must be refused.
 //     {"expect": "mode", "eq": "edit"},                                               eq / ne / min / max
 //   ]}
 //
@@ -98,6 +108,12 @@
 // sha256 | products | productsExist, content.projectMeshes (scene meshes tagged " @project "), content.placedMeshes (the
 // current unit's placements), content.ground|x|y|z (world collision under that point: hit z or null),
 // content.ppm|file|r,g,b|tol (pixels of a P6 PPM within tol of that colour).
+// Level tools: palette.ready|types|units|errors|armed|count.<Category>|type.<name>.<field>, trigger.handles,
+// trigger.<field>, trigger.events|entered|inside|live.<uid|sel>..., level.enemy|object|meshes.<uid|sel>,
+// savedTrigger:<unit>:<uid|sel>:<pointer>. Organize: clipboard.items, outliner.matches, outliner.filter, layers.count,
+// selectionSets.count, selectionSet.<name>, sections.units, sections.<unit>.portals, org.sorted.<position|rotation|scale>.<axis>
+// (the selection's, sorted), org.<position|rotation|scale>.<i>.<axis>, org.<objectId|type|layer|tags|hidden|locked>.<i>
+// (the i-th selected key).
 // Any step with "fails": true must be refused (its error is the pass). Each step takes one frame; wait-frames N takes N.
 // Rendering probes: graphics.<flag without "--"> (the config value: "full", "default", ...), gfx.rt|ao|water|msaa|fsr|
 // timeOfDay|brightness (resolved), renderer, renderer.initial, rt.supported, rt.activeAsSupported, rt.ao, fsr.supported,
