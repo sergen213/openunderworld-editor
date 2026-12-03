@@ -10,6 +10,7 @@
 #include <imgui_stdlib.h>
 
 #include "editor/EditorContext.hpp"
+#include "editor/LevelTools.hpp"
 #include "editor/Widgets.hpp"
 
 namespace ou::editor {
@@ -100,6 +101,7 @@ private:
         if (meta.value("locked", false)) ImGui::TextColored({1, 0.8f, 0.35f, 1}, "Locked: unlock it (Outliner) to edit.");
         transform(ctx, in, blocked);
         if (in.key.kind == edit::Kind::Intro) object(ctx, in, blocked);
+        if (in.key.kind == edit::Kind::Intro) triggerDetails(ctx, in, blocked); // LevelTools.cpp: trigger volumes / planes only
         if (in.key.kind == edit::Kind::Light) light(ctx, blocked);
         if (in.key.kind == edit::Kind::Imf && ImGui::CollapsingHeader("IMF matrix") && !values_.empty())
             for (int r = 0; r < 4; ++r) // column-major storage: row r = elements r, r+4, r+8, r+12

@@ -13,6 +13,7 @@
 
 #include "formats/Formats.hpp"
 #include "formats/Overrides.hpp"
+#include "editor/LevelTools.hpp"
 
 namespace ou::editor {
 namespace {
@@ -76,6 +77,7 @@ EditorApp::EditorApp(LogCapture* log, std::optional<EditorTest> test, std::files
     ctx_.panels.push_back(makeLightingPanel());
     ctx_.panels.push_back(makeEnvironmentPanel());
     ctx_.panels.push_back(makeWaterPanel());
+    ctx_.panels.push_back(makePlacementPanel());
     ctx_.panels.push_back(makeMaterialsPanel());
     registerCommands();
     registerRenderCommands(ctx_.commands);
@@ -416,6 +418,7 @@ std::optional<nlohmann::json> EditorApp::probe(const std::string& name) {
     if (auto v = contentProbe(name)) return v;
     if (auto v = pieProbe(name)) return v;
     if (auto v = renderTestProbe(ctx_, name)) return v;
+    if (auto v = levelTestProbe(ctx_, name)) return v;
     if (name.starts_with("panel."))
         if (const Panel* p = ctx_.panel(name.substr(6))) return p->visible;
     return std::nullopt;
@@ -448,6 +451,8 @@ std::string EditorApp::run(const nlohmann::json& s) {
     } else if (auto r = contentStep(d, s)) {
         return *r;
     } else if (auto r = renderTestStep(ctx_, d, s)) {
+        return *r;
+    } else if (auto r = levelTestStep(ctx_, d, s)) {
         return *r;
     } else if (d == "command") { // a registered command, as a menu / shortcut / the palette runs it
         return ctx_.commands.execute(s["id"], ctx_);
