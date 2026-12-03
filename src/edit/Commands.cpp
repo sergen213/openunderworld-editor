@@ -1,4 +1,5 @@
 #include "edit/Commands.hpp"
+#include "edit/Organization.hpp"
 
 #define GLM_ENABLE_EXPERIMENTAL
 #include <glm/gtc/matrix_transform.hpp>
@@ -106,7 +107,24 @@ json Commands::meta(const Key& key) const {
     return m.is_object() ? m : json::object();
 }
 
-bool Commands::locked(const Key& key) const { return meta(key).value("locked", false); }
+bool Commands::locked(const Key& key) const {
+    const json m = meta(key);
+    return m.value("locked", false) || layerLocked(project_.settings(), m);
+}
+
+void Commands::beginBatch() { batch_ = Transaction{}; }
+
+Result Commands::endBatch(std::string label, bool keep) {
+    if (!batch_) return {false, "no batch open", {}, {}};
+    Builder b{project_, std::move(*batch_)};
+    batch_.reset();
+    if (!keep) return b.revert(), Result{};
+    b.t.label = std::move(label);
+    if (b.t.changes.empty()) return {};
+    live(b.t, false);
+    history_.push(std::move(b.t));
+    return {};
+}
 
 std::optional<formats::Unit> Commands::effectiveUnit(const std::string& unit) const {
     auto u = originals_ ? originals_(unit) : std::nullopt;
@@ -161,6 +179,14 @@ Result Commands::commit(Builder& b, std::string label, uint64_t mergeKey) {
     }
     b.t.label = std::move(label), b.t.mergeKey = mergeKey;
     if (b.t.changes.empty()) return r;
+    if (batch_) { // recorded (validated); applied live and pushed by endBatch
+        for (auto& c : b.t.changes) {
+            const auto it = std::ranges::find_if(batch_->changes, [&](const Change& x) { return x.unit == c.unit && x.section == c.section && x.key == c.key; });
+            if (it != batch_->changes.end()) it->after = std::move(c.after);
+            else batch_->changes.push_back(std::move(c));
+        }
+        return r;
+    }
     live(b.t, false);
     history_.push(std::move(b.t));
     return r;

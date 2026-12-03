@@ -87,6 +87,7 @@ public:
     const std::string& name() const { return name_; }
     const std::filesystem::path& gameDir() const { return gameDir_; }
     json& settings() { return settings_; }
+    const json& settings() const { return settings_; }
 
     Document& document(const std::string& unit); // made empty when absent
     const Document* find(const std::string& unit) const;

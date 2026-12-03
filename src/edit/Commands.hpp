@@ -92,7 +92,14 @@ public:
     Result setMeta(std::span<const Key> keys, std::string_view field, json value);
     Result rename(const Key& key, std::string label) { return setMeta(std::span(&key, 1), "label", std::move(label)); }
     json meta(const Key& key) const; // {} when none
-    bool locked(const Key& key) const;
+    bool locked(const Key& key) const; // its own "locked", or its layer's (project settings "layers", edit/Organization)
+
+    // Several commands as one transaction (one undo step, applied live once at the end): commands between beginBatch
+    // and endBatch record their changes into it instead of pushing their own. A refused command changes nothing (the
+    // batch keeps the others); endBatch(label, false) drops the whole batch. Batches do not nest.
+    void beginBatch();
+    Result endBatch(std::string label, bool keep = true);
+    bool batching() const { return batch_.has_value(); }
 
     bool undo() { return history_.undo(); }
     bool redo() { return history_.redo(); }
@@ -117,6 +124,7 @@ private:
     OriginalUnits originals_;
     game::World* world_ = nullptr;
     const cdc::BigfileSet* bigfile_ = nullptr;
+    std::optional<Transaction> batch_;
     bool unpublished_ = false;
     bool deferredReenter_ = false; // a merged drag moved an intro that needs a reload: flush() does it
 };
