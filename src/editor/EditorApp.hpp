@@ -30,6 +30,8 @@ public:
 
     // The editor test's verdict once the loop ended: nullopt = no test; 0 passed, 1 failed / not finished.
     std::optional<int> testResult() const;
+    // --spawn as given (unit frame): the Edit world's spawn, which Stop's fresh World loads with again.
+    void setStartSpawn(std::optional<game::Spawn> spawn) { ctx_.editSpawn = spawn; }
 
     // ---- app::EditorHooks ----
     bool start(app::HostContext& host) override;
@@ -38,6 +40,8 @@ public:
     bool event(const SDL_Event& e) override;
     app::FrameControl control() override;
     void camera(render::Camera& cam) override;
+    void ticked(const game::World& w) override { ctx_.runtime.ticked(w); }
+    void openLog(Severity s); // the status bar counters
     void frame(render::FrameOptions& fo, bool loading) override;
     void shutdown() override;
 
@@ -68,6 +72,9 @@ private:
     // EditorTestContent.cpp: the Content Browser / asset catalog steps and probes
     std::optional<std::string> contentStep(const std::string& d, const nlohmann::json& step);
     std::optional<nlohmann::json> contentProbe(const std::string& name);
+    // EditorTestPie.cpp: Play in Editor steps and probes (nullopt: not one of them)
+    std::optional<std::string> pieStep(const std::string& d, const nlohmann::json& step);
+    std::optional<nlohmann::json> pieProbe(const std::string& name);
 
     EditorContext ctx_;
     std::optional<EditorTest> test_;
@@ -84,6 +91,7 @@ private:
     std::vector<render::DebugLine> lines_[2];
     std::vector<render::MeshOpacity> opacity_[2]; // editor-hidden instances' meshes (alternate frames' storage)
     uint64_t markScene_ = 0;              // HostContext::sceneVersion at the editor test's last mark
+    uint64_t markNs_ = 0;                 // SDL_GetTicksNS() at the editor test's last mark (pie.tickRate)
     std::optional<glm::vec2> testMouse_; // where the editor test's last mouse move put the pointer
     size_t overlayLines_ = 0;
     size_t hiddenMeshes_ = 0;                      // of them, the last frame's

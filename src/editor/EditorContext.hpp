@@ -15,6 +15,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <variant>
 
 #include <glm/glm.hpp>
 
@@ -30,6 +31,9 @@
 #include "editor/Notifications.hpp"
 #include "editor/Panel.hpp"
 #include "editor/Preferences.hpp"
+#include "editor/RuntimeLog.hpp"
+#include "editor/Console.hpp"
+#include "edit/Validation.hpp"
 #include "editor/Selection.hpp"
 #include "save/Save.hpp"
 
@@ -57,6 +61,11 @@ struct EditorContext {
     CommandRegistry commands;
     Notifications notify;
     Preferences prefs;
+    RuntimeLog runtime; // recent ticks' script events, costs and calls (the runtime panels)
+    Console console;    // the Console panel's interpreter, output and history
+    std::optional<Severity> logFocus; // the status bar's counter clicked: the Log panel shows only that severity once
+    std::vector<edit::Issue> validation; // the last validateLevel run (Validation panel)
+    uint64_t validatedFrame = 0;         // its frame; 0 = never run
     std::map<uint16_t, std::string> objectList; // objectlist.txt
     std::vector<std::unique_ptr<Panel>> panels;
     std::shared_ptr<ContentServices> content; // asset catalog, thumbnails (content(ctx) makes it; Content.hpp)
@@ -65,11 +74,40 @@ struct EditorContext {
     Mode mode = Mode::Edit;
     bool paused = false, stepPending = false;
     bool gameInput = false; // Play: the viewport has the game's input (relative mouse); Shift+F1 releases it
-    double timeScale = 1;
-    std::optional<save::SaveGame> snapshot; // the world at Play / Simulate (Stop restores it)
+    double timeScale = 1;    // 0.1 .. 4 (kMinTimeScale .. kMaxTimeScale)
+    static constexpr double kMinTimeScale = 0.1, kMaxTimeScale = 4;
     uint64_t frames = 0;     // editor frames drawn (not loading ones)
     uint64_t markTicks = 0;  // World::ticks() at the editor test's last mark
-    uint64_t playTicks = 0;  // World::ticks() at the last Play / Simulate (the snapshot's)
+    uint64_t playTicks = 0;  // World::ticks() at the last Play / Simulate / Restart
+
+    // ---- Play in Editor (docs/pie.md) ----
+    // How the Edit world was loaded: Stop makes a fresh World of it (HostContext::reloadWorld), which is exactly what
+    // was there before Play (the Edit world never ticks). Empty unit: the World's current unit.
+    std::string editUnit;
+    std::optional<game::Spawn> editSpawn;
+    enum class PlayFrom : uint8_t { Start, Selection, Camera };
+    struct RuntimePlacement {
+        glm::vec3 origin{0};          // world frame
+        std::optional<glm::vec3> rot; // Euler radians (script objects; enemies keep their intro's)
+    };
+    struct PlaySession {
+        std::string unit; // reloadWorld's arguments at Stop / Restart
+        std::optional<game::Spawn> spawn;
+        int chapter = 0;
+        uint64_t editHash = 0; // World::stateHash of the Edit world at Play
+        EditorCamera camera;   // the editor's view and selection, back at Stop
+        std::vector<edit::Key> selection;
+        std::map<int32_t, RuntimePlacement> origins; // placed things' runtime placement at Play (Keep Simulation Changes)
+        std::optional<std::pair<std::string, game::Spawn>> from; // playFrom's (unit, spawn in its frame), Restart repeats it
+        glm::vec3 fromWorld{0};                                  // the same in the world frame
+    };
+    std::optional<PlaySession> session; // while Play / Simulate runs
+    std::optional<uint64_t> lastEditHash; // the last session's editHash (kept after Stop: the restore check)
+    std::filesystem::path lastScreenshot;  // the last screenshot() file
+    // Stop's follow-ups once the fresh World exists (refreshInstances notices the new World): the selection back, the
+    // kept runtime transforms applied as one edit.
+    std::vector<edit::Key> pendingSelection;
+    std::vector<std::pair<edit::Key, edit::Transform>> pendingKeep;
 
     EditorCamera camera;
     bool flying = false, panning = false, orbiting = false;
@@ -173,12 +211,26 @@ struct EditorContext {
     std::vector<std::string> recentProjects() const;
 
     // ---- operations ----
-    std::string play(Mode m); // "" = started, else why not
-    void stop();              // back to Edit, the world restored
+    // Play / Simulate (autosaves first). `from`: the level start, the primary selection's position or the ground below
+    // the editor camera ("Play from Here"; HostContext::playFrom). "" = started, else why not (nothing changed).
+    std::string play(Mode m, PlayFrom from = PlayFrom::Start);
+    // Where `from` puts Lara: (unit, spawn in its frame, world position); the error when there is no such place.
+    std::variant<std::tuple<std::string, game::Spawn, glm::vec3>, std::string> playTarget(PlayFrom from) const;
+    // Back to Edit: a fresh World as the Edit world was loaded (HostContext::reloadWorld), the editor camera, selection
+    // and overrides as they were. `keep`: the selected placed objects' runtime transforms become one undoable edit.
+    void stop(bool keep = false);
+    // Keep Simulation Changes: the selected intros the run moved (> 1 unit) with their runtime transforms (unit frame).
+    std::vector<std::pair<edit::Key, edit::Transform>> runtimeChanges() const;
+    // Where intro `uid` is in the running World: an enemy's position, else its script object's origin and rotation.
+    std::optional<RuntimePlacement> runtimePlacement(int32_t uid) const;
+    // The intros whose runtime placement changed since Play (moved > 1 unit or turned).
+    std::vector<int32_t> runtimeMoved() const;
+    std::string restart(); // the session again from its start (a fresh World, the same play-from place)
+    bool restored() const; // Edit, and the World's stateHash equals the last session's Edit world's
     void togglePause();
     void openLevel(const std::string& unit, std::optional<game::Spawn> spawn = std::nullopt);
     void startChapter(int chapter);
-    void screenshot(); // ou-editor-<frame>.ppm in the working directory
+    std::string screenshot(); // the next frame as ou-editor-<frame>.ppm in the project's screenshots/ (else the working directory); its path
 
     // Rebuilds the instance index when the loaded units changed (in Edit also when script objects, enemies or the
     // scene did; while the world ticks those churn, and the index is only re-read when units load) and drops selected
@@ -204,6 +256,11 @@ private:
     uint64_t indexedUnits_ = UINT64_MAX; // World::unitsVersion() at the last refresh while ticking
     uint64_t indexedScene_ = UINT64_MAX; // HostContext::sceneVersion the index was built with
     bool indexStale_ = false, sceneStale_ = false;
+    const game::World* world_ = nullptr; // the World the index and the edit commands were last attached to
+    // HostContext::reloadWorld, and the frame it was asked in: a World still the same a frame later did not load (told).
+    void reloadWorld(const std::string& unit, std::optional<game::Spawn> spawn, int chapter);
+    std::optional<uint64_t> reloadAsked_;
+    void worldReplaced();                // a fresh World (Stop, Restart, open level): edits re-attached, Stop's follow-ups
 };
 
 } // namespace ou::editor

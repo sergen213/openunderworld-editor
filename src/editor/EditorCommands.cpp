@@ -5,6 +5,7 @@
 #include <imgui.h>
 
 #include "editor/EditorApp.hpp"
+#include "editor/LevelValidation.hpp"
 
 namespace ou::editor {
 namespace {
@@ -45,11 +46,9 @@ void EditorApp::registerCommands() {
            }});
     r.add({"file.reload-level", "Reload Level", "File", ImGuiKey_None, "Loads the current unit again at its player start.", notEditing,
            [](EditorContext& c) { c.openLevel(c.host->world->currentUnit().data.name); }});
-    r.add({"file.screenshot", "Save Screenshot", "File", ImGuiKey_F12, "The next frame as ou-editor-<frame>.ppm in the working directory.", {},
-           [](EditorContext& c) {
-               c.screenshot();
-               c.notify.status("Screenshot: ou-editor-" + std::to_string(c.frames) + ".ppm");
-           }});
+    r.add({"file.screenshot", "Save Screenshot", "File", ImGuiKey_F12,
+           "The next frame as ou-editor-<frame>.ppm in the project's screenshots folder (no project: the working directory).", {},
+           [](EditorContext& c) { c.notify.status("Screenshot: " + c.screenshot()); }});
     r.add({"file.new-project", "New Project...", "File", ImGuiKey_None, "A new project directory (outside the game directory).",
            [](EditorContext& c) { return c.mode == Mode::Edit ? "" : "Stop Play / Simulate first."; },
            [](EditorContext& c) { c.confirmDiscard("creating a project", [](EditorContext& x) { x.projectDialog = EditorContext::ProjectDialog::New; }); }});
@@ -196,9 +195,19 @@ void EditorApp::registerCommands() {
            [](EditorContext& c) { c.resetLayout = true; }});
     // Play
     r.add({"play.play", "Play", "Play", ImGuiMod_Alt | ImGuiKey_P,
-           "Play in the viewport: the world ticks with game input; click the viewport to control Lara, Shift+F1 releases the "
-           "mouse, Esc stops. Stop restores the world as it was.",
+           "Play from the level start in the viewport: the world ticks with game input; click the viewport to control Lara, "
+           "Shift+F1 releases the mouse, Esc stops. Stop loads the level fresh, exactly as it was before Play.",
            notEditing, [](EditorContext& c) { c.play(Mode::Play); }});
+    r.add({"play.from-selection", "Play from Selection", "Play", ImGuiKey_None,
+           "Play with Lara at the selected player start or instance (dropped onto the floor below it), facing the editor camera's way.",
+           [](EditorContext& c) -> std::string {
+               if (c.mode != Mode::Edit) return "Stop Play / Simulate first.";
+               return c.selection.primary() ? "" : "Select a player start or any instance first.";
+           },
+           [](EditorContext& c) { c.play(Mode::Play, EditorContext::PlayFrom::Selection); }});
+    r.add({"play.from-camera", "Play from Here", "Play", ImGuiMod_Ctrl | ImGuiMod_Alt | ImGuiKey_P,
+           "Play with Lara on the ground below the editor camera (the first collision surface straight down), facing the camera's way.",
+           notEditing, [](EditorContext& c) { c.play(Mode::Play, EditorContext::PlayFrom::Camera); }});
     r.add({"play.simulate", "Simulate", "Play", ImGuiMod_Alt | ImGuiKey_S,
            "Physics, scripts and AI tick without player input; the editor camera stays free.", notEditing,
            [](EditorContext& c) { c.play(Mode::Simulate); }});
@@ -210,9 +219,27 @@ void EditorApp::registerCommands() {
                return c.paused ? "" : "Pause first: Step runs exactly one 1/60 s tick.";
            },
            [](EditorContext& c) { c.stepPending = true; }});
-    r.add({"play.stop", "Stop", "Play", ImGuiKey_Escape, "Ends Play / Simulate and restores the world.",
-           [](EditorContext& c) { return c.mode != Mode::Edit ? "" : "Nothing is running."; }, [](EditorContext& c) { c.stop(); }});
+    r.add({"play.restart", "Restart", "Play", ImGuiKey_None, "The running session again from its start: the level loaded fresh, Lara at the same place.",
+           notRunning, [](EditorContext& c) { c.restart(); }});
+    r.add({"play.stop", "Stop", "Play", ImGuiKey_Escape, "Ends Play / Simulate: the level loads fresh, exactly as it was before Play.",
+           notRunning, [](EditorContext& c) { c.stop(); }});
+    r.add({"play.stop-keep", "Stop and Keep Simulation Changes", "Play", ImGuiKey_None,
+           "Stops, then the selected placed objects' runtime positions / rotations (where the run moved them) become one undoable "
+           "edit of the project.",
+           [](EditorContext& c) -> std::string {
+               if (c.mode == Mode::Edit) return "Nothing is running.";
+               if (!c.project) return "Open a project first: kept changes are project edits.";
+               return c.runtimeChanges().empty() ? "Select placed objects the run moved (unlocked)." : "";
+           },
+           [](EditorContext& c) { c.stop(true); }});
     // Tools, Help
+    r.add({"tools.validate", "Validate Level", "Tools", ImGuiKey_None,
+           "Checks the open project and the loaded units (project records, deleted intros still named, duplicate uids, non-finite "
+           "transforms, intros outside their unit) and shows the result in the Validation panel.",
+           {}, [](EditorContext& c) {
+               validateLevel(c);
+               if (Panel* p = c.panel("Validation")) p->visible = true, ImGui::SetWindowFocus(p->id().c_str());
+           }});
     r.add({"tools.palette", "Command Palette...", "Tools", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_P, "Search and run any command.", {},
            [](EditorContext& c) { c.commands.openPalette(); }});
     r.add({"tools.metrics", "UI Metrics", "Tools", ImGuiKey_None, "Dear ImGui's metrics and debugger window.", {},

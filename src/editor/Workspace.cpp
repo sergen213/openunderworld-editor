@@ -7,13 +7,9 @@
 #include <imgui_internal.h> // DockBuilder*, BeginViewportSideBar
 
 #include "editor/EditorApp.hpp"
+#include "editor/Widgets.hpp"
 
 namespace ou::editor {
-namespace {
-
-constexpr std::array<double, 6> kTimeScales{0.125, 0.25, 0.5, 1.0, 2.0, 4.0};
-
-} // namespace
 
 void EditorApp::applyStyle() {
     ImGuiIO& io = ImGui::GetIO();
@@ -146,8 +142,10 @@ void EditorApp::drawMenuBar() {
         c.menuItem("window.reset-layout", ctx_);
         ImGui::EndMenu();
     }
-    if (menu("Play", {"play.play", "play.simulate", "play.pause", "play.step", "play.stop"})) ImGui::EndMenu();
-    if (menu("Tools", {"tools.palette", "tools.metrics"})) ImGui::EndMenu();
+    if (menu("Play", {"play.play", "play.from-selection", "play.from-camera", "play.simulate", nullptr, "play.pause", "play.step", "play.restart",
+                      nullptr, "play.stop", "play.stop-keep"}))
+        ImGui::EndMenu();
+    if (menu("Tools", {"tools.validate", "tools.palette", "tools.metrics"})) ImGui::EndMenu();
     if (menu("Help", {"help.about"})) ImGui::EndMenu();
     ImGui::EndMainMenuBar();
 }
@@ -185,28 +183,36 @@ void EditorApp::drawToolbar() {
     c.button("view.surface-snap", ctx_, "Surface");
     if (changed) ctx_.saveViewSettings();
     ImGui::SameLine(0, 24);
-    c.button("play.play", ctx_), ImGui::SameLine();
+    c.button("play.play", ctx_), ImGui::SameLine(0, 2);
+    if (ImGui::ArrowButton("##playfrom", ImGuiDir_Down)) ImGui::OpenPopup("##playfrom");
+    ImGui::SetItemTooltip("Play from: the level start, the selection or the ground below the camera.");
+    if (ImGui::BeginPopup("##playfrom")) {
+        for (const char* id : {"play.play", "play.from-selection", "play.from-camera"}) c.menuItem(id, ctx_);
+        ImGui::EndPopup();
+    }
+    ImGui::SameLine();
     c.button("play.simulate", ctx_), ImGui::SameLine();
     c.button("play.pause", ctx_, ctx_.paused ? "Resume" : "Pause"), ImGui::SameLine();
     c.button("play.step", ctx_), ImGui::SameLine();
-    c.button("play.stop", ctx_);
+    c.button("play.restart", ctx_), ImGui::SameLine();
+    c.button("play.stop", ctx_), ImGui::SameLine(0, 2);
+    c.button("play.stop-keep", ctx_, "Keep");
     ImGui::SameLine(0, 24);
-    ImGui::SetNextItemWidth(60);
-    char label[16];
-    std::snprintf(label, sizeof label, "x%g", ctx_.timeScale);
-    if (ImGui::BeginCombo("##time", label)) {
-        for (const double t : kTimeScales) {
-            std::snprintf(label, sizeof label, "x%g", t);
-            if (ImGui::Selectable(label, t == ctx_.timeScale)) ctx_.timeScale = t;
-        }
-        ImGui::EndCombo();
-    }
-    ImGui::SetItemTooltip("Time scale: scales the frame time fed to the simulation clock; each tick stays 1/60 s.");
+    ImGui::SetNextItemWidth(90);
+    const double lo = EditorContext::kMinTimeScale, hi = EditorContext::kMaxTimeScale;
+    ImGui::SliderScalar("##time", ImGuiDataType_Double, &ctx_.timeScale, &lo, &hi, "x%.2f", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp);
+    if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) ctx_.timeScale = 1;
+    ImGui::SetItemTooltip("Time scale (0.1 - 4): scales the frame time fed to the simulation clock; each tick stays 1/60 s. Right-click: x1.");
     ImGui::SameLine(0, 24);
     ImGui::SetNextItemWidth(110);
     ImGui::SliderFloat("##speed", &ctx_.camera.speed, EditorCamera::kMinSpeed, EditorCamera::kMaxSpeed, "%.0f u/s", ImGuiSliderFlags_Logarithmic);
     ImGui::SetItemTooltip("Camera speed: fly speed (world units per second). The mouse wheel while holding the right button scales it; Shift = x4.");
     ImGui::End();
+}
+
+void EditorApp::openLog(Severity s) {
+    if (Panel* p = ctx_.panel("Log")) p->visible = true, ImGui::SetWindowFocus(p->id().c_str());
+    ctx_.logFocus = s;
 }
 
 void EditorApp::drawStatusBar() {
@@ -216,12 +222,23 @@ void EditorApp::drawStatusBar() {
         return;
     }
     if (ImGui::BeginMenuBar()) {
-        const char* mode = ctx_.mode == Mode::Edit ? "EDIT" : ctx_.mode == Mode::Play ? "PLAY" : "SIMULATE";
-        const ImVec4 colour = ctx_.mode == Mode::Edit ? ImVec4(0.7f, 0.7f, 0.7f, 1) : ImVec4(0.35f, 0.85f, 0.35f, 1);
-        ImGui::TextColored(colour, "%s%s", mode, ctx_.paused ? " (paused)" : "");
+        const char* mode = ctx_.mode == Mode::Edit ? "EDIT - authored level" : ctx_.mode == Mode::Play ? "PLAY - runtime" : "SIMULATE - runtime";
+        ImGui::TextColored(modeColour(ctx_.mode == Mode::Edit, ctx_.mode == Mode::Play, ctx_.paused), "%s%s", mode, ctx_.paused ? " (paused)" : "");
+        if (ctx_.mode != Mode::Edit) ImGui::SetItemTooltip("Changes the run makes are discarded at Stop (Stop and Keep keeps selected objects' moves).");
         ImGui::Separator();
         if (ctx_.project) ImGui::Text("%s%s", ctx_.project->name().c_str(), ctx_.dirty() ? "*" : "");
         else ImGui::TextDisabled("no project");
+        if (ctx_.log) { // error / warning counters: click opens the Log showing only them
+            const auto n = ctx_.log->counts();
+            ImGui::Separator();
+            for (const Severity s : {Severity::Error, Severity::Warning}) {
+                const size_t k = n[size_t(s)];
+                const ImVec4 c = !k ? ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled) : s == Severity::Error ? ImVec4(1, 0.42f, 0.4f, 1) : ImVec4(1, 0.8f, 0.35f, 1);
+                ImGui::TextColored(c, "%zu %s", k, s == Severity::Error ? (k == 1 ? "error" : "errors") : (k == 1 ? "warning" : "warnings"));
+                if (ImGui::IsItemClicked()) openLog(s);
+                ImGui::SetItemTooltip("Log lines of this severity since start or the Log's Clear. Click: the Log panel, showing only them.");
+            }
+        }
         const auto& w = *ctx_.host->world;
         const app::HostContext& h = *ctx_.host;
         ImGui::Separator();

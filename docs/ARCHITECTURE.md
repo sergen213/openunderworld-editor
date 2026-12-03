@@ -27,7 +27,7 @@ engine checkout for development.
 | `ou-editor` | The editor (this repository): the engine's host loop (`app::gameMain`) with an `app::EditorHooks` implementation (`src/editor`) plugged in. Accepts every `ou-game` flag plus editor flags. |
 | `ou-game --editor ...` | Launch mode: execs an `ou-editor` found next to `ou-game` or on `PATH` (same arguments minus `--editor`). Fails with a clear message when the editor is not installed. |
 | Editor mode | Default in `ou-editor`. The world is loaded but does not tick; the render camera is the editor camera; input goes to the editor. |
-| Play in Editor (PIE) | The world ticks with game input from the viewport; the editor snapshots world state on Play and restores it on Stop. |
+| Play in Editor (PIE) | The world ticks with game input from the viewport; Stop loads a fresh World as the Edit world was loaded (docs/pie.md). |
 | Simulate | The world ticks (physics, scripts, AI) with no player input; editor camera stays free. |
 | Headless test | `ou-editor --self-test editor.json`: scripted editor commands with result assertions (see §9). Needs a display (private kwin), as `ou-game --self-test` does. |
 
@@ -158,12 +158,16 @@ resolvable, finite numbers, no retail-id collisions). Versioned with migration f
 
 ## 6. Play in Editor
 
-Play: `save::capture(world)` (bit-exact, includes Jolt state) and the editor camera are stored; game input is routed
-from the viewport; the world ticks with the normal loop (audio, fx, script). Pause stops ticks; Step runs one tick; time
-scale scales the `dt` fed to `FrameClock` (never `CombatState`). Stop: `save::apply` of the snapshot (unit reload),
-`GameSound::reset/resume`, `fx::System::clear`, editor camera restored; `World::stateHash()` before Play and after Stop
-must match (asserted by the editor self-test). Runtime changes are never written to the project unless the user picks
-"Keep simulation changes" for supported properties.
+The Edit world is a fresh load (opening a level makes a new World through `HostContext::reloadWorld`; Edit never
+ticks). Play records its unit, spawn, chapter, `World::stateHash()`, the editor camera, selection and the placed
+things' runtime placement, optionally moves Lara (`HostContext::playFrom`: the selection, the ground below the editor
+camera), and routes game input from the viewport; the world ticks with the normal loop (audio, fx, script). Pause stops
+ticks; Step runs one tick; time scale (0.1 - 4) scales the `dt` fed to `FrameClock`; Restart reloads and places Lara
+again. Stop: `HostContext::reloadWorld(unit, spawn, chapter)`, so the new World's `stateHash()` equals the one before
+Play (asserted by `tests/editor/pie.json`); when the new World appears (`EditorContext::worldReplaced`) the edit
+commands re-attach to it and the selection comes back; the editor camera is restored at once. Runtime changes are never
+written to the project unless the user picks "Stop and Keep Simulation Changes": the selected intros' runtime origin /
+rotation (enemies: position) become one undoable `setTransform`. User documentation: docs/pie.md.
 
 ## 7. Debugging and profiling
 

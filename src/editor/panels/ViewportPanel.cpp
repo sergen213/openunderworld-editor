@@ -9,6 +9,7 @@
 #include <ImGuizmo.h>
 
 #include "editor/EditorContext.hpp"
+#include "editor/Widgets.hpp"
 
 namespace ou::editor {
 namespace {
@@ -54,6 +55,9 @@ public:
         if (editing && !ctx.selection.keys().empty() && ctx.view.tool != EditorContext::Tool::Select)
             if (const auto why = ctx.editBlocked(); !why.empty()) // why the selection shows no gizmo
                 ImGui::SetCursorScreenPos({at.x + 8, at.y + 26}), ImGui::TextColored({1, 0.8f, 0.4f, 0.9f}, "Read only: %s", why.c_str());
+        if (ctx.mode != Mode::Edit) // the runtime, not the authored level: a border in the session's colour
+            ImGui::GetWindowDrawList()->AddRect(at, ImVec2(at.x + size.x, at.y + size.y),
+                                                ImGui::GetColorU32(modeColour(false, ctx.mode == Mode::Play, ctx.paused)), 0.0f, 4.0f);
         showMenu(ctx, at, size);
         ImGui::End();
         ctx.notify.draw(at.x, at.y, size.x, size.y);

@@ -27,6 +27,16 @@
 //     {"do": "frame-all"} | {"do": "focus"} | {"do": "clear-selection"} | {"do": "bookmark", "store": 1 | "recall": 1}
 //     {"do": "toggle-panel", "panel": "Log", "open": false},                         open optional (= toggle)
 //     {"do": "play"} | {"do": "simulate"} | {"do": "pause"} | {"do": "step"} | {"do": "stop"},
+//   Play in Editor (EditorTestPie.cpp): {"do": "play", "from": "start|selection|camera"} | {"do": "stop", "keep": true}
+//     (Stop and Keep Simulation Changes) | {"do": "restart"} | {"do": "time-scale", "scale": 0.25};
+//     probes world.stateHash (hex), pie.editHash (the last session's Edit world), pie.restored (Edit and equal),
+//     pie.session, timeScale, pie.tickRate (ticks per wall second since the mark), player.x|y|z, player.fromDistance
+//     (Lara to the play-from place, horizontal; -1 none), pie.moved / pie.movedUids (script objects moved since Play),
+//     pie.runtimeChanges (what Stop and Keep applies), screenshot.exists, screenshot.inProject.
+//   Runtime panels: {"do": "runtime-select", "uid": N} (a runtime row clicked) | {"do": "trace", "on": true} (call trace);
+//     probes runtime.events / runtime.eventKinds / runtime.samples / runtime.calls / runtime.tracing (RuntimeLog),
+//     player.state / player.clip / player.health, gameCamera.mode / gameCamera.distance, physics.bodies / physics.active,
+//     enemies.alive, enemies (uids).
 //     {"do": "mark"},                                       ticks.sinceMark and scene.sinceMark (scene uploads) count from here
 //     {"do": "screenshot", "path": "out.ppm"},
 //     {"do": "mouse", "to": "viewport" | [fx, fy] | "gizmo-x" (with "pixels": 40 from its centre along

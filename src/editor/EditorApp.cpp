@@ -64,6 +64,14 @@ EditorApp::EditorApp(LogCapture* log, std::optional<EditorTest> test, std::files
     ctx_.panels.push_back(makeHistoryPanel());
     ctx_.panels.push_back(makeAssetInspectorPanel());
     ctx_.panels.push_back(makeImportExportPanel());
+    ctx_.panels.push_back(makePlayerPanel());
+    ctx_.panels.push_back(makeCameraPanel());
+    ctx_.panels.push_back(makeTriggersPanel());
+    ctx_.panels.push_back(makeEnemiesPanel());
+    ctx_.panels.push_back(makeRuntimeStatsPanel());
+    ctx_.panels.push_back(makeConsolePanel());
+    ctx_.panels.push_back(makeProfilerPanel());
+    ctx_.panels.push_back(makeValidationPanel());
     registerCommands();
 }
 EditorApp::~EditorApp() { shutdown(); }
@@ -77,6 +85,7 @@ std::optional<int> EditorApp::testResult() const {
 
 bool EditorApp::start(app::HostContext& host) {
     ctx_.host = &host;
+    ctx_.editUnit = host.world->currentUnit().data.name; // the startup World: loaded there (with --spawn's editSpawn)
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
@@ -89,7 +98,7 @@ bool EditorApp::start(app::HostContext& host) {
         if (p->closable()) p->visible = ctx_.prefs.get("/panels/" + p->id(), p->visible);
     ctx_.camera.speed = std::clamp(ctx_.prefs.get("/cameraSpeed", ctx_.camera.speed), EditorCamera::kMinSpeed, EditorCamera::kMaxSpeed);
     ctx_.loadViewSettings();
-    ctx_.timeScale = std::clamp(ctx_.prefs.get("/timeScale", ctx_.timeScale), 0.125, 4.0);
+    ctx_.timeScale = std::clamp(ctx_.prefs.get("/timeScale", ctx_.timeScale), EditorContext::kMinTimeScale, EditorContext::kMaxTimeScale);
     if (!initBackends()) { // nothing of the UI stays (the renderer goes right after)
         ImGui::DestroyContext();
         return false;
@@ -315,6 +324,7 @@ void EditorApp::frame(render::FrameOptions& fo, bool loading) {
     }
     if (!loading) {
         ++ctx_.frames;
+        ctx_.runtime.frame(ImGui::GetIO().DeltaTime * 1000.0, ctx_.host->drawMs);
         fo.sceneRect = ctx_.sceneRect;
         fo.overlay = {}; // the status bar has it
         if (ctx_.mode != Mode::Play) fo.ui = {}; // HUD and menus are the game's, in Play
@@ -395,6 +405,7 @@ std::optional<nlohmann::json> EditorApp::probe(const std::string& name) {
     if (name == "viewport.height") return ctx_.sceneRect ? ctx_.sceneRect->height : 0;
     if (auto v = editProbe(name)) return v;
     if (auto v = contentProbe(name)) return v;
+    if (auto v = pieProbe(name)) return v;
     if (name.starts_with("panel."))
         if (const Panel* p = ctx_.panel(name.substr(6))) return p->visible;
     return std::nullopt;
@@ -420,6 +431,8 @@ std::string EditorApp::run(const nlohmann::json& s) {
         Panel* p = ctx_.panel(s["panel"].get<std::string>());
         if (!p || !p->closable()) return "no panel " + s["panel"].get<std::string>();
         p->visible = s.contains("open") ? s["open"].get<bool>() : !p->visible;
+    } else if (auto r = pieStep(d, s)) {
+        return *r;
     } else if (auto r = editStep(d, s)) {
         return *r;
     } else if (auto r = contentStep(d, s)) {
@@ -438,7 +451,7 @@ std::string EditorApp::run(const nlohmann::json& s) {
         if (ctx_.mode == Mode::Edit) return "not playing";
         ctx_.stop();
     } else if (d == "mark") {
-        ctx_.markTicks = ctx_.host->world->ticks(), markScene_ = ctx_.host->sceneVersion;
+        ctx_.markTicks = ctx_.host->world->ticks(), markScene_ = ctx_.host->sceneVersion, markNs_ = SDL_GetTicksNS();
     } else if (d == "mouse") { // real SDL events into the queue: the next frame's poll takes them through event()
         SDL_Event e{};
         const SDL_WindowID id = SDL_GetWindowID(ctx_.host->window);

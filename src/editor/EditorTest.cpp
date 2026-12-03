@@ -18,7 +18,8 @@ const std::set<std::string> kCommands{"open-level", "wait-frames", "set-camera",
                                       "content-wait", "content-browse", "content-select", "content-thumbnail", "content-place",
                                       "content-open", "content-favourite", "content-rename", "content-delete", "content-write",
                                       "content-refresh", "content-inspect", "content-view", "content-import", "content-reimport", "content-place-model", "content-set-mesh",
-    "content-export"};
+    "content-export",
+                                      "restart",    "time-scale", "runtime-select", "trace", "focus-panel", "console", "validate", "log-line", "open-log", "validation-select"};
 const std::set<std::string> kOps{"eq", "ne", "min", "max"};
 
 [[noreturn]] void bad(size_t i, const std::string& why) { throw std::runtime_error("step " + std::to_string(i + 1) + ": " + why); }
@@ -98,6 +99,12 @@ EditorTest EditorTest::parse(const nlohmann::json& j) {
             }
             if (d == "bookmark" && !s.contains("store") && !s.contains("recall")) bad(i, "bookmark needs \"store\" or \"recall\": 1..9");
             if (d == "key" && !s.value("key", std::string()).size()) bad(i, "key needs \"key\" (e.g. \"Ctrl+Shift+P\")");
+            if ((d == "console" || d == "log-line") && !s.value(d == "console" ? "line" : "text", std::string()).size()) bad(i, d + " needs text");
+            if (d == "runtime-select" && !(s.contains("uid") && s["uid"].is_number_integer())) bad(i, "runtime-select needs \"uid\"");
+            if (d == "time-scale" && !(s.contains("scale") && s["scale"].is_number())) bad(i, "time-scale needs \"scale\" (0.1 .. 4)");
+            if ((d == "play" || d == "simulate") && s.contains("from") &&
+                !(s["from"] == "start" || s["from"] == "selection" || s["from"] == "camera"))
+                bad(i, "\"from\" is start | selection | camera");
         }
         t.steps_.push_back(s);
     }

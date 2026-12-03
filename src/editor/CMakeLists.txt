@@ -7,7 +7,10 @@ add_library(ou_editor STATIC
   EditorApp.cpp EditorCommands.cpp EditorContext.cpp Workspace.cpp CommandRegistry.cpp Selection.cpp Notifications.cpp
   Preferences.cpp EditorCamera.cpp LogCapture.cpp EditorTest.cpp EditorTestEdit.cpp EditorTestContent.cpp Content.cpp Inspector.cpp ImportExport.cpp ProjectUi.cpp ViewportTools.cpp
   panels/ViewportPanel.cpp panels/OutlinerPanel.cpp panels/DetailsPanel.cpp panels/ContentBrowserPanel.cpp
-  panels/LogPanel.cpp panels/WorldSettingsPanel.cpp panels/HistoryPanel.cpp panels/AssetInspectorPanel.cpp panels/ImportExportPanel.cpp)
+  panels/LogPanel.cpp panels/WorldSettingsPanel.cpp panels/HistoryPanel.cpp panels/AssetInspectorPanel.cpp panels/ImportExportPanel.cpp
+  EditorTestPie.cpp RuntimeLog.cpp panels/PlayerPanel.cpp panels/CameraPanel.cpp panels/TriggersPanel.cpp
+  panels/EnemiesPanel.cpp panels/RuntimeStatsPanel.cpp Console.cpp LevelValidation.cpp panels/ConsolePanel.cpp
+  panels/ProfilerPanel.cpp panels/ValidationPanel.cpp)
 target_include_directories(ou_editor PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ou_editor PUBLIC ou_game_app ou_edit ou_imgui ou_imguizmo)
 add_executable(ou-editor main.cpp)
@@ -39,4 +42,6 @@ if(OU_EDITOR_TESTS)
       set_tests_properties(editor_selftest_${name}_${renderer} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
     endforeach()
   endforeach()
+  # The Profiler's GPU pass times exist only with OU_VK_PRESENT_STATS (read at renderer start).
+  set_tests_properties(editor_selftest_profiler_gpu_vulkan PROPERTIES ENVIRONMENT OU_VK_PRESENT_STATS=1)
 endif()

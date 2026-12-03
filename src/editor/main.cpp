@@ -16,6 +16,7 @@ int main(int argc, char** argv) {
     std::optional<std::string> testFile;
     std::filesystem::path gameDir;
     bool entry = false;
+    std::optional<ou::game::Spawn> spawn; // --spawn X,Y,Z,YAWDEG (ou-game parses it too)
     for (int i = 1; i < argc; ++i) {
         const std::string_view a = argv[i];
         if (a == "--editor-test" && i + 1 < argc) {
@@ -23,6 +24,8 @@ int main(int argc, char** argv) {
             continue;
         }
         if (a == "--game-dir" && i + 1 < argc) gameDir = std::filesystem::absolute(argv[i + 1]);
+        if (float s[4]; a == "--spawn" && i + 1 < argc && std::sscanf(argv[i + 1], "%f,%f,%f,%f", &s[0], &s[1], &s[2], &s[3]) == 4)
+            spawn = ou::game::Spawn{{s[0], s[1], s[2]}, glm::radians(s[3])}; // as ou-game converts it: the same bits
         if (a == "--editor") continue; // ou-game --editor forwards it stripped; harmless if repeated
         entry = entry || a == "--level" || a == "--chapter" || a == "--load" || a == "--cine";
         args.emplace_back(a);
@@ -43,6 +46,7 @@ int main(int argc, char** argv) {
     int code = 0;
     {
         ou::editor::EditorApp app(captured ? &log : nullptr, std::move(test), gameDir);
+        app.setStartSpawn(spawn);
         std::vector<char*> cargs;
         for (auto& s : args) cargs.push_back(s.data());
         code = ou::app::gameMain(int(cargs.size()), cargs.data(), &app);
