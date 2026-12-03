@@ -53,5 +53,10 @@ std::unique_ptr<Panel> makeRuntimeStatsPanel();
 std::unique_ptr<Panel> makeConsolePanel();
 std::unique_ptr<Panel> makeProfilerPanel();
 std::unique_ptr<Panel> makeValidationPanel();
+std::unique_ptr<Panel> makeRenderingPanel();
+std::unique_ptr<Panel> makeLightingPanel();
+std::unique_ptr<Panel> makeEnvironmentPanel();
+std::unique_ptr<Panel> makeWaterPanel();
+std::unique_ptr<Panel> makeMaterialsPanel();
 
 } // namespace ou::editor

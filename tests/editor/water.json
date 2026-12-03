@@ -1,0 +1,474 @@
+{
+ "version": 1,
+ "name": "water: volumes, shapes, surface / wave / bounds overrides (live re-enter, undo, saved, reset), Enhanced water debug views",
+ "maxFrames": 2500,
+ "steps": [
+  {
+   "do": "open-level",
+   "unit": "l2_cliffclimb"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "do": "graphics",
+   "set": {
+    "--water": "original"
+   }
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "do": "toggle-panel",
+   "panel": "Water",
+   "open": true
+  },
+  {
+   "expect": "panel.Water",
+   "eq": true
+  },
+  {
+   "do": "new-project",
+   "path": "proj",
+   "name": "Water"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "expect": "project.open",
+   "eq": true
+  },
+  {
+   "expect": "water.count",
+   "min": 1
+  },
+  {
+   "do": "select-water",
+   "index": 0,
+   "focus": false
+  },
+  {
+   "do": "set-camera",
+   "position": [
+    -35002.4,
+    -15613.9,
+    565.2
+   ],
+   "target": [
+    -34746.9,
+    -14647.1,
+    569.1
+   ]
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "expect": "water.waves",
+   "eq": true
+  },
+  {
+   "expect": "water.overridden",
+   "eq": false
+  },
+  {
+   "expect": "water.surface",
+   "ne": "z"
+  },
+  {
+   "expect": "water.bottom",
+   "ne": "z"
+  },
+  {
+   "expect": "water.half/0",
+   "min": 1
+  },
+  {
+   "expect": "water.original/waveScale",
+   "min": 0.0001
+  },
+  {
+   "do": "water-shapes",
+   "mode": "all"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 2
+  },
+  {
+   "expect": "water.shapeLines",
+   "min": 15
+  },
+  {
+   "do": "screenshot",
+   "path": "shapes.ppm"
+  },
+  {
+   "do": "water-shapes",
+   "mode": "off"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 2
+  },
+  {
+   "expect": "water.shapeLines",
+   "eq": 0
+  },
+  {
+   "do": "clear-selection"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "do": "screenshot",
+   "path": "base.ppm"
+  },
+  {
+   "do": "select-water",
+   "index": 0,
+   "focus": false
+  },
+  {
+   "do": "set-water",
+   "surface": 900
+  },
+  {
+   "do": "wait-frames",
+   "frames": 30
+  },
+  {
+   "expect": "water.overridden",
+   "eq": true
+  },
+  {
+   "expect": "water.surface",
+   "min": 899.9
+  },
+  {
+   "expect": "water.surface",
+   "max": 900.1
+  },
+  {
+   "expect": "water.value/depth",
+   "min": 1
+  },
+  {
+   "expect": "project.dirty",
+   "eq": true
+  },
+  {
+   "do": "clear-selection"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "do": "screenshot",
+   "path": "under.ppm"
+  },
+  {
+   "expect": "image.diff:base.ppm,under.ppm",
+   "min": 5
+  },
+  {
+   "do": "select-water",
+   "index": 0,
+   "focus": false
+  },
+  {
+   "do": "set-water",
+   "field": "waveScale",
+   "value": 0
+  },
+  {
+   "do": "wait-frames",
+   "frames": 30
+  },
+  {
+   "expect": "water.waves",
+   "eq": false
+  },
+  {
+   "expect": "water.value/waveScale",
+   "eq": 0.0
+  },
+  {
+   "do": "set-water",
+   "field": "halfExtents/0",
+   "value": 123.0
+  },
+  {
+   "do": "wait-frames",
+   "frames": 30
+  },
+  {
+   "expect": "water.half/0",
+   "eq": 123.0
+  },
+  {
+   "do": "undo"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 30
+  },
+  {
+   "expect": "water.half/0",
+   "ne": 123.0
+  },
+  {
+   "do": "undo"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 30
+  },
+  {
+   "expect": "water.waves",
+   "eq": true
+  },
+  {
+   "do": "undo"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 30
+  },
+  {
+   "expect": "water.overridden",
+   "eq": false
+  },
+  {
+   "expect": "water.surface",
+   "max": 899
+  },
+  {
+   "do": "clear-selection"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "do": "screenshot",
+   "path": "undone.ppm"
+  },
+  {
+   "expect": "image.diff:under.ppm,undone.ppm",
+   "min": 5
+  },
+  {
+   "do": "select-water",
+   "index": 0,
+   "focus": false
+  },
+  {
+   "do": "redo"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 30
+  },
+  {
+   "expect": "water.surface",
+   "min": 899.9
+  },
+  {
+   "do": "save-project"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "project.dirty",
+   "eq": false
+  },
+  {
+   "expect": "project.problems",
+   "eq": 0
+  },
+  {
+   "expect": "water.saved/depth",
+   "min": 1
+  },
+  {
+   "do": "set-water",
+   "reset": true
+  },
+  {
+   "do": "wait-frames",
+   "frames": 30
+  },
+  {
+   "expect": "water.overridden",
+   "eq": false
+  },
+  {
+   "expect": "water.surface",
+   "max": 899
+  },
+  {
+   "expect": "water.saved/depth",
+   "min": 1
+  },
+  {
+   "do": "graphics",
+   "set": {
+    "--water": "enhanced"
+   }
+  },
+  {
+   "do": "clear-selection"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "do": "screenshot",
+   "path": "enh.ppm"
+  },
+  {
+   "do": "water-debug",
+   "view": 1
+  },
+  {
+   "do": "wait-frames",
+   "frames": 6
+  },
+  {
+   "expect": "water.debug",
+   "eq": 1
+  },
+  {
+   "do": "screenshot",
+   "path": "debug1.ppm"
+  },
+  {
+   "expect": "image.diff:enh.ppm,debug1.ppm",
+   "min": 2
+  },
+  {
+   "do": "water-debug",
+   "view": 2
+  },
+  {
+   "do": "wait-frames",
+   "frames": 6
+  },
+  {
+   "expect": "water.debug",
+   "eq": 2
+  },
+  {
+   "do": "screenshot",
+   "path": "debug2.ppm"
+  },
+  {
+   "expect": "image.diff:enh.ppm,debug2.ppm",
+   "min": 2
+  },
+  {
+   "do": "water-debug",
+   "view": 3
+  },
+  {
+   "do": "wait-frames",
+   "frames": 6
+  },
+  {
+   "expect": "water.debug",
+   "eq": 3
+  },
+  {
+   "do": "screenshot",
+   "path": "debug3.ppm"
+  },
+  {
+   "expect": "image.diff:enh.ppm,debug3.ppm",
+   "min": 2
+  },
+  {
+   "do": "water-debug",
+   "view": 4
+  },
+  {
+   "do": "wait-frames",
+   "frames": 6
+  },
+  {
+   "expect": "water.debug",
+   "eq": 4
+  },
+  {
+   "do": "screenshot",
+   "path": "debug4.ppm"
+  },
+  {
+   "expect": "image.diff:enh.ppm,debug4.ppm",
+   "min": 2
+  },
+  {
+   "do": "water-debug",
+   "view": 5
+  },
+  {
+   "do": "wait-frames",
+   "frames": 6
+  },
+  {
+   "expect": "water.debug",
+   "eq": 5
+  },
+  {
+   "do": "screenshot",
+   "path": "debug5.ppm"
+  },
+  {
+   "expect": "image.diff:enh.ppm,debug5.ppm",
+   "min": 2
+  },
+  {
+   "do": "water-debug",
+   "view": 6
+  },
+  {
+   "do": "wait-frames",
+   "frames": 6
+  },
+  {
+   "expect": "water.debug",
+   "eq": 6
+  },
+  {
+   "do": "screenshot",
+   "path": "debug6.ppm"
+  },
+  {
+   "expect": "image.diff:enh.ppm,debug6.ppm",
+   "min": 2
+  },
+  {
+   "do": "water-debug",
+   "view": 0
+  },
+  {
+   "do": "revert-graphics"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  }
+ ]
+}

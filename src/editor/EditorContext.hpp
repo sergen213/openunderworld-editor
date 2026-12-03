@@ -34,6 +34,7 @@
 #include "editor/RuntimeLog.hpp"
 #include "editor/Console.hpp"
 #include "edit/Validation.hpp"
+#include "editor/RenderSettings.hpp"
 #include "editor/Selection.hpp"
 #include "save/Save.hpp"
 
@@ -66,6 +67,7 @@ struct EditorContext {
     std::optional<Severity> logFocus; // the status bar's counter clicked: the Log panel shows only that severity once
     std::vector<edit::Issue> validation; // the last validateLevel run (Validation panel)
     uint64_t validatedFrame = 0;         // its frame; 0 = never run
+    RenderView render; // view mode, render overlays, the launch's graphics (RenderSettings.hpp)
     std::map<uint16_t, std::string> objectList; // objectlist.txt
     std::vector<std::unique_ptr<Panel>> panels;
     std::shared_ptr<ContentServices> content; // asset catalog, thumbnails (content(ctx) makes it; Content.hpp)

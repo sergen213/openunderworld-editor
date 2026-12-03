@@ -28,6 +28,7 @@ void EditorContext::attachEdits() {
     edits->hooks.beforeReenter = [this] { host->rebuildScene(); }; // the cached unit scenes predate the overrides
     edits->hooks.afterReenter = [this] { indexStale_ = true; };
     edits->hooks.unitDataChanged = [this](const std::string&) { sceneStale_ = true; }; // IMF / light: re-decode
+    edits->hooks.preview = [this](auto& set) { lightPreviewLayer(*this, set); };     // disabled / solo lights
     edits->attach(host->world, host->bigfile); // publishes the project's overrides (throws cdc::FormatError)
 }
 

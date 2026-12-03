@@ -19,7 +19,10 @@ const std::set<std::string> kCommands{"open-level", "wait-frames", "set-camera",
                                       "content-open", "content-favourite", "content-rename", "content-delete", "content-write",
                                       "content-refresh", "content-inspect", "content-view", "content-import", "content-reimport", "content-place-model", "content-set-mesh",
     "content-export",
-                                      "restart",    "time-scale", "runtime-select", "trace", "focus-panel", "console", "validate", "log-line", "open-log", "validation-select"};
+                                      "restart",    "time-scale", "runtime-select", "trace", "focus-panel", "console", "validate", "log-line", "open-log", "validation-select",
+                                      "graphics",   "revert-graphics", "brightness", "view-mode", "time-of-day", "show-overlays",
+                                      "select-light", "light-preview", "set-light", "set-environment", "environment-preview", "light-shapes",
+                                      "select-water", "set-water", "water-shapes", "water-debug", "select-material", "validate-shader"};
 const std::set<std::string> kOps{"eq", "ne", "min", "max"};
 
 [[noreturn]] void bad(size_t i, const std::string& why) { throw std::runtime_error("step " + std::to_string(i + 1) + ": " + why); }
@@ -105,6 +108,19 @@ EditorTest EditorTest::parse(const nlohmann::json& j) {
             if ((d == "play" || d == "simulate") && s.contains("from") &&
                 !(s["from"] == "start" || s["from"] == "selection" || s["from"] == "camera"))
                 bad(i, "\"from\" is start | selection | camera");
+            if (d == "graphics" && !(s.contains("set") && s["set"].is_object()) && !(s.contains("renderer") && s["renderer"].is_string()))
+                bad(i, "graphics needs \"set\": {flag: value} and / or \"renderer\"");
+            if (d == "brightness" && !(s.contains("value") && s["value"].is_number())) bad(i, "brightness needs \"value\"");
+            if (d == "view-mode" && !(s.contains("mode") && s["mode"].is_string())) bad(i, "view-mode needs \"mode\" (lit, wireframe, ...)");
+            if (d == "time-of-day" && !(s.contains("hours") && s["hours"].is_number())) bad(i, "time-of-day needs \"hours\"");
+            if ((d == "set-light" || (d == "set-environment" && !s.value("reset", false)) || (d == "environment-preview" && !s.value("clear", false))) &&
+                !(s.contains("field") && s["field"].is_string() && s.contains("value")))
+                bad(i, d + " needs \"field\" and \"value\"");
+            if (d == "set-water" && !s.value("reset", false) && !s.contains("surface") && !(s.contains("field") && s["field"].is_string() && s.contains("value")))
+                bad(i, "set-water needs \"field\" and \"value\" (or \"reset\": true)");
+            if (d == "water-shapes" && !(s.contains("mode") && s["mode"].is_string())) bad(i, "water-shapes needs \"mode\": off | selected | all");
+            if (d == "water-debug" && !(s.contains("view") && s["view"].is_number_integer())) bad(i, "water-debug needs \"view\": 0..6");
+            if (d == "light-shapes" && !(s.contains("mode") && s["mode"].is_string())) bad(i, "light-shapes needs \"mode\": off | selected | all");
         }
         t.steps_.push_back(s);
     }

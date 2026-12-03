@@ -44,9 +44,16 @@ OriginalUnits originalUnits(const cdc::BigfileSet& bigfile) {
 
 namespace {
 json vec(glm::vec3 v) { return json::array({v.x, v.y, v.z}); }
+// A record as the engine writes it (formats::overridesToJson: every field of its version, the same spelling).
 json lightJson(const formats::LightValues& v) {
-    return {{"position", v.position}, {"direction", v.direction}, {"color", v.color}, {"radius", v.radius},
-            {"coneInner", v.coneInner}, {"coneOuter", v.coneOuter}, {"shadow", v.shadow}, {"lit", v.lit}};
+    formats::UnitOverrides o;
+    o.lights[0] = {v, v};
+    return json::parse(formats::overridesToJson("u", o))["lights"]["0"]["values"];
+}
+json environmentJson(const formats::EnvironmentValues& v) {
+    formats::UnitOverrides o;
+    o.environment = formats::EnvironmentOverride{v, v};
+    return json::parse(formats::overridesToJson("u", o))["environment"]["values"];
 }
 json matrixJson(const float m[16]) { return json(std::vector<float>(m, m + 16)); }
 bool scaled(glm::vec3 s) { return s != glm::vec3(1); }
@@ -168,7 +175,9 @@ void Commands::write(const Transaction& t, bool undo) {
 
 void Commands::publish() {
     if (!bigfile_) return;
-    formats::setUnitOverrides(*bigfile_, project_.overrides());
+    auto set = project_.overrides();
+    if (hooks.preview) hooks.preview(set);
+    formats::setUnitOverrides(*bigfile_, std::move(set));
     unpublished_ = false;
 }
 
@@ -201,7 +210,7 @@ void Commands::live(const Transaction& t, bool undo) {
             reenter |= loaded(c.unit);
             continue;
         }
-        if (c.section == "imfs" || c.section == "lights") { // render data only: the host re-decodes the unit's scene
+        if (c.section == "imfs" || c.section == "lights" || c.section == "environment") { // render data only: re-decode the unit's scene
             if (hooks.unitDataChanged) hooks.unitDataChanged(c.unit);
             continue;
         }
@@ -294,6 +303,48 @@ Result Commands::setTransform(std::span<const Key> keys, std::span<const Transfo
         b.set(k.unit, section, key, std::move(rec));
     }
     return commit(b, keys.size() == 1 ? "Move " + keys[0].local() : "Move " + std::to_string(keys.size()) + " instances", mergeKey);
+}
+
+Result Commands::setEnvironment(const std::string& unit, std::string_view field, json value) {
+    Builder b{project_, {}};
+    if (field.empty()) { // the unit's own environment again
+        if (!value.is_null()) return {false, "an environment field is needed", {}, {}};
+        b.set(unit, "environment", "original", nullptr), b.set(unit, "environment", "values", nullptr);
+        return commit(b, "Reset the environment of " + unit, 0);
+    }
+    json values = project_.document(unit).get("environment", "values");
+    if (values.is_null()) {
+        const auto orig = originals_ ? originals_(unit) : std::nullopt;
+        if (!orig) return {false, unit + ": original unit data unavailable", {}, {}};
+        values = environmentJson(formats::EnvironmentValues::of(orig->environment));
+        b.set(unit, "environment", "original", values);
+    }
+    try {
+        values[json::json_pointer("/" + std::string(field))] = std::move(value);
+    } catch (const json::exception& e) {
+        return {false, std::string(field) + ": " + e.what(), {}, {}};
+    }
+    b.set(unit, "environment", "values", std::move(values));
+    return commit(b, "Set " + std::string(field) + " of " + unit + "'s environment", 0);
+}
+
+Result Commands::setWater(const std::string& unit, int32_t uid, const json& original, std::string_view field, json value) {
+    Builder b{project_, {}};
+    const std::string key = std::to_string(uid);
+    if (field.empty()) { // the intro's own values again
+        if (!value.is_null()) return {false, "a water field is needed", {}, {}};
+        b.set(unit, "water", key, nullptr);
+        return commit(b, "Reset water " + key + " of " + unit, 0);
+    }
+    json rec = project_.document(unit).get("water", key);
+    if (rec.is_null()) rec = {{"original", original}, {"values", original}};
+    try {
+        rec[json::json_pointer("/values/" + std::string(field))] = std::move(value);
+    } catch (const json::exception& e) {
+        return {false, std::string(field) + ": " + e.what(), {}, {}};
+    }
+    b.set(unit, "water", key, std::move(rec));
+    return commit(b, "Set " + std::string(field) + " of water " + key, 0);
 }
 
 Result Commands::setProperty(const Key& k, std::string_view field, json value) {

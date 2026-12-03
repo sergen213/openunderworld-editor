@@ -1,0 +1,412 @@
+{
+ "version": 1,
+ "name": "rendering: every viewport view mode drawn and distinct, shortcuts, depth range, collision / markup overlays",
+ "maxFrames": 1500,
+ "steps": [
+  {
+   "do": "open-level",
+   "unit": "l2_cliffclimb"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "do": "set-camera",
+   "position": [
+    -35002.4,
+    -15613.9,
+    565.2
+   ],
+   "target": [
+    -34746.9,
+    -14647.1,
+    569.1
+   ]
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "expect": "viewMode.supported.lit",
+   "eq": true
+  },
+  {
+   "do": "view-mode",
+   "mode": "lit"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "viewMode",
+   "eq": "lit"
+  },
+  {
+   "do": "screenshot",
+   "path": "view_lit.ppm"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "viewMode.supported.albedo",
+   "eq": true
+  },
+  {
+   "do": "view-mode",
+   "mode": "albedo"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "viewMode",
+   "eq": "albedo"
+  },
+  {
+   "do": "screenshot",
+   "path": "view_albedo.ppm"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "viewMode.supported.wireframe",
+   "eq": true
+  },
+  {
+   "do": "view-mode",
+   "mode": "wireframe"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "viewMode",
+   "eq": "wireframe"
+  },
+  {
+   "do": "screenshot",
+   "path": "view_wireframe.ppm"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "viewMode.supported.normals",
+   "eq": true
+  },
+  {
+   "do": "view-mode",
+   "mode": "normals"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "viewMode",
+   "eq": "normals"
+  },
+  {
+   "do": "screenshot",
+   "path": "view_normals.ppm"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "viewMode.supported.depth",
+   "eq": true
+  },
+  {
+   "do": "view-mode",
+   "mode": "depth"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "viewMode",
+   "eq": "depth"
+  },
+  {
+   "do": "screenshot",
+   "path": "view_depth.ppm"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "viewMode.supported.ao",
+   "eq": true
+  },
+  {
+   "do": "view-mode",
+   "mode": "ao"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "viewMode",
+   "eq": "ao"
+  },
+  {
+   "do": "screenshot",
+   "path": "view_ao.ppm"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "viewMode.supported.lighting",
+   "eq": true
+  },
+  {
+   "do": "view-mode",
+   "mode": "lighting"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "viewMode",
+   "eq": "lighting"
+  },
+  {
+   "do": "screenshot",
+   "path": "view_lighting.ppm"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "viewMode.supported.shadows",
+   "eq": true
+  },
+  {
+   "do": "view-mode",
+   "mode": "shadows"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "viewMode",
+   "eq": "shadows"
+  },
+  {
+   "do": "screenshot",
+   "path": "view_shadows.ppm"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "viewMode.supported.materials",
+   "eq": true
+  },
+  {
+   "do": "view-mode",
+   "mode": "materials"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "viewMode",
+   "eq": "materials"
+  },
+  {
+   "do": "screenshot",
+   "path": "view_materials.ppm"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "viewMode.supported.overdraw",
+   "eq": true
+  },
+  {
+   "do": "view-mode",
+   "mode": "overdraw"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "viewMode",
+   "eq": "overdraw"
+  },
+  {
+   "do": "screenshot",
+   "path": "view_overdraw.ppm"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "image.diff:view_lit.ppm,view_albedo.ppm",
+   "min": 3
+  },
+  {
+   "expect": "image.diff:view_lit.ppm,view_wireframe.ppm",
+   "min": 3
+  },
+  {
+   "expect": "image.diff:view_lit.ppm,view_normals.ppm",
+   "min": 3
+  },
+  {
+   "expect": "image.diff:view_lit.ppm,view_depth.ppm",
+   "min": 3
+  },
+  {
+   "expect": "image.diff:view_lit.ppm,view_ao.ppm",
+   "min": 3
+  },
+  {
+   "expect": "image.diff:view_lit.ppm,view_lighting.ppm",
+   "min": 3
+  },
+  {
+   "expect": "image.diff:view_lit.ppm,view_shadows.ppm",
+   "min": 3
+  },
+  {
+   "expect": "image.diff:view_lit.ppm,view_materials.ppm",
+   "min": 3
+  },
+  {
+   "expect": "image.diff:view_lit.ppm,view_overdraw.ppm",
+   "min": 3
+  },
+  {
+   "do": "view-mode",
+   "mode": "depth",
+   "depthRange": 1500
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "do": "screenshot",
+   "path": "view_depth_near.ppm"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "image.diff:view_depth.ppm,view_depth_near.ppm",
+   "min": 2
+  },
+  {
+   "do": "mouse",
+   "to": "viewport"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 2
+  },
+  {
+   "do": "key",
+   "key": "Alt+2"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "viewMode",
+   "eq": "wireframe"
+  },
+  {
+   "do": "key",
+   "key": "Alt+4"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "viewMode",
+   "eq": "lit"
+  },
+  {
+   "expect": "prefs:/viewport/viewMode",
+   "eq": "lit"
+  },
+  {
+   "expect": "overlay.collision",
+   "eq": 0
+  },
+  {
+   "do": "show-overlays",
+   "collision": true,
+   "markup": true,
+   "radius": 30000
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "overlay.collision",
+   "min": 300
+  },
+  {
+   "expect": "overlay.markup",
+   "min": 2
+  },
+  {
+   "do": "screenshot",
+   "path": "overlays.ppm"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "image.diff:view_lit.ppm,overlays.ppm",
+   "min": 1
+  },
+  {
+   "do": "show-overlays",
+   "collision": false,
+   "markup": false
+  },
+  {
+   "do": "wait-frames",
+   "frames": 2
+  },
+  {
+   "expect": "overlay.collision",
+   "eq": 0
+  }
+ ]
+}

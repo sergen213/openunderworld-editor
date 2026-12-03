@@ -59,6 +59,7 @@ public:
             ImGui::GetWindowDrawList()->AddRect(at, ImVec2(at.x + size.x, at.y + size.y),
                                                 ImGui::GetColorU32(modeColour(false, ctx.mode == Mode::Play, ctx.paused)), 0.0f, 4.0f);
         showMenu(ctx, at, size);
+        viewModeButton(ctx, at.x + size.x - 76, at.y + 4); // right-aligned, left of Show
         ImGui::End();
         ctx.notify.draw(at.x, at.y, size.x, size.y);
     }
@@ -154,6 +155,7 @@ private:
         changed |= ImGui::Checkbox("Portals", &v.showPortals);
         ImGui::SetItemTooltip("Unit portal bounds (streaming connections).");
         if (changed) ctx.saveViewSettings();
+        renderShowItems(ctx);
         ImGui::EndPopup();
     }
 

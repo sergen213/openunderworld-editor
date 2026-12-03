@@ -81,7 +81,7 @@ bool Document::empty() const {
 
 json Document::enginePart() const {
     json j = {{"schema", "ou-unit-overrides"}, {"version", formats::kOverridesVersion}, {"unit", unit_}};
-    for (const char* s : {"intros", "imfs", "lights"})
+    for (const char* s : {"intros", "imfs", "lights", "environment", "water"})
         if (!data_.at(s).empty()) j[s] = data_.at(s);
     for (const char* s : {"added", "meshes"})
         if (!data_.at(s).empty()) { // uid order (the keys are decimal strings: sort numerically)
@@ -119,7 +119,7 @@ Document Document::fromJson(std::string_view text, const Migrations& steps) {
         throw ProjectError(std::string("document: ") + e.what());
     }
     Document d(unit);
-    for (const char* s : {"intros", "imfs", "lights", "editor"})
+    for (const char* s : {"intros", "imfs", "lights", "environment", "water", "editor"})
         if (j.contains(s) && j[s].is_object()) d.data_[s] = j[s];
     for (const char* s : {"added", "meshes"})
         if (j.contains(s))

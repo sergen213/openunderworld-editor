@@ -48,6 +48,8 @@ public:
         std::function<void()> beforeReenter; // drop the host's cached unit scenes (World::reenterUnit follows)
         std::function<void()> afterReenter;  // rebuild the render scene, the instance index
         std::function<void(const std::string& unit)> unitDataChanged; // an IMF / light edit: re-decode that unit's scene
+        // Editor-only changes laid over the project's overrides when they are published (never saved).
+        std::function<void(std::map<std::string, formats::UnitOverrides>& set)> preview;
     } hooks;
 
     // Moves instances (intros, IMFs; lights take only the position). `mergeKey` != 0 folds successive calls (a gizmo
@@ -58,6 +60,14 @@ public:
     // "scale"; added intros the same plus "marker"; IMFs "matrix"; lights "values/radius", "values/color", "values/lit".
     // Refused (nothing changes) when the result is not a valid document for the unit.
     Result setProperty(const Key& key, std::string_view field, json value);
+    // The unit's environment (fog, ambient, sun, shadows: formats::EnvironmentValues) field by JSON pointer below its
+    // values ("fogFar", "sunColor", "pssmSplits/0"); the first edit records the unit's own values as the original.
+    // An empty field with a null value: the unit's own environment again.
+    Result setEnvironment(const std::string& unit, std::string_view field, json value);
+    // A `watervolume` intro's water field (formats::WaterValues JSON pointer below "values": "depth", "halfExtents/2",
+    // "wave/1/0"); `original` = the intro data's own values (formats::WaterValues::read, as JSON), recorded on the first
+    // edit. The unit re-enters (game::findWater reads it at load). An empty field with a null value: the original again.
+    Result setWater(const std::string& unit, int32_t uid, const json& original, std::string_view field, json value);
     // New editor intros copying `keys` (intros only), moved by `offset`.
     Result duplicate(std::span<const Key> keys, glm::vec3 offset = glm::vec3(0));
     Result create(const std::string& unit, uint16_t objectId, const Transform& t);

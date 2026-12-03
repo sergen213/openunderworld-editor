@@ -1,0 +1,131 @@
+{
+ "version": 1,
+ "name": "materials: browser, textures as UI images (both renderers), translated shaders and their compile check",
+ "maxFrames": 1500,
+ "steps": [
+  {
+   "do": "open-level",
+   "unit": "l2_cliffclimb"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 30
+  },
+  {
+   "expect": "materials.count",
+   "min": 10
+  },
+  {
+   "expect": "materials.translatedPs",
+   "min": 10
+  },
+  {
+   "do": "toggle-panel",
+   "panel": "Materials",
+   "open": true
+  },
+  {
+   "do": "select-material",
+   "pick": "textured"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "material.id",
+   "ne": "z"
+  },
+  {
+   "expect": "material.images",
+   "min": 1
+  },
+  {
+   "expect": "material.ps.translated",
+   "eq": true
+  },
+  {
+   "expect": "material.ps.glslLength",
+   "min": 200
+  },
+  {
+   "expect": "material.ps.disassemblyLength",
+   "min": 50
+  },
+  {
+   "do": "validate-shader",
+   "stage": "pixel"
+  },
+  {
+   "expect": "material.ps.validation",
+   "eq": ""
+  },
+  {
+   "do": "validate-shader",
+   "stage": "vertex"
+  },
+  {
+   "expect": "material.vs.validation",
+   "eq": ""
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "do": "screenshot",
+   "path": "materials.ppm"
+  },
+  {
+   "do": "graphics",
+   "renderer": "other"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 40
+  },
+  {
+   "do": "select-material",
+   "pick": "textured"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "material.images",
+   "min": 1
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "do": "screenshot",
+   "path": "materials_other.ppm"
+  },
+  {
+   "do": "revert-graphics"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 40
+  },
+  {
+   "expect": "renderer.initial",
+   "eq": true
+  },
+  {
+   "do": "select-material",
+   "pick": "textured"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "material.images",
+   "min": 1
+  }
+ ]
+}

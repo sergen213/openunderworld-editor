@@ -39,6 +39,21 @@
 //     enemies.alive, enemies (uids).
 //     {"do": "mark"},                                       ticks.sinceMark and scene.sinceMark (scene uploads) count from here
 //     {"do": "screenshot", "path": "out.ppm"},
+//   Rendering (EditorTestRender.cpp; the Rendering panel's and the View Mode menu's functions):
+//     {"do": "graphics", "set": {"--rt": "full", "--shafts": "default", ...}, "renderer": "opengl|vulkan|other"} (either key),
+//     {"do": "revert-graphics"} | {"do": "brightness", "value": 1.5} | {"do": "view-mode", "mode": "wireframe", "depthRange": 4000},
+//     {"do": "time-of-day", "hours": 18} (the cycle's clock) | {"do": "show-overlays", "collision": true, "markup": true, "radius": 3000},
+//   Lighting (EditorTestRender.cpp; the Lighting / Environment panels' functions, Lighting.hpp):
+//     {"do": "select-light", "index": 3 | "pick": "brightest"} (current unit; selected and focused),
+//     {"do": "light-preview", "off": true | "solo": true | "clear": true} (primary light; editor-only),
+//     {"do": "set-light", "field": "radius", "value": 800} (primary light's override, "values/<field>"),
+//     {"do": "set-environment", "field": "fogFar", "value": 4000} | {"do": "set-environment", "reset": true} (current unit),
+//     {"do": "environment-preview", "field": "fogFar", "value": 4000} | {..., "clear": true} (a panel drag) |
+//     {"do": "light-shapes", "mode": "off|selected|all"},
+//   Water / Materials (EditorTestWater.cpp; Water.hpp, Materials.hpp):
+//     {"do": "select-water", "index": 0, "focus": false} | {"do": "set-water", "field": "depth", "value": 300} | {"do": "set-water", "surface": 900} |
+//     {"do": "set-water", "reset": true} | {"do": "water-shapes", "mode": "all"} | {"do": "water-debug", "view": 1..6 | 0},
+//     {"do": "select-material", "index": 3 | "pick": "textured"} | {"do": "validate-shader", "stage": "pixel|vertex"},
 //     {"do": "mouse", "to": "viewport" | [fx, fy] | "gizmo-x" (with "pixels": 40 from its centre along
 //      that gizmo axis on screen, or "along": 40 from the mouse)} | {"do": "mouse", "button": "right", "down": true} | {"do": "mouse", "dx": 10,
 //      "dy": 0} | {"do": "mouse", "wheel": 1},                                       SDL events, as a user's
@@ -84,6 +99,16 @@
 // current unit's placements), content.ground|x|y|z (world collision under that point: hit z or null),
 // content.ppm|file|r,g,b|tol (pixels of a P6 PPM within tol of that colour).
 // Any step with "fails": true must be refused (its error is the pass). Each step takes one frame; wait-frames N takes N.
+// Rendering probes: graphics.<flag without "--"> (the config value: "full", "default", ...), gfx.rt|ao|water|msaa|fsr|
+// timeOfDay|brightness (resolved), renderer, renderer.initial, rt.supported, rt.activeAsSupported, rt.ao, fsr.supported,
+// viewMode, viewMode.supported.<name>, tod.hours, overlay.collision|markup (lines), prefs:<json pointer>,
+// image.mean:<ppm> (viewport luminance 0..255), image.diff:<a.ppm>,<b.ppm> (viewport mean abs difference 0..255).
+// Lighting probes: lights.count|off|shapeLines, light.<pointer> (primary light: radius, color/0, lit, fadeRange, off,
+// flickerTable), env.<pointer> (current unit: fogFar, sunColor/0, pssmSplits/0), look.<pointer> (the last frame's unit
+// look), savedEnv:<unit>:<pointer> (the saved project's environment override).
+// Water probes: water.count|shapeLines|debug, water.<surface|bottom|half/N|waves|flow|overridden|value/<ptr>|original/<ptr>|saved/<ptr>>
+// (primary volume; saved: the saved project's override). Material probes: materials.count|translatedPs, material.id|images,
+// material.<vs|ps>.<translated|glslLength|disassemblyLength|validation> (selected material).
 #pragma once
 
 #include <filesystem>
