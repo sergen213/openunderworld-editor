@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "profiler GPU pass times: present exactly with Vulkan + OU_VK_PRESENT_STATS (its ctest sets it), positive",
+  "maxFrames": 600,
+  "steps": [
+    {"do": "open-level", "unit": "l2_cliffclimb"},
+    {"do": "wait-frames", "frames": 30},
+    {"do": "play"},
+    {"do": "wait-frames", "frames": 60},
+    {"expect": "profiler.gpuOk", "eq": true},
+    {"expect": "profiler.gpuTotalMs", "min": 0},
+    {"do": "focus-panel", "panel": "Profiler"},
+    {"do": "wait-frames", "frames": 3},
+    {"do": "screenshot", "path": "profiler-gpu.ppm"},
+    {"do": "stop"},
+    {"do": "wait-frames", "frames": 10}
+  ]
+}

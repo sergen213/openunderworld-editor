@@ -1,5 +1,9 @@
 #include "editor/RuntimeLog.hpp"
 
+#include <cstdio>
+
+#include <unistd.h>
+
 #include "editor/EditorContext.hpp"
 
 namespace ou::editor {
@@ -27,7 +31,15 @@ void RuntimeLog::ticked(const game::World& w) {
     samples_.push_back({now, w.tickTimes.scriptMs, w.tickTimes.physicsMs, w.tickTimes.playerMs, w.physics().bodyCount(), w.physics().activeBodyCount()});
     while (samples_.size() > kMaxSamples) samples_.pop_front();
     while (calls_.size() > kMaxCalls) calls_.pop_front();
+    pending_.scriptMs += w.tickTimes.scriptMs, pending_.physicsMs += w.tickTimes.physicsMs, pending_.playerMs += w.tickTimes.playerMs;
+    ++pending_.ticks;
     callsSeen_ = calls_.size();
+}
+
+void RuntimeLog::frame(double frameMs, double drawMs) {
+    pending_.frameMs = frameMs, pending_.drawMs = drawMs;
+    frames_.push_back(std::exchange(pending_, {}));
+    while (frames_.size() > kMaxSamples) frames_.pop_front();
 }
 
 void RuntimeLog::setTracing(game::World& w, bool on) {
@@ -43,6 +55,15 @@ void RuntimeLog::setTracing(game::World& w, bool on) {
     } else {
         onCall = std::exchange(previous_, {});
     }
+}
+
+uint64_t processRssBytes() {
+    unsigned long long size = 0, resident = 0;
+    FILE* f = std::fopen("/proc/self/statm", "r");
+    if (!f) return 0;
+    const int n = std::fscanf(f, "%llu %llu", &size, &resident);
+    std::fclose(f);
+    return n == 2 ? resident * uint64_t(sysconf(_SC_PAGESIZE)) : 0;
 }
 
 bool selectRuntimeUid(EditorContext& ctx, int32_t uid) {

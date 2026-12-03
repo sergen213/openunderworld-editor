@@ -5,6 +5,7 @@
 #include <imgui.h>
 
 #include "editor/EditorApp.hpp"
+#include "editor/LevelValidation.hpp"
 
 namespace ou::editor {
 namespace {
@@ -232,6 +233,13 @@ void EditorApp::registerCommands() {
            },
            [](EditorContext& c) { c.stop(true); }});
     // Tools, Help
+    r.add({"tools.validate", "Validate Level", "Tools", ImGuiKey_None,
+           "Checks the open project and the loaded units (project records, deleted intros still named, duplicate uids, non-finite "
+           "transforms, intros outside their unit) and shows the result in the Validation panel.",
+           {}, [](EditorContext& c) {
+               validateLevel(c);
+               if (Panel* p = c.panel("Validation")) p->visible = true, ImGui::SetWindowFocus(p->id().c_str());
+           }});
     r.add({"tools.palette", "Command Palette...", "Tools", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_P, "Search and run any command.", {},
            [](EditorContext& c) { c.commands.openPalette(); }});
     r.add({"tools.metrics", "UI Metrics", "Tools", ImGuiKey_None, "Dear ImGui's metrics and debugger window.", {},

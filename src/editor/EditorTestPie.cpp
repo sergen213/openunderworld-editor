@@ -7,6 +7,8 @@
 #include <imgui.h>
 
 #include "editor/EditorApp.hpp"
+#include "editor/LevelValidation.hpp"
+#include "scene/Assets.hpp"
 
 namespace ou::editor {
 namespace {
@@ -39,6 +41,20 @@ std::optional<std::string> EditorApp::pieStep(const std::string& d, const nlohma
         ImGui::SetWindowFocus(p->id().c_str());
         return "";
     }
+    if (d == "console") return c.console.execute(c, s["line"].get<std::string>()), std::string(); // a failure is probed (console.lastKind)
+    if (d == "validate") return validateLevel(c), std::string();
+    if (d == "validation-select") { // a Validation row clicked: the first issue of that check
+        const auto it = std::ranges::find(c.validation, s["check"].get<std::string>(), &edit::Issue::check);
+        if (it == c.validation.end() || !it->key || !c.instances.find(*it->key)) return "no selectable " + s["check"].get<std::string>() + " issue";
+        c.selection.select(*it->key);
+        return "";
+    }
+    if (d == "log-line") { // a stderr line as the engine would write it (status bar counters)
+        if (!c.log) return "stderr is not captured";
+        c.log->add(s["text"].get<std::string>());
+        return "";
+    }
+    if (d == "open-log") return openLog(s.value("severity", std::string("error")) == "warning" ? Severity::Warning : Severity::Error), std::string();
     if (d == "trace") return c.runtime.setTracing(*c.host->world, s.value("on", true)), std::string();
     if (d == "time-scale") {
         const double t = s["scale"].get<double>();
@@ -87,6 +103,45 @@ std::optional<nlohmann::json> EditorApp::pieProbe(const std::string& name) {
             if (o.inside) out.push_back(o.uid);
         return out;
     }
+    // debugging and profiling (Console, Profiler, Validation, Log counters)
+    if (name == "console.last") return c.console.lines().empty() ? std::string() : c.console.lines().back().text;
+    if (name == "console.lastKind") {
+        if (c.console.lines().empty()) return "none";
+        const auto k = c.console.lines().back().kind;
+        return k == Console::Line::Kind::Error ? "error" : k == Console::Line::Kind::Input ? "input" : "output";
+    }
+    if (name == "console.lines") return c.console.lines().size();
+    if (name == "console.history") return c.console.history().size();
+    if (name.starts_with("console.complete:")) return c.console.complete(c, name.substr(17));
+    if (name == "validation.errors" || name == "validation.warnings") {
+        const auto l = name == "validation.errors" ? edit::Issue::Level::Error : edit::Issue::Level::Warning;
+        return size_t(std::ranges::count(c.validation, l, &edit::Issue::level));
+    }
+    if (name.starts_with("validation.count:")) // issues of one check
+        return size_t(std::ranges::count(c.validation, name.substr(17), &edit::Issue::check));
+    if (name.starts_with("validation.key:")) { // the first issue of a check: its instance key ("" none)
+        const auto it = std::ranges::find(c.validation, name.substr(15), &edit::Issue::check);
+        return it == c.validation.end() || !it->key ? std::string() : it->key->unit + "/" + it->key->local();
+    }
+    if (name == "log.errors" || name == "log.warnings") return c.log ? c.log->counts()[size_t(name == "log.errors" ? Severity::Error : Severity::Warning)] : 0;
+    if (name == "log.focus") return c.logFocus ? int(*c.logFocus) : -1;
+    if (name == "profiler.frames") return c.runtime.frames().size();
+    if (name == "profiler.ticks") { // ticks summed over the frames sampled (the simulation split's source)
+        uint64_t n = 0;
+        for (const auto& f : c.runtime.frames()) n += f.ticks;
+        return n;
+    }
+    if (name == "profiler.drawMs") return c.host->drawMs;
+    if (name == "profiler.gpuPasses") return c.host->renderer->gpuPasses().size();
+    if (name == "profiler.gpuExpected") return c.host->rendererName == "vulkan" && std::getenv("OU_VK_PRESENT_STATS") != nullptr;
+    if (name == "profiler.gpuOk") return c.host->renderer->gpuPasses().empty() != (c.host->rendererName == "vulkan" && std::getenv("OU_VK_PRESENT_STATS"));
+    if (name == "profiler.gpuTotalMs") {
+        double t = 0;
+        for (const auto& p : c.host->renderer->gpuPasses()) t += p.ms;
+        return t;
+    }
+    if (name == "profiler.rssMB") return double(processRssBytes()) / (1024.0 * 1024.0);
+    if (name == "profiler.meshes") return c.host->scene ? c.host->scene->meshes.size() : 0;
     if (name == "runtime.samples") return c.runtime.samples().size();
     if (name == "runtime.calls") return c.runtime.calls().size();
     if (name == "runtime.tracing") return c.runtime.tracing();

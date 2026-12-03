@@ -141,7 +141,7 @@ void EditorApp::drawMenuBar() {
     if (menu("Play", {"play.play", "play.from-selection", "play.from-camera", "play.simulate", nullptr, "play.pause", "play.step", "play.restart",
                       nullptr, "play.stop", "play.stop-keep"}))
         ImGui::EndMenu();
-    if (menu("Tools", {"tools.palette", "tools.metrics"})) ImGui::EndMenu();
+    if (menu("Tools", {"tools.validate", "tools.palette", "tools.metrics"})) ImGui::EndMenu();
     if (menu("Help", {"help.about"})) ImGui::EndMenu();
     ImGui::EndMainMenuBar();
 }
@@ -206,6 +206,11 @@ void EditorApp::drawToolbar() {
     ImGui::End();
 }
 
+void EditorApp::openLog(Severity s) {
+    if (Panel* p = ctx_.panel("Log")) p->visible = true, ImGui::SetWindowFocus(p->id().c_str());
+    ctx_.logFocus = s;
+}
+
 void EditorApp::drawStatusBar() {
     if (!ImGui::BeginViewportSideBar("##status", ImGui::GetMainViewport(), ImGuiDir_Down, ImGui::GetFrameHeight(),
                                      ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_MenuBar)) {
@@ -219,6 +224,17 @@ void EditorApp::drawStatusBar() {
         ImGui::Separator();
         if (ctx_.project) ImGui::Text("%s%s", ctx_.project->name().c_str(), ctx_.dirty() ? "*" : "");
         else ImGui::TextDisabled("no project");
+        if (ctx_.log) { // error / warning counters: click opens the Log showing only them
+            const auto n = ctx_.log->counts();
+            ImGui::Separator();
+            for (const Severity s : {Severity::Error, Severity::Warning}) {
+                const size_t k = n[size_t(s)];
+                const ImVec4 c = !k ? ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled) : s == Severity::Error ? ImVec4(1, 0.42f, 0.4f, 1) : ImVec4(1, 0.8f, 0.35f, 1);
+                ImGui::TextColored(c, "%zu %s", k, s == Severity::Error ? (k == 1 ? "error" : "errors") : (k == 1 ? "warning" : "warnings"));
+                if (ImGui::IsItemClicked()) openLog(s);
+                ImGui::SetItemTooltip("Log lines of this severity since start or the Log's Clear. Click: the Log panel, showing only them.");
+            }
+        }
         const auto& w = *ctx_.host->world;
         const app::HostContext& h = *ctx_.host;
         ImGui::Separator();

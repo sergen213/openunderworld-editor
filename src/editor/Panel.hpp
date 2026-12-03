@@ -47,5 +47,9 @@ std::unique_ptr<Panel> makeCameraPanel();
 std::unique_ptr<Panel> makeTriggersPanel();
 std::unique_ptr<Panel> makeEnemiesPanel();
 std::unique_ptr<Panel> makeRuntimeStatsPanel();
+// Debugging and profiling (docs/debugging.md)
+std::unique_ptr<Panel> makeConsolePanel();
+std::unique_ptr<Panel> makeProfilerPanel();
+std::unique_ptr<Panel> makeValidationPanel();
 
 } // namespace ou::editor

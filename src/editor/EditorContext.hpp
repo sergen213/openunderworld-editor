@@ -32,6 +32,8 @@
 #include "editor/Panel.hpp"
 #include "editor/Preferences.hpp"
 #include "editor/RuntimeLog.hpp"
+#include "editor/Console.hpp"
+#include "edit/Validation.hpp"
 #include "editor/Selection.hpp"
 #include "save/Save.hpp"
 
@@ -58,6 +60,10 @@ struct EditorContext {
     Notifications notify;
     Preferences prefs;
     RuntimeLog runtime; // recent ticks' script events, costs and calls (the runtime panels)
+    Console console;    // the Console panel's interpreter, output and history
+    std::optional<Severity> logFocus; // the status bar's counter clicked: the Log panel shows only that severity once
+    std::vector<edit::Issue> validation; // the last validateLevel run (Validation panel)
+    uint64_t validatedFrame = 0;         // its frame; 0 = never run
     std::map<uint16_t, std::string> objectList; // objectlist.txt
     std::vector<std::unique_ptr<Panel>> panels;
 

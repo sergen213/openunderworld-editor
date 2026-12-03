@@ -68,8 +68,18 @@ void LogCapture::add(std::string text) {
     const Severity s = severityOf(text);
     const std::lock_guard lock(mutex_);
     lines_.push_back({std::move(text), s});
-    ++total_;
+    ++total_, ++counts_[size_t(s)];
     if (lines_.size() > kKeep) lines_.pop_front();
+}
+
+std::array<size_t, 3> LogCapture::counts() const {
+    const std::lock_guard lock(mutex_);
+    return counts_;
+}
+
+void LogCapture::resetCounts() {
+    const std::lock_guard lock(mutex_);
+    counts_ = {};
 }
 
 size_t LogCapture::fetch(size_t from, std::vector<LogLine>& out) const {

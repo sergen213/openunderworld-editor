@@ -41,6 +41,7 @@ public:
     app::FrameControl control() override;
     void camera(render::Camera& cam) override;
     void ticked(const game::World& w) override { ctx_.runtime.ticked(w); }
+    void openLog(Severity s); // the status bar counters
     void frame(render::FrameOptions& fo, bool loading) override;
     void shutdown() override;
 

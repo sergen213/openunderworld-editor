@@ -67,6 +67,9 @@ EditorApp::EditorApp(LogCapture* log, std::optional<EditorTest> test, std::files
     ctx_.panels.push_back(makeTriggersPanel());
     ctx_.panels.push_back(makeEnemiesPanel());
     ctx_.panels.push_back(makeRuntimeStatsPanel());
+    ctx_.panels.push_back(makeConsolePanel());
+    ctx_.panels.push_back(makeProfilerPanel());
+    ctx_.panels.push_back(makeValidationPanel());
     registerCommands();
 }
 EditorApp::~EditorApp() { shutdown(); }
@@ -318,6 +321,7 @@ void EditorApp::frame(render::FrameOptions& fo, bool loading) {
     }
     if (!loading) {
         ++ctx_.frames;
+        ctx_.runtime.frame(ImGui::GetIO().DeltaTime * 1000.0, ctx_.host->drawMs);
         fo.sceneRect = ctx_.sceneRect;
         fo.overlay = {}; // the status bar has it
         if (ctx_.mode != Mode::Play) fo.ui = {}; // HUD and menus are the game's, in Play

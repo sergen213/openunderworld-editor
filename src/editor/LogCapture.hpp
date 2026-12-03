@@ -2,6 +2,7 @@
 // to a pipe read by a thread that still echoes every byte to the real stderr and splits it into lines.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <mutex>
@@ -32,6 +33,9 @@ public:
     // count of lines so far.
     size_t fetch(size_t from, std::vector<LogLine>& out) const;
     void add(std::string text); // a line of the reader (also: tests)
+    // Lines per Severity since start or the last resetCounts (the status bar's error / warning counters).
+    std::array<size_t, 3> counts() const;
+    void resetCounts();
 
     static constexpr size_t kKeep = 20000;
 
@@ -42,6 +46,7 @@ private:
     mutable std::mutex mutex_;
     std::deque<LogLine> lines_;
     size_t total_ = 0;
+    std::array<size_t, 3> counts_{};
 };
 
 } // namespace ou::editor
