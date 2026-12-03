@@ -26,6 +26,8 @@
 #include "edit/InstanceIndex.hpp"
 #include "edit/Project.hpp"
 #include "editor/AnimWorkbench.hpp"
+#include "editor/AudioWorkbench.hpp"
+#include "editor/FxWorkbench.hpp"
 #include "editor/CommandRegistry.hpp"
 #include "editor/EditorCamera.hpp"
 #include "editor/LogCapture.hpp"
@@ -144,6 +146,8 @@ struct EditorContext {
     // Script-to-script virtual calls seen while the world ticked (script::Runtime::onCall): (source, target, vt) -> count.
     std::map<std::tuple<int32_t, int32_t, int16_t>, uint64_t> observedCalls;
     void updateGameplay(); // per frame: the tick hook on the current World, the graphs synced from the project
+    AudioWorkbench audio; // the Audio panel's sources, preview, sound emitters and play log (AudioWorkbench.cpp)
+    FxWorkbench effects;  // the Effects panel's object effects, tweaks and preview (FxWorkbench.cpp)
     AnimWorkbench anim; // the Animation panel's subject, timeline, preview and Lara's transition log (AnimWorkbench.cpp)
     std::string eventGraphTab; // a request: the Event Graph panel shows this tab ("Authored" | "Level wiring") once
     std::string graphsSource_;            // the project dir + graphsVersion the runtime last took (Gameplay.cpp)

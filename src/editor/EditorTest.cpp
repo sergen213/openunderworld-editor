@@ -15,7 +15,7 @@ const std::set<std::string> kCommands{"open-level", "wait-frames", "set-camera",
                                       "duplicate",  "delete",      "undo",       "redo",
                                       "tool",       "click",       "box",        "gizmo",      "surface",   "bookmark",
                                       "set-view",   "frame-all",   "drop-to-surface", "focus", "clear-selection",
-                                      "graph-add-node", "graph-link", "graph-set-param", "graph-move-node", "graph-remove-node", "graph-tab", "anim-subject", "anim-clip", "anim-time", "anim-play", "anim-set", "anim-mark",
+                                      "graph-add-node", "graph-link", "graph-set-param", "graph-move-node", "graph-remove-node", "graph-tab", "anim-subject", "anim-clip", "anim-time", "anim-play", "anim-set", "anim-mark", "audio-source", "audio-play", "audio-stop", "audio-select-marker", "audio-marker-set", "audio-marker-reset", "fx-select", "fx-preview", "fx-tweak",
                                       "place-lara"};
 const std::set<std::string> kOps{"eq", "ne", "min", "max"};
 

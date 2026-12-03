@@ -15,6 +15,7 @@ void EditorContext::updateGameplay() {
         w.onScriptTick = [this](game::World& world) {
             graphRuntime.tick(world);
             anim.record(world);
+            audio.record(world);
         };
         w.script().onCall = [this, prev = w.script().onCall](int32_t from, int32_t to, int16_t vt) {
             if (prev) prev(from, to, vt);
@@ -30,6 +31,8 @@ void EditorContext::updateGameplay() {
         };
     }
     anim.update(*this, ImGui::GetIO().DeltaTime);
+    audio.update(*this, ImGui::GetIO().DeltaTime);
+    effects.update(*this, ImGui::GetIO().DeltaTime);
     const std::string source = project ? project->dir().string() + "#" + std::to_string(project->graphsVersion()) : std::string();
     if (source == graphsSource_) return;
     graphsSource_ = source;

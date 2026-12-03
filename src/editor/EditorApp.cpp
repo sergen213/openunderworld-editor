@@ -65,6 +65,8 @@ EditorApp::EditorApp(LogCapture* log, std::optional<EditorTest> test, std::files
     ctx_.panels.push_back(makeInteractionPanel());
     ctx_.panels.push_back(makeEventGraphPanel());
     ctx_.panels.push_back(makeAnimationPanel());
+    ctx_.panels.push_back(makeAudioPanel());
+    ctx_.panels.push_back(makeEffectsPanel());
     registerCommands();
 }
 EditorApp::~EditorApp() { shutdown(); }

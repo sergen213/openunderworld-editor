@@ -44,5 +44,7 @@ std::unique_ptr<Panel> makeHistoryPanel();
 std::unique_ptr<Panel> makeInteractionPanel(); // gameplay (InteractionPanel.cpp)
 std::unique_ptr<Panel> makeEventGraphPanel();  // gameplay (EventGraphPanel.cpp)
 std::unique_ptr<Panel> makeAnimationPanel();   // animation (AnimationPanel.cpp)
+std::unique_ptr<Panel> makeAudioPanel();       // sounds, emitters, play log (AudioPanel.cpp)
+std::unique_ptr<Panel> makeEffectsPanel();     // object effects + preview (EffectsPanel.cpp)
 
 } // namespace ou::editor
