@@ -33,6 +33,20 @@
 //      that gizmo axis on screen, or "along": 40 from the mouse)} | {"do": "mouse", "button": "right", "down": true} | {"do": "mouse", "dx": 10,
 //      "dy": 0} | {"do": "mouse", "wheel": 1},                                       SDL events, as a user's
 
+//   Content Browser (EditorTestContent.cpp; assets by catalog id: "pc-w\\lara.drm", "texture:1234", "project:assets/x"):
+//     {"do": "content-wait"} (the whole header scan) | {"do": "content-wait", "asset": id} (that DRM's header),
+//     {"do": "content-browse", "folder": "Objects", "search": "lara", "kinds": ["Object"], "sort": "name|kind|size|uses",
+//      "grid": true, "tile": 96}, {"do": "content-select", "asset": id}, {"do": "content-thumbnail", "asset": id} (made now),
+//     {"do": "content-place" | "content-open" | "content-favourite" ("on") | "content-delete" ("force"), "asset": id},
+//     {"do": "content-rename", "asset": id, "name": "n", "force": false}, {"do": "content-write", "path": "assets/a.txt",
+//      "text": "..."} (a project file), {"do": "content-refresh"} (the project's files listed again),
+//     {"do": "content-inspect", "asset": id} (into the Asset Inspector), {"do": "content-view", "tab": "Preview", "mesh": -1,
+//      "yawDeg": 60, "pitchDeg": -20, "zoom": 1.5, "albedo" | "wireframe" | "normals" | "tangents" | "bones" | "collision" |
+//      "bounds" | "gpu": true, "bone": 3, "texture": <section id>, "mip": 0, "channels": 0..5, "zoomTexture": 1},
+//     Import / export (into the open project): {"do": "content-import", "file": "path" (cwd-relative), "name"?, "scale"?,
+//      "yUp"?}, {"do": "content-reimport", "key": "generated/meshes/n"}, {"do": "content-place-model", "key": k,
+//      "position"? [unit frame; default the camera pivot], "collide": false, "scale": 1}, {"do": "content-set-mesh", "uid": n,
+//      "record": {...} | null}, {"do": "content-export", "texture"?: index in the inspected asset, "mip"?} (the inspected asset),
 //     {"expect": "mode", "eq": "edit"},                                               eq / ne / min / max
 //   ]}
 //
@@ -47,7 +61,19 @@
 // position in the project), instance.<unit/kind:id>.exists | .x|y|z (index world position) | .objectId | .category, world.object.<uid>.x|y|z
 // (the live script object), saved.<unit>.added, saved.<unit>.intro.<uid>.x|y|z|deleted|objectId (formats::loadOverrides
 // of the saved levels/).
-// Each step takes one frame; wait-frames N takes N.
+// Content probes: content.headers (DRM headers read), content.scanning, content.shown (the browser's listing),
+// content.count.<Kind>, content.thumbnails.rendered / cacheHits, content.favourites, content.recent.first, and
+// asset|<id>|exists | kind | folder | size | objectId | archive | deps | sections | dep.<name> | dependents |
+// references (instances in the loaded units) | projectRefs | favourite | selected | thumbnail.lit (pixels unlike the
+// corner in the last content-thumbnail) | thumbnail.cached. Asset Inspector: content.inspect.asset | meshes | vertices |
+// triangles | skinnedMeshes | textures | bones | prims | issues[.degenerate|.nonFinite|.unused|.badIndices] | previews |
+// preview.lit | overlayLines | uvTriangles | texture.id | texture.width | texture.height | texture.mips | texture.gpu |
+// texture.distinct. Import / export: content.import.file | key | vertices | triangles | submeshes | textures | warnings,
+// content.export.files | meshes | triangles | textures | joints, content.registry.count, content.registry.<key>|history | kind |
+// sha256 | products | productsExist, content.projectMeshes (scene meshes tagged " @project "), content.placedMeshes (the
+// current unit's placements), content.ground|x|y|z (world collision under that point: hit z or null),
+// content.ppm|file|r,g,b|tol (pixels of a P6 PPM within tol of that colour).
+// Any step with "fails": true must be refused (its error is the pass). Each step takes one frame; wait-frames N takes N.
 #pragma once
 
 #include <filesystem>

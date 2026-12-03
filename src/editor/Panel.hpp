@@ -14,7 +14,7 @@ struct EditorContext;
 class Panel {
 public:
     // Where the default layout docks it.
-    enum class Slot : uint8_t { Centre, Right, RightBottom, Bottom };
+    enum class Slot : uint8_t { Centre, Right, RightBottom, Bottom, Floating }; // Floating: a window of its own, closed by default
 
     Panel(std::string id, Slot slot, bool closable = true) : id_(std::move(id)), slot_(slot), closable_(closable) {}
     virtual ~Panel() = default;
@@ -41,5 +41,7 @@ std::unique_ptr<Panel> makeContentBrowserPanel();
 std::unique_ptr<Panel> makeLogPanel();
 std::unique_ptr<Panel> makeWorldSettingsPanel();
 std::unique_ptr<Panel> makeHistoryPanel();
+std::unique_ptr<Panel> makeAssetInspectorPanel();
+std::unique_ptr<Panel> makeImportExportPanel();
 
 } // namespace ou::editor

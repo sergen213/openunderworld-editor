@@ -64,6 +64,10 @@ public:
     // Retail intros get a tombstone ("deleted"); editor intros are removed. Warns about script objects whose functions
     // name the intro (script::Object::links, from script::functionTargets) when a World is attached.
     Result remove(std::span<const Key> keys);
+    // Project meshes (Document "meshes", formats::ProjectMeshPlacement): a new placement of `asset` (project-relative
+    // .oumesh); setMesh replaces a placement's record (null removes it). Both re-enter the unit when it is loaded.
+    Result placeMesh(const std::string& unit, const std::string& asset, const Transform& t, bool collide);
+    Result setMesh(const std::string& unit, int32_t uid, json record);
     // Editor metadata (the document's "editor" section; the game never reads it): "label", "tags" (array), "layer",
     // "group", "locked" (bool: transform / property / remove refuse), "hidden" (bool: editor visibility). null clears.
     Result setMeta(std::span<const Key> keys, std::string_view field, json value);

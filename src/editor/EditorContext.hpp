@@ -41,6 +41,8 @@ enum class Mode : uint8_t {
     Simulate, // the world ticks without player input; editor camera; Stop restores the world
 };
 
+struct ContentServices; // Content.hpp
+
 struct EditorContext {
     // ---- services ----
     app::HostContext* host = nullptr; // set from EditorHooks::start on
@@ -57,6 +59,7 @@ struct EditorContext {
     Preferences prefs;
     std::map<uint16_t, std::string> objectList; // objectlist.txt
     std::vector<std::unique_ptr<Panel>> panels;
+    std::shared_ptr<ContentServices> content; // asset catalog, thumbnails (content(ctx) makes it; Content.hpp)
 
     // ---- session ----
     Mode mode = Mode::Edit;

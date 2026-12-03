@@ -83,13 +83,14 @@ json Document::enginePart() const {
     json j = {{"schema", "ou-unit-overrides"}, {"version", formats::kOverridesVersion}, {"unit", unit_}};
     for (const char* s : {"intros", "imfs", "lights"})
         if (!data_.at(s).empty()) j[s] = data_.at(s);
-    if (!data_.at("added").empty()) { // uid order (the keys are decimal strings: sort numerically)
-        std::vector<const json*> added;
-        for (const auto& [k, v] : data_.at("added").items()) added.push_back(&v);
-        std::ranges::sort(added, {}, [](const json* r) { return r->value("uid", 0); });
-        json& a = j["added"] = json::array();
-        for (const json* r : added) a.push_back(*r);
-    }
+    for (const char* s : {"added", "meshes"})
+        if (!data_.at(s).empty()) { // uid order (the keys are decimal strings: sort numerically)
+            std::vector<const json*> added;
+            for (const auto& [k, v] : data_.at(s).items()) added.push_back(&v);
+            std::ranges::sort(added, {}, [](const json* r) { return r->value("uid", 0); });
+            json& a = j[s] = json::array();
+            for (const json* r : added) a.push_back(*r);
+        }
     return j;
 }
 
@@ -120,8 +121,9 @@ Document Document::fromJson(std::string_view text, const Migrations& steps) {
     Document d(unit);
     for (const char* s : {"intros", "imfs", "lights", "editor"})
         if (j.contains(s) && j[s].is_object()) d.data_[s] = j[s];
-    if (j.contains("added"))
-        for (const auto& r : j["added"]) d.data_["added"][std::to_string(r.at("uid").get<int32_t>())] = r;
+    for (const char* s : {"added", "meshes"})
+        if (j.contains(s))
+            for (const auto& r : j[s]) d.data_[s][std::to_string(r.at("uid").get<int32_t>())] = r;
     return d;
 }
 
@@ -307,8 +309,19 @@ void Project::recover(const std::string& unit) {
 
 std::map<std::string, formats::UnitOverrides> Project::overrides() const {
     std::map<std::string, formats::UnitOverrides> out;
-    for (const auto& [unit, d] : documents_) out[unit] = d.overrides();
+    for (const auto& [unit, d] : documents_) {
+        auto& o = out[unit] = d.overrides();
+        for (auto& m : o.meshes) // as formats::loadOverrides resolves them: against the project root
+            if (fs::path(m.asset).is_relative()) m.asset = (dir_ / m.asset).lexically_normal().string();
+    }
     return out;
+}
+
+int32_t Project::allocateMeshUid(const std::string& unit) const {
+    int32_t next = 1;
+    if (const auto it = documents_.find(unit); it != documents_.end())
+        for (const auto& [k, r] : it->second.section("meshes").items()) next = std::max(next, r.value("uid", 0) + 1);
+    return next;
 }
 
 int32_t Project::allocateUid() const {

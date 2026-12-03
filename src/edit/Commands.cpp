@@ -197,6 +197,10 @@ void Commands::live(const Transaction& t, bool undo) {
     for (const auto& c : t.changes) {
         if (c.section == "editor") continue;
         data = true;
+        if (c.section == "meshes") { // geometry and collision of the unit: a reload (scene rebuilt before it)
+            reenter |= loaded(c.unit);
+            continue;
+        }
         if (c.section == "imfs" || c.section == "lights") { // render data only: the host re-decodes the unit's scene
             if (hooks.unitDataChanged) hooks.unitDataChanged(c.unit);
             continue;
@@ -361,6 +365,23 @@ Result Commands::create(const std::string& unit, uint16_t objectId, const Transf
     auto r = commit(b, "Create object " + std::to_string(objectId), 0);
     if (r.ok) r.created.push_back({unit, Kind::Intro, uid});
     return r;
+}
+
+Result Commands::placeMesh(const std::string& unit, const std::string& asset, const Transform& t, bool collide) {
+    const int32_t uid = project_.allocateMeshUid(unit);
+    json rec = {{"uid", uid}, {"asset", asset}, {"position", vec(t.position)}, {"rotation", vec(t.rotation)}};
+    if (scaled(t.scale)) rec["scale"] = vec(t.scale);
+    if (collide) rec["collide"] = true;
+    return setMesh(unit, uid, std::move(rec));
+}
+
+Result Commands::setMesh(const std::string& unit, int32_t uid, json record) {
+    if (!record.is_null() && record.value("uid", 0) != uid) return {false, "the record's uid differs", {}, {}};
+    Builder b{project_, {}};
+    const bool removing = record.is_null();
+    if (removing && project_.document(unit).get("meshes", std::to_string(uid)).is_null()) return {false, "no project mesh " + std::to_string(uid), {}, {}};
+    b.set(unit, "meshes", std::to_string(uid), std::move(record));
+    return commit(b, (removing ? "Remove project mesh " : "Project mesh ") + std::to_string(uid), 0);
 }
 
 Result Commands::remove(std::span<const Key> keys) {

@@ -14,7 +14,11 @@ const std::set<std::string> kCommands{"open-level", "wait-frames", "set-camera",
                                       "reload",     "select-key",  "set-transform", "set-property", "set-meta",  "create",
                                       "duplicate",  "delete",      "undo",       "redo",
                                       "tool",       "click",       "box",        "gizmo",      "surface",   "bookmark",
-                                      "set-view",   "frame-all",   "drop-to-surface", "focus", "clear-selection"};
+                                      "set-view",   "frame-all",   "drop-to-surface", "focus", "clear-selection",
+                                      "content-wait", "content-browse", "content-select", "content-thumbnail", "content-place",
+                                      "content-open", "content-favourite", "content-rename", "content-delete", "content-write",
+                                      "content-refresh", "content-inspect", "content-view", "content-import", "content-reimport", "content-place-model", "content-set-mesh",
+    "content-export"};
 const std::set<std::string> kOps{"eq", "ne", "min", "max"};
 
 [[noreturn]] void bad(size_t i, const std::string& why) { throw std::runtime_error("step " + std::to_string(i + 1) + ": " + why); }
@@ -137,7 +141,8 @@ bool EditorTest::frame(Host& host) {
         }
         const std::string error = host.run(s);
         std::printf("editor-test: %s %s%s%s\n", where.c_str(), d.c_str(), error.empty() ? "" : ": ", error.c_str());
-        if (!error.empty()) failures_.push_back(where + " " + d + ": " + error);
+        if (const bool fails = s.value("fails", false); error.empty() == fails) // "fails": true = the step must be refused
+            failures_.push_back(where + " " + d + (fails ? ": done, but it should have been refused" : ": " + error));
         return false;
     }
     return done_ = true;

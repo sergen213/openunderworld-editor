@@ -62,6 +62,8 @@ EditorApp::EditorApp(LogCapture* log, std::optional<EditorTest> test, std::files
     ctx_.panels.push_back(makeLogPanel());
     ctx_.panels.push_back(makeWorldSettingsPanel());
     ctx_.panels.push_back(makeHistoryPanel());
+    ctx_.panels.push_back(makeAssetInspectorPanel());
+    ctx_.panels.push_back(makeImportExportPanel());
     registerCommands();
 }
 EditorApp::~EditorApp() { shutdown(); }
@@ -194,6 +196,7 @@ void EditorApp::shutdown() {
     ctx_.prefs.save();
     ImGui::SaveIniSettingsToDisk(iniPath_.c_str());
     shutdownBackends();
+    ctx_.content.reset(); // its threads end; the thumbnail atlas leaves the ImGui context (its GPU copy went above)
     ImGui::DestroyContext();
     std::fflush(stdout);
 }
@@ -391,6 +394,7 @@ std::optional<nlohmann::json> EditorApp::probe(const std::string& name) {
     if (name == "viewport.width") return ctx_.sceneRect ? ctx_.sceneRect->width : 0;
     if (name == "viewport.height") return ctx_.sceneRect ? ctx_.sceneRect->height : 0;
     if (auto v = editProbe(name)) return v;
+    if (auto v = contentProbe(name)) return v;
     if (name.starts_with("panel."))
         if (const Panel* p = ctx_.panel(name.substr(6))) return p->visible;
     return std::nullopt;
@@ -417,6 +421,8 @@ std::string EditorApp::run(const nlohmann::json& s) {
         if (!p || !p->closable()) return "no panel " + s["panel"].get<std::string>();
         p->visible = s.contains("open") ? s["open"].get<bool>() : !p->visible;
     } else if (auto r = editStep(d, s)) {
+        return *r;
+    } else if (auto r = contentStep(d, s)) {
         return *r;
     } else if (d == "command") { // a registered command, as a menu / shortcut / the palette runs it
         return ctx_.commands.execute(s["id"], ctx_);
