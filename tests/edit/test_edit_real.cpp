@@ -196,6 +196,7 @@ TEST(EditReal, PlacementPaletteAndTriggerVolume) {
         EXPECT_TRUE(again.cached());
         ASSERT_TRUE(again.ready());
         ASSERT_EQ(again.types().size(), cat.types().size());
+        EXPECT_EQ(again.unitInfos(), cat.unitInfos());
         for (size_t i = 0; i < cat.types().size(); ++i) {
             EXPECT_EQ(again.types()[i].units, cat.types()[i].units);
             EXPECT_EQ(again.types()[i].category, cat.types()[i].category);
@@ -206,6 +207,18 @@ TEST(EditReal, PlacementPaletteAndTriggerVolume) {
                 std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
     EXPECT_GE(cat.unitsTotal(), 80u);
     EXPECT_TRUE(cat.errors().empty()) << cat.errors().front();
+    // The level list's metadata (same scan): every installed unit, l4_ballcourt's counts and neighbours.
+    EXPECT_GE(cat.unitInfos().size(), 80u);
+    const UnitInfo* court = cat.unitInfo("l4_ballcourt");
+    ASSERT_TRUE(court);
+    EXPECT_GT(court->bytes, 100000u);
+    EXPECT_EQ(court->chapter, 4);
+    EXPECT_GT(court->intros, 50u);
+    EXPECT_GT(court->imfs, 0u);
+    EXPECT_GE(court->portals, 1u);
+    EXPECT_FALSE(court->neighbours.empty());
+    for (const auto& n : court->neighbours) EXPECT_TRUE(cat.unitInfo(n)) << n << ": a neighbour the install has";
+    EXPECT_TRUE(cat.unitInfo(cat.unitInfos().front().name));
     const auto byName = [&](const std::string& n) {
         const auto it = std::ranges::find(cat.types(), n, &PlaceType::name);
         return it == cat.types().end() ? nullptr : &*it;

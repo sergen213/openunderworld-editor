@@ -112,6 +112,19 @@ bool Commands::locked(const Key& key) const {
     return m.value("locked", false) || layerLocked(project_.settings(), m);
 }
 
+Result Commands::replaceDocument(const std::string& unit, const Document& doc, std::string label) {
+    Builder b{project_, {}};
+    const Document& now = project_.document(unit);
+    for (const char* s : Document::kSections) {
+        std::set<std::string> keys;
+        for (const auto& [k, v] : now.section(s).items()) keys.insert(k);
+        for (const auto& [k, v] : doc.section(s).items()) keys.insert(k);
+        for (const auto& k : keys)
+            if (json v = doc.get(s, k); v != now.get(s, k)) b.set(unit, s, k, std::move(v));
+    }
+    return commit(b, std::move(label), 0);
+}
+
 void Commands::beginBatch() { batch_ = Transaction{}; }
 
 Result Commands::endBatch(std::string label, bool keep) {

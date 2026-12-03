@@ -2,6 +2,7 @@
 #include "edit/Arrange.hpp"
 #include "edit/Clipboard.hpp"
 #include "edit/Commands.hpp"
+#include "edit/LevelFiles.hpp"
 #include "edit/Organization.hpp"
 
 #include <gtest/gtest.h>
@@ -211,4 +212,66 @@ TEST(Organize, FilterPasses) {
     EXPECT_TRUE(passes(flt, a, {}, &f.p, "")) << "category name, any case";
     flt.text = "101";
     EXPECT_TRUE(passes(flt, b, {}, &f.p, "")) << "uid";
+}
+
+TEST(LevelFiles, ExportImportAcrossProjectsAndVariants) {
+    Fixture f("levelfile");
+    const Key moved{"u1", Kind::Intro, 100};
+    const Transform t{{5, 6, 7}, {}, glm::vec3(1)};
+    ASSERT_TRUE(f.c.setTransform(std::span(&moved, 1), std::span(&t, 1)).ok);
+    const auto placed = f.c.place("u1", 3, {{1, 1, 1}, {}, glm::vec3(1)}, std::nullopt, {0, 0, 0, 0});
+    ASSERT_TRUE(placed.ok);
+    ASSERT_TRUE(f.c.setMeta(std::span(&placed.created[0], 1), "label", "mine").ok);
+    const json file = levelFile(f.c, f.p, "u1", "v1");
+    EXPECT_EQ(file["schema"], "ou-level");
+    ASSERT_EQ(file["resolved"].size(), 4u) << "three retail intros and the added one";
+    EXPECT_EQ(file["resolved"][3]["editor"], true);
+    EXPECT_EQ(file["resolved"][0]["position"][0], 5.0);
+
+    // Another project whose u2 already uses that editor uid: the import renumbers it (records and metadata follow).
+    Fixture g("levelfile2");
+    const auto other = g.c.place("u2", 3, {}, std::nullopt, {0, 0, 0, 0});
+    ASSERT_EQ(other.created[0].id, placed.created[0].id) << "the same first editor uid";
+    const auto r = importLevel(g.c, g.p, file.dump());
+    ASSERT_TRUE(r.ok) << r.error;
+    EXPECT_EQ(r.warnings.size(), 1u);
+    EXPECT_EQ(g.h.size(), 2u) << "one undo step";
+    const auto u1 = g.c.effectiveUnit("u1");
+    EXPECT_EQ(u1->intros[0].position[0], 5.f);
+    ASSERT_EQ(u1->intros.size(), 4u);
+    const int32_t uid = u1->intros[3].uniqueId;
+    EXPECT_NE(uid, other.created[0].id);
+    EXPECT_EQ(g.c.meta({"u1", Kind::Intro, uid}).value("label", ""), "mine");
+    g.c.undo();
+    EXPECT_EQ(g.c.effectiveUnit("u1")->intros.size(), 3u);
+    EXPECT_EQ(g.c.effectiveUnit("u1")->intros[0].position[0], 10.f) << "the retail position";
+
+    EXPECT_FALSE(importLevel(g.c, g.p, R"({"schema": "ou-level", "version": 7})").ok);
+    EXPECT_FALSE(importLevel(g.c, g.p, "{}").ok);
+    json wrong = file;
+    wrong["document"]["intros"]["999"] = {{"deleted", true}}; // no such retail intro
+    EXPECT_FALSE(importLevel(g.c, g.p, wrong.dump()).ok) << "validated against the unit";
+    EXPECT_EQ(g.h.position(), 1u);
+
+    // Variants: files in the project, listed by base unit.
+    fs::create_directories(variantPath(f.p, "a").parent_path());
+    writeAtomic(variantPath(f.p, "a"), file.dump());
+    EXPECT_EQ(variants(f.p), std::vector<std::string>{"a"});
+    EXPECT_EQ(variants(f.p, "u2"), std::vector<std::string>{});
+    EXPECT_EQ(variantUnit(f.p, "a"), "u1");
+}
+
+TEST(LevelFiles, Measure) {
+    const std::vector<glm::vec3> p{{0, 0, 0}, {300, 400, 0}, {300, 400, 500}};
+    const auto two = measure(std::span(p).first(2));
+    EXPECT_FLOAT_EQ(two.distance, 500);
+    EXPECT_FLOAT_EQ(two.horizontal, 500);
+    EXPECT_FLOAT_EQ(two.height, 0);
+    EXPECT_FALSE(two.angleDeg);
+    const auto three = measure(p);
+    ASSERT_TRUE(three.angleDeg);
+    EXPECT_NEAR(*three.angleDeg, 90, 1e-3);
+    const std::vector<glm::vec3> up{{0, 0, 0}, {100, 0, 100}};
+    EXPECT_NEAR(measure(up).slopeDeg, 45, 1e-4);
+    EXPECT_EQ(measure(std::span(p).first(1)).distance, 0);
 }

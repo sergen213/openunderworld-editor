@@ -5,6 +5,7 @@
 #include "edit/Commands.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -24,5 +25,13 @@ struct RandomRanges {
 };
 // Deterministic for a seed (the same seed, the same result).
 std::vector<Transform> randomise(std::span<const Transform> ts, const RandomRanges& r, uint32_t seed);
+
+// The measurement tool's numbers for points p0, p1 (and p2): the segment p0 -> p1's length, rise (z), run (xy) and slope
+// (degrees above the horizontal); with three points the angle at p1 between p0 and p2 (degrees).
+struct Measurement {
+    float distance = 0, height = 0, horizontal = 0, slopeDeg = 0;
+    std::optional<float> angleDeg;
+};
+Measurement measure(std::span<const glm::vec3> points); // fewer than 2 points: zeros
 
 } // namespace ou::edit

@@ -94,6 +94,9 @@ public:
     json meta(const Key& key) const; // {} when none
     bool locked(const Key& key) const; // its own "locked", or its layer's (project settings "layers", edit/Organization)
 
+    // The unit's whole document replaced by `doc` (its sections; one undo step, the unit re-enters): a level variant or
+    // an imported override set. Refused (nothing changes) when `doc` is not valid for the unit.
+    Result replaceDocument(const std::string& unit, const Document& doc, std::string label);
     // Several commands as one transaction (one undo step, applied live once at the end): commands between beginBatch
     // and endBatch record their changes into it instead of pushing their own. A refused command changes nothing (the
     // batch keeps the others); endBatch(label, false) drops the whole batch. Batches do not nest.

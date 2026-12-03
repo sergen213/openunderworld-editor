@@ -60,4 +60,18 @@ std::vector<Transform> randomise(std::span<const Transform> ts, const RandomRang
     return out;
 }
 
+Measurement measure(std::span<const glm::vec3> points) {
+    Measurement m;
+    if (points.size() < 2) return m;
+    const glm::vec3 d = points[1] - points[0];
+    m.distance = glm::length(d), m.height = d.z, m.horizontal = glm::length(glm::vec2(d));
+    m.slopeDeg = glm::degrees(std::atan2(d.z, m.horizontal));
+    if (points.size() >= 3) {
+        const glm::vec3 a = points[0] - points[1], b = points[2] - points[1];
+        if (glm::length(a) > 0 && glm::length(b) > 0)
+            m.angleDeg = glm::degrees(std::acos(std::clamp(glm::dot(glm::normalize(a), glm::normalize(b)), -1.0f, 1.0f)));
+    }
+    return m;
+}
+
 } // namespace ou::edit

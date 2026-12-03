@@ -3,6 +3,7 @@
 #include "formats/Formats.hpp"
 #include "formats/Overrides.hpp"
 #include "game/Game.hpp"
+#include "game/Progress.hpp"
 #include "game/ai/Enemy.hpp"
 #include "script/Script.hpp"
 
@@ -83,7 +84,7 @@ PlaceHow placeHow(const PlaceType& t, const std::string& unit) {
 }
 
 namespace {
-constexpr int kCacheVersion = 1; // bump when the classification or PlaceType changes
+constexpr int kCacheVersion = 2; // bump when the classification or PlaceType changes
 
 // The install the scan read: each archive's path, size and modification time.
 std::string installKey(const cdc::BigfileSet& bigfile) {
@@ -110,7 +111,23 @@ PlaceType typeFrom(const nlohmann::json& j) {
     t.example = j.at("example").get<std::map<std::string, int32_t>>();
     return t;
 }
+nlohmann::json infoJson(const UnitInfo& i) {
+    return {{"name", i.name}, {"bytes", i.bytes}, {"chapter", i.chapter}, {"chapterStart", i.chapterStart}, {"intros", i.intros},
+            {"imfs", i.imfs}, {"lights", i.lights}, {"portals", i.portals}, {"objectTypes", i.objectTypes}, {"neighbours", i.neighbours}};
+}
+UnitInfo infoFrom(const nlohmann::json& j) {
+    UnitInfo i;
+    i.name = j.at("name"), i.bytes = j.at("bytes"), i.chapter = j.at("chapter"), i.chapterStart = j.at("chapterStart");
+    i.intros = j.at("intros"), i.imfs = j.at("imfs"), i.lights = j.at("lights"), i.portals = j.at("portals");
+    i.objectTypes = j.at("objectTypes"), i.neighbours = j.at("neighbours").get<std::vector<std::string>>();
+    return i;
+}
 } // namespace
+
+const UnitInfo* PlacementCatalog::unitInfo(const std::string& name) const {
+    const auto it = std::ranges::lower_bound(infos_, name, {}, &UnitInfo::name);
+    return it != infos_.end() && it->name == name ? &*it : nullptr;
+}
 
 void PlacementCatalog::start(const cdc::BigfileSet& bigfile, std::filesystem::path cacheFile) {
     if (bigfile_) return;
@@ -123,12 +140,13 @@ void PlacementCatalog::start(const cdc::BigfileSet& bigfile, std::filesystem::pa
                 if (j.at("key") == key_) {
                     for (const auto& t : j.at("types")) types_.push_back(typeFrom(t));
                     errors_ = j.at("errors").get<std::vector<std::string>>();
+                    for (const auto& i : j.at("infos")) infos_.push_back(infoFrom(i));
                     total_ = j.at("units").get<size_t>(), done_ = total_, cached_ = true, ++revision_;
                     return;
                 }
             }
         } catch (const std::exception&) {
-            types_.clear(), errors_.clear(); // unreadable: scan again
+            types_.clear(), errors_.clear(), infos_.clear(); // unreadable: scan again
         }
     units_ = unitList(bigfile);
     total_ = units_.size();
@@ -159,6 +177,19 @@ void PlacementCatalog::work(std::stop_token st) {
             }
             const game::UnitData ud = game::loadUnitData(*bigfile_, unit);
             const auto u = formats::parseUnit(*ud.drm);
+            UnitInfo info{unit};
+            for (const auto& a : bigfile_->archives())
+                if (const auto r = a.find("pc-w\\" + unit + ".drm")) info.bytes = std::max<uint64_t>(info.bytes, r->size);
+            info.chapter = game::chapterOfUnit(unit), info.chapterStart = game::chapterIndex(unit) >= 0;
+            std::set<uint16_t> ids;
+            for (const auto& in : u.intros)
+                if (!formats::isEditorUid(in.uniqueId)) ++info.intros, ids.insert(in.objectId);
+            info.imfs = uint32_t(u.imfs.size()), info.lights = uint32_t(u.environment.lights.size()), info.portals = uint32_t(u.portals.size());
+            info.objectTypes = uint32_t(ids.size());
+            for (const auto& p : u.portals) info.neighbours.push_back(p.toUnit);
+            std::ranges::sort(info.neighbours);
+            info.neighbours.erase(std::unique(info.neighbours.begin(), info.neighbours.end()), info.neighbours.end());
+            s.info = std::move(info);
             std::map<uint32_t, script::ScriptType> types; // the unit's script types by section id
             for (uint32_t i = 0; i < ud.drm->sections.size(); ++i)
                 if (ud.drm->sections[i].type == cdc::SectionType::Script) try {
@@ -243,6 +274,7 @@ bool PlacementCatalog::poll() {
     if (got.empty()) return false;
     for (auto& s : got) {
         if (!s.error.empty()) errors_.push_back(s.error);
+        if (s.info) infos_.insert(std::ranges::upper_bound(infos_, s.info->name, {}, &UnitInfo::name), std::move(*s.info));
         for (auto& [id, r] : s.rows) {
             auto it = std::ranges::find(types_, id, &PlaceType::objectId);
             if (it == types_.end()) {
@@ -271,7 +303,8 @@ bool PlacementCatalog::poll() {
     std::ranges::sort(types_, {}, &PlaceType::name);
     ++revision_;
     if (complete && !cacheFile_.empty()) { // the whole scan: kept for the next session (a failed write only costs a rescan)
-        nlohmann::json j = {{"key", key_}, {"units", total_}, {"errors", errors_}, {"types", nlohmann::json::array()}};
+        nlohmann::json j = {{"key", key_}, {"units", total_}, {"errors", errors_}, {"types", nlohmann::json::array()}, {"infos", nlohmann::json::array()}};
+        for (const auto& i : infos_) j["infos"].push_back(infoJson(i));
         for (const auto& t : types_) j["types"].push_back(typeJson(t));
         std::error_code ec;
         std::filesystem::create_directories(cacheFile_.parent_path(), ec);

@@ -37,6 +37,17 @@ struct PlaceType {
 };
 
 // How a type can be placed in `unit`.
+// One unit of the install as the level list shows it (from the same scan).
+struct UnitInfo {
+    std::string name;
+    uint64_t bytes = 0;      // the unit DRM's bigfile record size
+    int chapter = -1;        // game::chapterOfUnit (-1 none: shared / not in a chapter)
+    bool chapterStart = false; // a chapter starts here (game::chapterIndex)
+    uint32_t intros = 0, imfs = 0, lights = 0, portals = 0, objectTypes = 0; // retail counts (objectTypes: distinct ids)
+    std::vector<std::string> neighbours; // portal destinations, sorted, unique
+    bool operator==(const UnitInfo&) const = default;
+};
+
 struct PlaceHow {
     enum class Mode : uint8_t { None, Copy, Blank } mode = Mode::None;
     int32_t copyOf = 0; // Copy: the unit's intro whose data, script and spline the new one copies
@@ -72,6 +83,8 @@ public:
     const std::vector<PlaceType>& types() const { return types_; } // by name
     const PlaceType* find(uint16_t objectId) const;
     const std::vector<std::string>& errors() const { return errors_; } // units that failed to load
+    const std::vector<UnitInfo>& unitInfos() const { return infos_; }  // the scanned units (installed ones), by name
+    const UnitInfo* unitInfo(const std::string& name) const;
     uint64_t revision() const { return revision_; }
 
 private:
@@ -80,6 +93,7 @@ private:
         std::vector<std::pair<uint16_t, PlaceType>> rows; // per type: this unit's part (units / example of one unit)
         std::map<uint16_t, std::map<std::array<uint8_t, 4>, uint32_t>> flags;
         std::map<uint16_t, std::map<Category, uint32_t>> categories;
+        std::optional<UnitInfo> info;
     };
     void work(std::stop_token st);
 
@@ -95,6 +109,7 @@ private:
     std::map<uint16_t, std::map<std::array<uint8_t, 4>, uint32_t>> flags_;
     std::map<uint16_t, std::map<Category, uint32_t>> categories_;
     std::vector<std::string> errors_;
+    std::vector<UnitInfo> infos_;
     uint64_t revision_ = 0;
     std::mutex m_;
     std::vector<UnitScan> finished_;
