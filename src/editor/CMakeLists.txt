@@ -13,7 +13,10 @@ add_library(ou_editor STATIC
   panels/ProfilerPanel.cpp panels/ValidationPanel.cpp
   RenderSettings.cpp EditorTestRender.cpp panels/RenderingPanel.cpp
   Lighting.cpp panels/LightingPanel.cpp panels/EnvironmentPanel.cpp
-  Water.cpp Materials.cpp EditorTestWater.cpp panels/WaterPanel.cpp panels/MaterialsPanel.cpp)
+  Water.cpp Materials.cpp EditorTestWater.cpp panels/WaterPanel.cpp panels/MaterialsPanel.cpp
+  Gameplay.cpp ScriptWiring.cpp EditorTestGameplay.cpp panels/NodeCanvas.cpp panels/InteractionPanel.cpp panels/EventGraphPanel.cpp
+  AnimWorkbench.cpp UiImage.cpp EditorTestAnim.cpp panels/AnimationPanel.cpp
+  AudioWorkbench.cpp FxWorkbench.cpp EditorTestAudio.cpp panels/AudioPanel.cpp panels/EffectsPanel.cpp)
 target_include_directories(ou_editor PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ou_editor PUBLIC ou_game_app ou_edit ou_imgui ou_imguizmo)
 add_executable(ou-editor main.cpp)

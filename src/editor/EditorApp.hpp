@@ -75,6 +75,9 @@ private:
     // EditorTestPie.cpp: Play in Editor steps and probes (nullopt: not one of them)
     std::optional<std::string> pieStep(const std::string& d, const nlohmann::json& step);
     std::optional<nlohmann::json> pieProbe(const std::string& name);
+    // EditorTestGameplay.cpp: event graph / interaction steps and probes (nullopt: not one of them)
+    std::optional<std::string> gameplayStep(const std::string& d, const nlohmann::json& step);
+    std::optional<nlohmann::json> gameplayProbe(const std::string& name);
 
     EditorContext ctx_;
     std::optional<EditorTest> test_;

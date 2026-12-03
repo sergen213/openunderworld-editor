@@ -14,6 +14,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 #include <variant>
 
@@ -25,6 +26,9 @@
 #include "edit/History.hpp"
 #include "edit/InstanceIndex.hpp"
 #include "edit/Project.hpp"
+#include "editor/AnimWorkbench.hpp"
+#include "editor/AudioWorkbench.hpp"
+#include "editor/FxWorkbench.hpp"
 #include "editor/CommandRegistry.hpp"
 #include "editor/EditorCamera.hpp"
 #include "editor/LogCapture.hpp"
@@ -36,6 +40,7 @@
 #include "edit/Validation.hpp"
 #include "editor/RenderSettings.hpp"
 #include "editor/Selection.hpp"
+#include "game/EventGraph.hpp"
 #include "save/Save.hpp"
 
 namespace ou::editor {
@@ -175,6 +180,26 @@ struct EditorContext {
     // Overlay and selection lines (world frame, RGBA8) for the frame.
     void overlayLines(std::vector<render::DebugLine>& out) const;
     bool settingsDirty = false; // project settings (bookmarks) changed since the last save
+
+    // ---- gameplay (Gameplay.cpp) ----
+    // The project's event graphs (docs/event-graph.md), run inside the World's tick (World::onScriptTick): in Play /
+    // Simulate only, as the Edit world does not tick.
+    game::graph::GraphRuntime graphRuntime;
+    std::vector<render::DebugLine> panelLines; // overlay lines panels add while they draw (this frame only)
+    // Script-to-script virtual calls seen while the world ticked (script::Runtime::onCall): (source, target, vt) -> count.
+    std::map<std::tuple<int32_t, int32_t, int16_t>, uint64_t> observedCalls;
+    void updateGameplay(); // per frame: the tick hook on the current World, the graphs synced from the project
+    AudioWorkbench audio; // the Audio panel's sources, preview, sound emitters and play log (AudioWorkbench.cpp)
+    FxWorkbench effects;  // the Effects panel's object effects, tweaks and preview (FxWorkbench.cpp)
+    AnimWorkbench anim; // the Animation panel's subject, timeline, preview and Lara's transition log (AnimWorkbench.cpp)
+    std::string eventGraphTab; // a request: the Event Graph panel shows this tab ("Authored" | "Level wiring") once
+    std::string graphsSource_;            // the project dir + graphsVersion the runtime last took (Gameplay.cpp)
+    // The loaded units' script objects for inspection: the World's own once it ticked; before that (a fresh Edit world
+    // has none) a preview Runtime made from the same units (setUnits: objects, constructors run, never ticked).
+    // `preview` (optional) tells which one.
+    const script::Runtime& scriptView(bool* preview = nullptr);
+    std::unique_ptr<script::Runtime> scriptPreview_;
+    std::pair<const game::World*, uint64_t> previewOf_{nullptr, 0}; // the World and its unitsVersion the preview shows
 
     // ---- project ----
     std::filesystem::path gameDir;     // --game-dir (projects may not live inside it); empty: unknown

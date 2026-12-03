@@ -22,7 +22,9 @@ const std::set<std::string> kCommands{"open-level", "wait-frames", "set-camera",
                                       "restart",    "time-scale", "runtime-select", "trace", "focus-panel", "console", "validate", "log-line", "open-log", "validation-select",
                                       "graphics",   "revert-graphics", "brightness", "view-mode", "time-of-day", "show-overlays",
                                       "select-light", "light-preview", "set-light", "set-environment", "environment-preview", "light-shapes",
-                                      "select-water", "set-water", "water-shapes", "water-debug", "select-material", "validate-shader"};
+                                      "select-water", "set-water", "water-shapes", "water-debug", "select-material", "validate-shader",
+                                      "graph-add-node", "graph-link", "graph-set-param", "graph-move-node", "graph-remove-node", "graph-tab", "anim-subject", "anim-clip", "anim-time", "anim-play", "anim-set", "anim-mark", "audio-source", "audio-play", "audio-stop", "audio-select-marker", "audio-marker-set", "audio-marker-reset", "fx-select", "fx-preview", "fx-tweak",
+                                      "place-lara"};
 const std::set<std::string> kOps{"eq", "ne", "min", "max"};
 
 [[noreturn]] void bad(size_t i, const std::string& why) { throw std::runtime_error("step " + std::to_string(i + 1) + ": " + why); }

@@ -16,6 +16,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -46,7 +47,7 @@ void migrate(json& doc, const char* field, int target, const Migrations& steps);
 class Document {
 public:
     static constexpr int kVersion = 1; // "editorVersion" (the engine part has its own "version")
-    static inline const char* const kSections[] = {"intros", "added", "imfs", "lights", "environment", "water", "meshes", "editor"};
+    static inline const char* const kSections[] = {"intros", "added", "imfs", "lights", "environment", "water", "meshes", "sfxMarkers", "editor"};
 
     explicit Document(std::string unit = {});
     const std::string& unit() const { return unit_; }
@@ -92,15 +93,24 @@ public:
     const Document* find(const std::string& unit) const;
     const std::map<std::string, Document>& documents() const { return documents_; }
 
+    // Event graphs (docs/event-graph.md): one authored graph per unit, levels/<unit>.graph.json in the engine's schema
+    // (game/EventGraph.hpp, validated with game::graph::fromJson). graph() is null when the unit has none; setGraph(null)
+    // removes it (its file goes at the next save). graphsVersion() bumps on every change (open, set, recover).
+    const std::map<std::string, json>& graphs() const { return graphs_; }
+    json graph(const std::string& unit) const;
+    void setGraph(const std::string& unit, json graph);
+    uint64_t graphsVersion() const { return graphsVersion_; }
+
     // Validates every document against its unit's original data (`original`, e.g. formats::parseOriginalUnit of the
-    // bigfile's DRM; null skips that check, malformed records are still refused) and writes project.json and every
-    // document atomically. Throws ProjectError listing every problem; nothing is written then. Removes the autosaves.
+    // bigfile's DRM; null skips that check, malformed records are still refused) and every graph, and writes
+    // project.json, every document and graph atomically. Throws ProjectError listing every problem; nothing is written
+    // then. Removes the autosaves.
     void save(const std::function<std::optional<formats::Unit>(const std::string& unit)>& original = {});
-    // Writes every non-empty document to .autosave/ (no validation: a recovery copy).
+    // Writes every non-empty document and every graph to .autosave/ (no validation: a recovery copy).
     void autosave() const;
-    // Units whose autosave is newer than their saved document (or that have no saved document): crash recovery.
+    // Units whose document or graph autosave is newer than the saved file (or that have no saved file): crash recovery.
     std::vector<std::string> recoverable() const;
-    void recover(const std::string& unit); // replaces the document with its autosave
+    void recover(const std::string& unit); // replaces the document and / or graph with its newer autosave
 
     // The set to publish (formats::setUnitOverrides); throws cdc::FormatError on a malformed document.
     std::map<std::string, formats::UnitOverrides> overrides() const;
@@ -113,6 +123,9 @@ private:
     std::string name_;
     json settings_ = json::object();
     std::map<std::string, Document> documents_;
+    std::map<std::string, json> graphs_;
+    std::set<std::string> removedGraphs_; // setGraph(null) of a unit whose graph file may exist: deleted by save()
+    uint64_t graphsVersion_ = 0;
 };
 
 } // namespace ou::edit

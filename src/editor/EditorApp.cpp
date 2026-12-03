@@ -78,6 +78,11 @@ EditorApp::EditorApp(LogCapture* log, std::optional<EditorTest> test, std::files
     ctx_.panels.push_back(makeEnvironmentPanel());
     ctx_.panels.push_back(makeWaterPanel());
     ctx_.panels.push_back(makeMaterialsPanel());
+    ctx_.panels.push_back(makeInteractionPanel());
+    ctx_.panels.push_back(makeEventGraphPanel());
+    ctx_.panels.push_back(makeAnimationPanel());
+    ctx_.panels.push_back(makeAudioPanel());
+    ctx_.panels.push_back(makeEffectsPanel());
     registerCommands();
     registerRenderCommands(ctx_.commands);
 }
@@ -318,6 +323,7 @@ void EditorApp::frame(render::FrameOptions& fo, bool loading) {
         ImGui::TextUnformatted("Loading level...");
         ImGui::End();
     } else {
+        ctx_.panelLines.clear();
         drawUi();
     }
     ImGui::Render();
@@ -340,6 +346,7 @@ void EditorApp::frame(render::FrameOptions& fo, bool loading) {
         selectionLines(fo);
         meshVisibility(fo);
         updateTitle();
+        ctx_.updateGameplay();
     }
     if (backend_ != Backend::None)
         fo.nativeUi = [b = backend_, dd = drawData_](void* cmd) { // per presented image (frame generation: twice)
@@ -417,6 +424,7 @@ std::optional<nlohmann::json> EditorApp::probe(const std::string& name) {
     if (auto v = contentProbe(name)) return v;
     if (auto v = pieProbe(name)) return v;
     if (auto v = renderTestProbe(ctx_, name)) return v;
+    if (auto v = gameplayProbe(name)) return v;
     if (name.starts_with("panel."))
         if (const Panel* p = ctx_.panel(name.substr(6))) return p->visible;
     if (name.starts_with("front.")) { // the panel's tab is the one its dock node shows
@@ -453,6 +461,8 @@ std::string EditorApp::run(const nlohmann::json& s) {
     } else if (auto r = contentStep(d, s)) {
         return *r;
     } else if (auto r = renderTestStep(ctx_, d, s)) {
+        return *r;
+    } else if (auto r = gameplayStep(d, s)) {
         return *r;
     } else if (d == "command") { // a registered command, as a menu / shortcut / the palette runs it
         return ctx_.commands.execute(s["id"], ctx_);
