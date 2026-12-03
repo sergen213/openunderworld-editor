@@ -2,6 +2,7 @@
 // with its default layout, the panels, the command palette.
 #include <cstdio>
 #include <filesystem>
+#include <map>
 
 #include <imgui.h>
 #include <imgui_internal.h> // DockBuilder*, BeginViewportSideBar
@@ -83,6 +84,7 @@ void EditorApp::buildDefaultLayout(unsigned dock) {
     ImGuiID right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.24f, nullptr, &centre);
     ImGuiID rightBottom = ImGui::DockBuilderSplitNode(right, ImGuiDir_Down, 0.55f, nullptr, &right);
     ImGuiID bottom = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Down, 0.28f, nullptr, &centre);
+    std::map<ImGuiID, ImGuiID> firstTab; // dock node -> its first panel's window id: the tab shown (not the last docked)
     for (const auto& p : ctx_.panels) {
         if (p->slot() == Panel::Slot::Floating) { // opened where it is used (Content Browser > Inspect)
             p->visible = false;
@@ -92,9 +94,12 @@ void EditorApp::buildDefaultLayout(unsigned dock) {
                              : p->slot() == Panel::Slot::Bottom                                         ? bottom
                                                                                                         : centre;
         ImGui::DockBuilderDockWindow(p->id().c_str(), node);
+        firstTab.try_emplace(node, ImHashStr(p->id().c_str()));
         p->visible = true;
     }
     ImGui::DockBuilderFinish(dock);
+    for (const auto& [node, tab] : firstTab)
+        if (ImGuiDockNode* n = ImGui::DockBuilderGetNode(node)) n->SelectedTabId = tab;
 }
 
 void EditorApp::drawMenuBar() {
