@@ -6,6 +6,7 @@
 #include <cstdio>
 
 #include <imgui.h>
+#include <imgui_internal.h> // ImGuiWindow dock state (front.* probe)
 #include <imgui_impl_opengl3.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_vulkan.h>
@@ -418,6 +419,10 @@ std::optional<nlohmann::json> EditorApp::probe(const std::string& name) {
     if (auto v = renderTestProbe(ctx_, name)) return v;
     if (name.starts_with("panel."))
         if (const Panel* p = ctx_.panel(name.substr(6))) return p->visible;
+    if (name.starts_with("front.")) { // the panel's tab is the one its dock node shows
+        const ImGuiWindow* w = ImGui::FindWindowByName(name.substr(6).c_str());
+        return w && w->DockIsActive && w->DockTabIsVisible && !w->Hidden;
+    }
     return std::nullopt;
 }
 

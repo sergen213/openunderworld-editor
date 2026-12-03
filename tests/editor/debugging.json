@@ -5,8 +5,11 @@
   "steps": [
     {"do": "open-level", "unit": "l2_cliffclimb"},
     {"do": "wait-frames", "frames": 20},
+    {"do": "toggle-panel", "panel": "Console", "open": true},
     {"expect": "panel.Console", "eq": true},
+    {"do": "toggle-panel", "panel": "Profiler", "open": true},
     {"expect": "panel.Profiler", "eq": true},
+    {"do": "toggle-panel", "panel": "Validation", "open": true},
     {"expect": "panel.Validation", "eq": true},
 
     {"do": "console", "line": "help"},

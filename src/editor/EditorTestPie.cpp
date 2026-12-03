@@ -36,8 +36,9 @@ std::optional<std::string> EditorApp::pieStep(const std::string& d, const nlohma
     if (d == "restart") return c.restart();
     if (d == "runtime-select") return selectRuntimeUid(c, s["uid"].get<int32_t>()) ? "" : "no instance with uid " + std::to_string(s["uid"].get<int32_t>());
     if (d == "focus-panel") { // its tab comes to the front of its dock (screenshots)
-        const Panel* p = c.panel(s["panel"].get<std::string>());
+        Panel* p = c.panel(s["panel"].get<std::string>());
         if (!p) return "no panel " + s["panel"].get<std::string>();
+        p->visible = true; // a closed panel opens (it begins next frame, a new tab in front)
         ImGui::SetWindowFocus(p->id().c_str());
         return "";
     }

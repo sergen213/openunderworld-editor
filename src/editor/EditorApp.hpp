@@ -83,6 +83,8 @@ private:
     uint32_t colorFormat_ = 0;       // VkFormat the pipeline renders to
     bool imguiReady_ = false;
     std::string iniPath_;
+    std::vector<std::string> focusTabs_; // panels brought to the front after a default layout (Workspace.cpp)
+    int focusDelay_ = 0;                 // frames before that
 
     glm::vec2 mouseDelta_{0};
     float wheel_ = 0;

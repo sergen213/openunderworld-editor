@@ -2,7 +2,7 @@
 // with its default layout, the panels, the command palette.
 #include <cstdio>
 #include <filesystem>
-#include <map>
+#include <set>
 
 #include <imgui.h>
 #include <imgui_internal.h> // DockBuilder*, BeginViewportSideBar
@@ -68,6 +68,15 @@ void EditorApp::drawUi() {
                 }
         p->draw(ctx_);
     }
+    // A few frames after a default layout (a fresh dock node has no tab bar yet): bring each node's first panel to the
+    // front (a new node shows the last window that began in it), the Viewport focused last so keys reach the scene.
+    if (!focusTabs_.empty() && --focusDelay_ < 0) {
+        for (const auto& id : focusTabs_)
+            if (ImGuiWindow* w = ImGui::FindWindowByName(id.c_str()); w && w->DockNode && w->DockNode->TabBar)
+                w->DockNode->TabBar->NextSelectedTabId = w->TabId;
+        ImGui::SetWindowFocus("Viewport");
+        focusTabs_.clear();
+    }
     if (ctx_.showAbout) drawAbout();
     if (ctx_.showMetrics) ImGui::ShowMetricsWindow(&ctx_.showMetrics);
     ctx_.commands.drawPalette(ctx_);
@@ -84,7 +93,10 @@ void EditorApp::buildDefaultLayout(unsigned dock) {
     ImGuiID right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.24f, nullptr, &centre);
     ImGuiID rightBottom = ImGui::DockBuilderSplitNode(right, ImGuiDir_Down, 0.55f, nullptr, &right);
     ImGuiID bottom = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Down, 0.28f, nullptr, &centre);
-    std::map<ImGuiID, ImGuiID> firstTab; // dock node -> its first panel's window id: the tab shown (not the last docked)
+    // Open by default: the core workspace. The other panels are docked in their slot but start closed (Window menu).
+    static const std::set<std::string> kCore{"Viewport", "Outliner", "Details", "Content Browser", "Log", "History", "World Settings"};
+    focusTabs_.clear();
+    std::set<ImGuiID> nodes;
     for (const auto& p : ctx_.panels) {
         if (p->slot() == Panel::Slot::Floating) { // opened where it is used (Content Browser > Inspect)
             p->visible = false;
@@ -94,12 +106,12 @@ void EditorApp::buildDefaultLayout(unsigned dock) {
                              : p->slot() == Panel::Slot::Bottom                                         ? bottom
                                                                                                         : centre;
         ImGui::DockBuilderDockWindow(p->id().c_str(), node);
-        firstTab.try_emplace(node, ImHashStr(p->id().c_str()));
-        p->visible = true;
+        p->visible = kCore.contains(p->id());
+        if (p->visible && nodes.insert(node).second && p->id() != "Viewport") focusTabs_.push_back(p->id());
     }
     ImGui::DockBuilderFinish(dock);
-    for (const auto& [node, tab] : firstTab)
-        if (ImGuiDockNode* n = ImGui::DockBuilderGetNode(node)) n->SelectedTabId = tab;
+    focusTabs_.push_back("Viewport");
+    focusDelay_ = 3; // a fresh node has no tab bar to select in for its first frames
 }
 
 void EditorApp::drawMenuBar() {
