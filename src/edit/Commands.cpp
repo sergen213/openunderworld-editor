@@ -211,6 +211,10 @@ void Commands::live(const Transaction& t, bool undo) {
             continue;
         }
         if (!loaded(c.unit)) continue;
+        if (c.section == "terrainGroups") { // read as the unit's collision loads
+            reenter = true;
+            continue;
+        }
         const json& from = undo ? c.after : c.before;
         const json& to = undo ? c.before : c.after;
         // A move: the record exists on both sides (a retail intro's absent record = the original) and differs only in
@@ -341,6 +345,16 @@ Result Commands::setWater(const std::string& unit, int32_t uid, const json& orig
     }
     b.set(unit, "water", key, std::move(rec));
     return commit(b, "Set " + std::string(field) + " of water " + key, 0);
+}
+
+Result Commands::setTerrainGroup(const std::string& unit, uint32_t model, json enabled) {
+    if (!enabled.is_null() && !enabled.is_boolean()) return {false, "a terrain group is on (true), off (false) or reset (null)", {}, {}};
+    const std::string key = std::to_string(model);
+    if (project_.document(unit).get("terrainGroups", key) == enabled) return {false, "terrain group " + key + " already so", {}, {}};
+    Builder b{project_, {}};
+    const std::string what = enabled.is_null() ? "Reset" : enabled.get<bool>() ? "Enable" : "Disable";
+    b.set(unit, "terrainGroups", key, std::move(enabled));
+    return commit(b, what + " terrain group " + key + " of " + unit, 0);
 }
 
 Result Commands::setProperty(const Key& k, std::string_view field, json value) {

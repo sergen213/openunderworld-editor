@@ -41,11 +41,12 @@ void migrate(json& doc, const char* field, int target, const Migrations& steps);
 //   "lights"  index -> {original, values}
 //   "environment" "original" / "values" -> the unit's fog, ambient, sun, shadows (formats::EnvironmentValues JSON)
 //   "water"   watervolume uid -> {original, values} (formats::WaterValues JSON; game::findWater applies them)
+//   "terrainGroups" unit model-list index -> true | false (a terrain group's collision at load; game::loadUnitData)
 //   "editor"  Key::local() -> {label, tags, layer, group, locked, hidden} (editor metadata, ignored by the engine)
 class Document {
 public:
     static constexpr int kVersion = 1; // "editorVersion" (the engine part has its own "version")
-    static inline const char* const kSections[] = {"intros", "added", "imfs", "lights", "environment", "water", "editor"};
+    static inline const char* const kSections[] = {"intros", "added", "imfs", "lights", "environment", "water", "terrainGroups", "editor"};
 
     explicit Document(std::string unit = {});
     const std::string& unit() const { return unit_; }

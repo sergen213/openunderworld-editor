@@ -346,6 +346,31 @@ TEST(Edit, CommandsWaterOverride) {
     EXPECT_EQ(p.find("u1")->get("water", "101")["values"]["depth"], 40.0);
 }
 
+// Terrain group overrides: a document section the engine reads (formats::loadOverrides -> UnitOverrides::terrainGroups),
+// undoable, refused for non-booleans and no-op changes, reset by null.
+TEST(Edit, CommandsTerrainGroupOverride) {
+    TempDir t("cmd-terrain");
+    Project p = Project::create(t.path, "C", t.path / "nogame");
+    History h;
+    Commands c(p, h, synthetic());
+    ASSERT_TRUE(c.setTerrainGroup("u1", 3, false).ok);
+    ASSERT_TRUE(c.setTerrainGroup("u1", 0, true).ok);
+    EXPECT_FALSE(c.setTerrainGroup("u1", 3, false).ok) << "refused: no change";
+    EXPECT_FALSE(c.setTerrainGroup("u1", 3, "off").ok) << "refused: not a boolean";
+    EXPECT_EQ(h.size(), 2u);
+    p.save();
+    const auto saved = formats::loadOverrides(t.path / "levels").at("u1").terrainGroups;
+    EXPECT_EQ(saved, (std::map<uint32_t, bool>{{0, true}, {3, false}}));
+    const auto reopened = Project::open(t.path);
+    EXPECT_EQ(reopened.find("u1")->get("terrainGroups", "3"), false);
+    ASSERT_TRUE(c.setTerrainGroup("u1", 3, nullptr).ok);
+    EXPECT_TRUE(p.find("u1")->get("terrainGroups", "3").is_null());
+    c.undo();
+    EXPECT_EQ(p.find("u1")->get("terrainGroups", "3"), false);
+    c.undo(), c.undo();
+    EXPECT_TRUE(p.find("u1")->empty());
+}
+
 TEST(Edit, CommandsCreateDeleteDuplicateUndo) {
     TempDir t("cmd-structure");
     Project p = Project::create(t.path, "C", t.path / "nogame");
