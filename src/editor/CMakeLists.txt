@@ -7,7 +7,8 @@ add_library(ou_editor STATIC
   EditorApp.cpp EditorCommands.cpp EditorContext.cpp Workspace.cpp CommandRegistry.cpp Selection.cpp Notifications.cpp
   Preferences.cpp EditorCamera.cpp LogCapture.cpp EditorTest.cpp EditorTestEdit.cpp ProjectUi.cpp ViewportTools.cpp
   panels/ViewportPanel.cpp panels/OutlinerPanel.cpp panels/DetailsPanel.cpp panels/ContentBrowserPanel.cpp
-  panels/LogPanel.cpp panels/WorldSettingsPanel.cpp panels/HistoryPanel.cpp)
+  panels/LogPanel.cpp panels/WorldSettingsPanel.cpp panels/HistoryPanel.cpp
+  RenderSettings.cpp EditorTestRender.cpp panels/RenderingPanel.cpp)
 target_include_directories(ou_editor PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ou_editor PUBLIC ou_game_app ou_edit ou_imgui ou_imguizmo)
 add_executable(ou-editor main.cpp)
@@ -15,7 +16,8 @@ target_link_libraries(ou-editor PRIVATE ou_editor)
 install(TARGETS ou-editor RUNTIME DESTINATION bin)
 
 if(OU_EDITOR_TESTS)
-  add_executable(ou_editor_shell_tests ${PROJECT_SOURCE_DIR}/tests/test_editor_shell.cpp ${PROJECT_SOURCE_DIR}/tests/test_editor_core.cpp)
+  add_executable(ou_editor_shell_tests ${PROJECT_SOURCE_DIR}/tests/test_editor_shell.cpp ${PROJECT_SOURCE_DIR}/tests/test_editor_core.cpp
+    ${PROJECT_SOURCE_DIR}/tests/test_editor_render.cpp)
   target_link_libraries(ou_editor_shell_tests PRIVATE ou_editor GTest::gtest_main)
   gtest_discover_tests(ou_editor_shell_tests DISCOVERY_TIMEOUT 30)
   # Editor scenarios (EditorTest.hpp) against the real game data in a window: OU_GAME_DIR and a display, else 77. The

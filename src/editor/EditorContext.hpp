@@ -30,6 +30,7 @@
 #include "editor/Notifications.hpp"
 #include "editor/Panel.hpp"
 #include "editor/Preferences.hpp"
+#include "editor/RenderSettings.hpp"
 #include "editor/Selection.hpp"
 #include "save/Save.hpp"
 
@@ -55,6 +56,7 @@ struct EditorContext {
     CommandRegistry commands;
     Notifications notify;
     Preferences prefs;
+    RenderView render; // view mode, render overlays, the launch's graphics (RenderSettings.hpp)
     std::map<uint16_t, std::string> objectList; // objectlist.txt
     std::vector<std::unique_ptr<Panel>> panels;
 

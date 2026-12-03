@@ -1,0 +1,372 @@
+{
+ "version": 1,
+ "name": "rendering: graphics settings applied live through the game's apply path (water, brightness, time of day, AO, RT, image, renderer swap, revert)",
+ "maxFrames": 1500,
+ "steps": [
+  {
+   "do": "open-level",
+   "unit": "l2_cliffclimb"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "do": "set-camera",
+   "position": [
+    -35002.4,
+    -15613.9,
+    565.2
+   ],
+   "target": [
+    -34746.9,
+    -14647.1,
+    569.1
+   ]
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "expect": "graphics.water",
+   "eq": "auto"
+  },
+  {
+   "do": "screenshot",
+   "path": "base.ppm"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "do": "graphics",
+   "set": {
+    "--water": "original"
+   }
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "graphics.water",
+   "eq": "original"
+  },
+  {
+   "expect": "gfx.water",
+   "eq": 0
+  },
+  {
+   "do": "screenshot",
+   "path": "water_original.ppm"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "image.diff:base.ppm,water_original.ppm",
+   "min": 0.5
+  },
+  {
+   "do": "graphics",
+   "set": {
+    "--water": "enhanced",
+    "--water-color": "clear"
+   }
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "gfx.water",
+   "eq": 1
+  },
+  {
+   "expect": "graphics.water-color",
+   "eq": "clear"
+  },
+  {
+   "expect": "prefs:/rendering/graphics/--water-color",
+   "eq": "clear"
+  },
+  {
+   "do": "graphics",
+   "set": {
+    "--water-color": "auto"
+   }
+  },
+  {
+   "do": "brightness",
+   "value": 1.6
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "gfx.brightness",
+   "min": 1.59
+  },
+  {
+   "expect": "gfx.brightness",
+   "max": 1.61
+  },
+  {
+   "do": "screenshot",
+   "path": "bright.ppm"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "image.diff:base.ppm,bright.ppm",
+   "min": 5
+  },
+  {
+   "do": "brightness",
+   "value": 1.0
+  },
+  {
+   "do": "graphics",
+   "set": {
+    "--time-of-day": "night"
+   }
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "gfx.timeOfDay",
+   "eq": 2
+  },
+  {
+   "expect": "tod.hours",
+   "eq": 21.0
+  },
+  {
+   "do": "screenshot",
+   "path": "night.ppm"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "image.diff:base.ppm,night.ppm",
+   "min": 5
+  },
+  {
+   "do": "graphics",
+   "set": {
+    "--time-of-day": "cycle"
+   }
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "do": "time-of-day",
+   "hours": 18
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "tod.hours",
+   "min": 17.95
+  },
+  {
+   "expect": "tod.hours",
+   "max": 18.05
+  },
+  {
+   "do": "graphics",
+   "set": {
+    "--time-of-day": "default"
+   }
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "tod.hours",
+   "max": -0.5
+  },
+  {
+   "do": "graphics",
+   "set": {
+    "--ao": "cortao"
+   }
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "gfx.ao",
+   "eq": 1
+  },
+  {
+   "expect": "rt.ao",
+   "eq": 1
+  },
+  {
+   "do": "graphics",
+   "set": {
+    "--ao": "off"
+   }
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "rt.ao",
+   "eq": 0
+  },
+  {
+   "do": "graphics",
+   "set": {
+    "--rt": "full",
+    "--ao": "auto"
+   }
+  },
+  {
+   "do": "wait-frames",
+   "frames": 8
+  },
+  {
+   "expect": "graphics.rt",
+   "eq": "full"
+  },
+  {
+   "expect": "rt.activeAsSupported",
+   "eq": true
+  },
+  {
+   "do": "graphics",
+   "set": {
+    "--shadows": "off",
+    "--msaa": "2",
+    "--tonemap": "agx",
+    "--atmosphere": "high",
+    "--shafts": "off"
+   }
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "graphics.shadows",
+   "eq": "off"
+  },
+  {
+   "expect": "gfx.msaa",
+   "eq": 2
+  },
+  {
+   "expect": "graphics.tonemap",
+   "eq": "agx"
+  },
+  {
+   "expect": "graphics.shafts",
+   "eq": "off"
+  },
+  {
+   "do": "graphics",
+   "set": {
+    "--shadows": "default",
+    "--shafts": "default"
+   }
+  },
+  {
+   "do": "wait-frames",
+   "frames": 2
+  },
+  {
+   "expect": "graphics.shadows",
+   "eq": "default"
+  },
+  {
+   "do": "graphics",
+   "renderer": "other"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 40
+  },
+  {
+   "expect": "renderer.initial",
+   "eq": false
+  },
+  {
+   "expect": "graphics.tonemap",
+   "eq": "agx"
+  },
+  {
+   "do": "screenshot",
+   "path": "swapped.ppm"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "image.mean:swapped.ppm",
+   "min": 10
+  },
+  {
+   "do": "graphics",
+   "renderer": "other"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 40
+  },
+  {
+   "expect": "renderer.initial",
+   "eq": true
+  },
+  {
+   "do": "revert-graphics"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "graphics.rt",
+   "eq": "auto"
+  },
+  {
+   "expect": "graphics.tonemap",
+   "eq": "original"
+  },
+  {
+   "expect": "gfx.msaa",
+   "eq": 4
+  },
+  {
+   "do": "screenshot",
+   "path": "reverted.ppm"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "image.diff:base.ppm,reverted.ppm",
+   "max": 1.5
+  }
+ ]
+}

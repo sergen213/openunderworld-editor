@@ -55,6 +55,7 @@ public:
             if (const auto why = ctx.editBlocked(); !why.empty()) // why the selection shows no gizmo
                 ImGui::SetCursorScreenPos({at.x + 8, at.y + 26}), ImGui::TextColored({1, 0.8f, 0.4f, 0.9f}, "Read only: %s", why.c_str());
         showMenu(ctx, at, size);
+        viewModeButton(ctx, at.x + size.x - 76, at.y + 4); // right-aligned, left of Show
         ImGui::End();
         ctx.notify.draw(at.x, at.y, size.x, size.y);
     }
@@ -150,6 +151,7 @@ private:
         changed |= ImGui::Checkbox("Portals", &v.showPortals);
         ImGui::SetItemTooltip("Unit portal bounds (streaming connections).");
         if (changed) ctx.saveViewSettings();
+        renderShowItems(ctx);
         ImGui::EndPopup();
     }
 

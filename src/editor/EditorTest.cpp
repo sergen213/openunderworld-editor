@@ -14,7 +14,8 @@ const std::set<std::string> kCommands{"open-level", "wait-frames", "set-camera",
                                       "reload",     "select-key",  "set-transform", "set-property", "set-meta",  "create",
                                       "duplicate",  "delete",      "undo",       "redo",
                                       "tool",       "click",       "box",        "gizmo",      "surface",   "bookmark",
-                                      "set-view",   "frame-all",   "drop-to-surface", "focus", "clear-selection"};
+                                      "set-view",   "frame-all",   "drop-to-surface", "focus", "clear-selection",
+                                      "graphics",   "revert-graphics", "brightness", "view-mode", "time-of-day", "show-overlays"};
 const std::set<std::string> kOps{"eq", "ne", "min", "max"};
 
 [[noreturn]] void bad(size_t i, const std::string& why) { throw std::runtime_error("step " + std::to_string(i + 1) + ": " + why); }
@@ -94,6 +95,11 @@ EditorTest EditorTest::parse(const nlohmann::json& j) {
             }
             if (d == "bookmark" && !s.contains("store") && !s.contains("recall")) bad(i, "bookmark needs \"store\" or \"recall\": 1..9");
             if (d == "key" && !s.value("key", std::string()).size()) bad(i, "key needs \"key\" (e.g. \"Ctrl+Shift+P\")");
+            if (d == "graphics" && !(s.contains("set") && s["set"].is_object()) && !(s.contains("renderer") && s["renderer"].is_string()))
+                bad(i, "graphics needs \"set\": {flag: value} and / or \"renderer\"");
+            if (d == "brightness" && !(s.contains("value") && s["value"].is_number())) bad(i, "brightness needs \"value\"");
+            if (d == "view-mode" && !(s.contains("mode") && s["mode"].is_string())) bad(i, "view-mode needs \"mode\" (lit, wireframe, ...)");
+            if (d == "time-of-day" && !(s.contains("hours") && s["hours"].is_number())) bad(i, "time-of-day needs \"hours\"");
         }
         t.steps_.push_back(s);
     }

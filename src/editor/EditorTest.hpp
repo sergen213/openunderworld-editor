@@ -29,6 +29,10 @@
 //     {"do": "play"} | {"do": "simulate"} | {"do": "pause"} | {"do": "step"} | {"do": "stop"},
 //     {"do": "mark"},                                       ticks.sinceMark and scene.sinceMark (scene uploads) count from here
 //     {"do": "screenshot", "path": "out.ppm"},
+//   Rendering (EditorTestRender.cpp; the Rendering panel's and the View Mode menu's functions):
+//     {"do": "graphics", "set": {"--rt": "full", "--shafts": "default", ...}, "renderer": "opengl|vulkan|other"} (either key),
+//     {"do": "revert-graphics"} | {"do": "brightness", "value": 1.5} | {"do": "view-mode", "mode": "wireframe", "depthRange": 4000},
+//     {"do": "time-of-day", "hours": 18} (the cycle's clock) | {"do": "show-overlays", "collision": true, "markup": true, "radius": 3000},
 //     {"do": "mouse", "to": "viewport" | [fx, fy] | "gizmo-x" (with "pixels": 40 from its centre along
 //      that gizmo axis on screen, or "along": 40 from the mouse)} | {"do": "mouse", "button": "right", "down": true} | {"do": "mouse", "dx": 10,
 //      "dy": 0} | {"do": "mouse", "wheel": 1},                                       SDL events, as a user's
@@ -47,6 +51,10 @@
 // position in the project), instance.<unit/kind:id>.exists | .x|y|z (index world position) | .objectId | .category, world.object.<uid>.x|y|z
 // (the live script object), saved.<unit>.added, saved.<unit>.intro.<uid>.x|y|z|deleted|objectId (formats::loadOverrides
 // of the saved levels/).
+// Rendering probes: graphics.<flag without "--"> (the config value: "full", "default", ...), gfx.rt|ao|water|msaa|fsr|
+// timeOfDay|brightness (resolved), renderer, renderer.initial, rt.supported, rt.activeAsSupported, rt.ao, fsr.supported,
+// viewMode, viewMode.supported.<name>, tod.hours, overlay.collision|markup (lines), prefs:<json pointer>,
+// image.mean:<ppm> (viewport luminance 0..255), image.diff:<a.ppm>,<b.ppm> (viewport mean abs difference 0..255).
 // Each step takes one frame; wait-frames N takes N.
 #pragma once
 

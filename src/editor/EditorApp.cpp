@@ -62,7 +62,9 @@ EditorApp::EditorApp(LogCapture* log, std::optional<EditorTest> test, std::files
     ctx_.panels.push_back(makeLogPanel());
     ctx_.panels.push_back(makeWorldSettingsPanel());
     ctx_.panels.push_back(makeHistoryPanel());
+    ctx_.panels.push_back(makeRenderingPanel());
     registerCommands();
+    registerRenderCommands(ctx_.commands);
 }
 EditorApp::~EditorApp() { shutdown(); }
 
@@ -87,6 +89,7 @@ bool EditorApp::start(app::HostContext& host) {
         if (p->closable()) p->visible = ctx_.prefs.get("/panels/" + p->id(), p->visible);
     ctx_.camera.speed = std::clamp(ctx_.prefs.get("/cameraSpeed", ctx_.camera.speed), EditorCamera::kMinSpeed, EditorCamera::kMaxSpeed);
     ctx_.loadViewSettings();
+    startRendering(ctx_);
     ctx_.timeScale = std::clamp(ctx_.prefs.get("/timeScale", ctx_.timeScale), 0.125, 4.0);
     if (!initBackends()) { // nothing of the UI stays (the renderer goes right after)
         ImGui::DestroyContext();
@@ -315,6 +318,7 @@ void EditorApp::frame(render::FrameOptions& fo, bool loading) {
         fo.sceneRect = ctx_.sceneRect;
         fo.overlay = {}; // the status bar has it
         if (ctx_.mode != Mode::Play) fo.ui = {}; // HUD and menus are the game's, in Play
+        renderFrame(ctx_, fo);
         selectionLines(fo);
         meshVisibility(fo);
         updateTitle();
@@ -353,6 +357,7 @@ void EditorApp::selectionLines(render::FrameOptions& fo) {
     auto& lines = lines_[ctx_.frames & 1]; // the GL backend caches line uploads by pointer and size: alternate buffers
     lines.assign(fo.debugLines.begin(), fo.debugLines.end());
     ctx_.overlayLines(lines);
+    renderOverlayLines(ctx_, lines);
     overlayLines_ = lines.size() - fo.debugLines.size();
     if (overlayLines_) fo.debugLines = lines;
 }
@@ -391,6 +396,7 @@ std::optional<nlohmann::json> EditorApp::probe(const std::string& name) {
     if (name == "viewport.width") return ctx_.sceneRect ? ctx_.sceneRect->width : 0;
     if (name == "viewport.height") return ctx_.sceneRect ? ctx_.sceneRect->height : 0;
     if (auto v = editProbe(name)) return v;
+    if (auto v = renderTestProbe(ctx_, name)) return v;
     if (name.starts_with("panel."))
         if (const Panel* p = ctx_.panel(name.substr(6))) return p->visible;
     return std::nullopt;
@@ -417,6 +423,8 @@ std::string EditorApp::run(const nlohmann::json& s) {
         if (!p || !p->closable()) return "no panel " + s["panel"].get<std::string>();
         p->visible = s.contains("open") ? s["open"].get<bool>() : !p->visible;
     } else if (auto r = editStep(d, s)) {
+        return *r;
+    } else if (auto r = renderTestStep(ctx_, d, s)) {
         return *r;
     } else if (d == "command") { // a registered command, as a menu / shortcut / the palette runs it
         return ctx_.commands.execute(s["id"], ctx_);
