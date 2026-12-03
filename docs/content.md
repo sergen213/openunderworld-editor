@@ -1,0 +1,56 @@
+# Content Browser and asset catalog
+
+The Content Browser (bottom dock) lists every asset of the installed game and of the open project. Original game data
+is read only: the editor never writes the bigfile archives.
+
+## What is listed
+
+| Folder | Assets | Where the names come from |
+|---|---|---|
+| Favourites / Recent | your starred assets; the last 20 opened, inspected or placed | editor preferences (`/content/favourites`, `/content/recent` in `editor.json`) |
+| Levels/`<group>` | level unit DRMs (`pc-w\<unit>.drm`) | `\tr8\pc-w\unitlist.txt` (its folders, e.g. `levels\l2\...` → Levels/l2) |
+| Objects | object DRMs, placeable by their `objectlist.txt` id | `\tr8\pc-w\objectlist.txt` |
+| Other DRMs | DRMs named only by another DRM's dependency list (e.g. `g_pda`) | DRM header dependency lists, followed recursively |
+| Textures, Materials, Meshes, Animations, Sounds | DRM sections of type 5, 10, 12, 2, 6, one entry per (type, section id) over the install, with the DRM it was first found in and how many DRMs carry it | the DRM headers' section tables |
+| Bigfile/Data | fixed `tru.exe` paths (objectlist.txt, unitlist.txt, objlist.dat, locals.bin, padshocklib.tfb) | `docs/formats/CONTAINERS.md` |
+| Bigfile/Unnamed/`<kind>` | records no name source reaches, by path hash, sorted by their first bytes (CDRM, FSB4, Mus!, !WAR, PNG, data) | — |
+| Project/... | files in the project's `assets/` and `generated/` | the project directory |
+
+A bigfile stores only path hashes, so a record has a name only when one of these sources names it. A record present in
+`patch.000` is the patch's copy, as the game reads it.
+
+DRM headers are read in the background (only the leading compressed block of each record): the status line shows the
+count. Selecting an asset reads its header next.
+
+## Using it
+
+* **Search** matches names and paths; **Types** filters kinds; the sort is by name, kind, size (largest first) or uses
+  (sections carried by the most DRMs first). **Grid** shows thumbnails, **List** a table.
+* **Double-click** a level unit to open it in the viewport; other assets are inspected in the details column.
+* **Details** show the path, kind, archive, stored size, path hash (section id for sections, FNV-1a content hash for
+  project files), spec mask and sector, objectlist id, the name source; for DRMs the section counts by type, the
+  dependencies (click one to go there; missing ones are marked) and the DRMs that depend on it.
+* **Context menu / detail buttons**: Open (units), Place in level (objects: a new instance at the camera's orbit pivot
+  in the current unit, through the project's edit commands — needs an open project in Edit mode), Copy path, Show
+  references (objects: the loaded units' instances of it, click to select; project files: the project files whose text
+  names it), favourites, Rename and Delete. Rename and Delete exist only for project files; a referenced file is not
+  renamed, and deleting one asks first. Original assets show the reason these are disabled.
+
+## Thumbnails
+
+* Object DRMs and other named DRMs, and meshes: drawn off screen by the renderer (`Renderer::renderPreview`, the DRM
+  decoded by `formats::loadDrmScene`; a mesh thumbnail keeps only that render resource's meshes). Generic shading: the
+  original shaders need a level's lights and fog.
+* Textures: the texture's own pixels (the mip closest to 128 px), aspect kept.
+* Units, materials, animations, sounds and other records have none (the details column says why).
+* Made in the background, a couple drawn per frame, 128 × 128, kept in one UI texture atlas. With a project open they
+  are also stored in `<project>/.cache/thumbnails/<key>.rgba`; the key hashes the asset's place in the install
+  (archive, record sector and size, section), the size and the generator version, so a changed install or generator
+  gets new thumbnails.
+
+## Editor test
+
+`--editor-test` steps `content-wait`, `content-browse`, `content-select`, `content-thumbnail`, `content-place`,
+`content-open`, `content-favourite`, `content-rename`, `content-delete`, `content-write`, `content-refresh` and the
+`content.*` / `asset|<id>|<field>` probes (`src/editor/EditorTest.hpp`). Scenario: `tests/editor/content_browser.json`;
+catalog unit tests: `tests/edit/test_assets.cpp`.

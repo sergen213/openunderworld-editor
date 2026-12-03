@@ -65,6 +65,9 @@ private:
     // EditorTestEdit.cpp: the project / edit steps and probes (nullopt: not one of them)
     std::optional<std::string> editStep(const std::string& d, const nlohmann::json& step);
     std::optional<nlohmann::json> editProbe(const std::string& name);
+    // EditorTestContent.cpp: the Content Browser / asset catalog steps and probes
+    std::optional<std::string> contentStep(const std::string& d, const nlohmann::json& step);
+    std::optional<nlohmann::json> contentProbe(const std::string& name);
 
     EditorContext ctx_;
     std::optional<EditorTest> test_;
