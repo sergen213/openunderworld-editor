@@ -9,6 +9,7 @@
 #include <imgui.h>
 
 #include "editor/EditorContext.hpp"
+#include "editor/Organize.hpp"
 
 namespace ou::editor {
 namespace {
@@ -138,7 +139,8 @@ std::optional<edit::PickHit> EditorContext::pickRay(const edit::Ray& ray, bool m
         std::set<size_t> out;
         std::vector<std::pair<size_t, glm::mat4>> now;
         for (const auto& in : instances.all()) {
-            const bool hidden = meta(in.key).value("hidden", false) || (in.key.kind == edit::Kind::Intro && skip.contains(int32_t(in.key.id)));
+            const nlohmann::json m = meta(in.key);
+            const bool hidden = m.value("hidden", false) || hiddenByLayer(*this, m) || (in.key.kind == edit::Kind::Intro && skip.contains(int32_t(in.key.id)));
             if (hidden) out.insert(in.meshes.begin(), in.meshes.end());
             else if (moved(*this, in))
                 for (const size_t m : in.meshes) out.insert(m), now.push_back({m, in.world});
@@ -187,7 +189,7 @@ size_t EditorContext::boxSelect(glm::vec2 a, glm::vec2 b, bool add) {
     const glm::vec2 lo = glm::min(a, b), hi = glm::max(a, b);
     std::vector<edit::Key> in;
     for (const auto& i : instances.all()) {
-        if (i.key.kind == edit::Kind::Portal || meta(i.key).value("hidden", false)) continue;
+        if (i.key.kind == edit::Kind::Portal || meta(i.key).value("hidden", false) || hiddenByLayer(*this, meta(i.key))) continue;
         const auto p = toScreen(glm::vec3(i.world[3]));
         if (p && p->x >= lo.x && p->y >= lo.y && p->x <= hi.x && p->y <= hi.y) in.push_back(i.key);
     }

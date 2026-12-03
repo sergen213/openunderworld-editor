@@ -1,5 +1,5 @@
 // Outliner: every placed thing of the loaded units (edit::InstanceIndex) as unit -> group (editor metadata) / category ->
-// instance. Search, category and layer filters; click selects, Ctrl+click toggles, Shift+click selects the range from the
+// instance. Search, kind, layer, unit, tag, modified-only and script-type filters, saved by name (edit::Filter); click selects, Ctrl+click toggles, Shift+click selects the range from the
 // primary; double-click focuses; Visible / Locked columns (editor metadata, saved in the project); context menu; drag rows
 // onto a group to move them there (onto a unit or category row: out of their group).
 #include <bit>
@@ -10,6 +10,8 @@
 #include <imgui_stdlib.h>
 
 #include "editor/EditorContext.hpp"
+#include "editor/LevelTools.hpp"
+#include "editor/Organize.hpp"
 #include "editor/Widgets.hpp"
 
 namespace ou::editor {
@@ -57,54 +59,22 @@ private:
         bool hidden = false, locked = false;
     };
 
-    void filters(EditorContext& ctx) {
-        ImGui::SetNextItemWidth(-200);
-        ImGui::InputTextWithHint("##filter", "Search names, types, ids", &filter_);
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(95);
-        const int shown = std::popcount(categories_);
-        const std::string preview = shown == kCategories ? "All kinds" : std::to_string(shown) + " kinds";
-        if (ImGui::BeginCombo("##cats", preview.c_str())) {
-            if (ImGui::SmallButton("All")) categories_ = (1u << kCategories) - 1;
-            ImGui::SameLine();
-            if (ImGui::SmallButton("None")) categories_ = 0;
-            for (int c = 0; c < kCategories; ++c) {
-                bool on = categories_ >> c & 1;
-                if (ImGui::Checkbox(edit::categoryName(edit::Category(c)), &on)) categories_ ^= 1u << c;
-            }
-            ImGui::EndCombo();
-        }
-        ImGui::SetItemTooltip("Which categories are listed.");
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(95);
-        if (ImGui::BeginCombo("##layer", layer_.empty() ? "All layers" : layer_.c_str())) {
-            if (ImGui::Selectable("All layers", layer_.empty())) layer_.clear();
-            for (const auto& l : layers(ctx))
-                if (ImGui::Selectable(l.c_str(), l == layer_)) layer_ = l;
-            ImGui::EndCombo();
-        }
-        ImGui::SetItemTooltip(ctx.project ? "Only instances of this layer (Details > Editor > Layer)." : "Layers are project metadata: open a project.");
-    }
-
-    static std::set<std::string> layers(const EditorContext& ctx) {
-        std::set<std::string> out;
-        if (ctx.project)
-            for (const auto& [unit, doc] : ctx.project->documents())
-                for (const auto& [k, m] : doc.section("editor").items())
-                    if (m.is_object() && m.contains("layer") && m["layer"].is_string()) out.insert(m["layer"].get<std::string>());
-        return out;
-    }
+    // The filter bar and its state (LevelServices::filter: kinds, layer, unit, tag, modified only, script type, saved
+    // filters) are Organize.cpp's.
+    void filters(EditorContext& ctx) { outlinerFilterBar(ctx); }
 
     bool isOpen(const std::string& node, bool fallback) const {
         const auto it = open_.find(node);
-        return !filter_.empty() || (it == open_.end() ? fallback : it->second); // a search shows every match
+        return !filterText_.empty() || (it == open_.end() ? fallback : it->second); // a search shows every match
     }
 
     // The flat row list, re-made when anything it shows changed.
     void rebuild(EditorContext& ctx) {
         const auto& w = *ctx.host->world;
-        const std::tuple sig{ctx.instancesRevision, ctx.historyRevision, filter_, categories_, layer_, openVersion_,
-                             w.unitsVersion(), ctx.project.has_value()};
+        const edit::Filter& F = level(ctx).filter;
+        filterText_ = F.text;
+        const std::tuple sig{ctx.instancesRevision, ctx.historyRevision, edit::filterJson(F).dump(), openVersion_, w.unitsVersion(),
+                             ctx.project.has_value(), ctx.project ? ctx.project->settings().value("layers", nlohmann::json()).dump() : ""};
         if (sig_ && *sig_ == sig) return;
         sig_ = sig;
         rows_.clear(), order_.clear();
@@ -117,9 +87,8 @@ private:
             std::array<std::vector<Row>, kCategories> cats;
             size_t count = 0;
             for (const edit::Instance* in : byUnit[unit]) {
-                if (!(categories_ >> int(in->category) & 1)) continue;
                 const nlohmann::json m = ctx.meta(in->key);
-                if (!layer_.empty() && m.value("layer", "") != layer_) continue;
+                if (!edit::passes(F, *in, m, ctx.project ? &*ctx.project : nullptr, scriptBase(ctx, *in))) continue;
                 Row r{RowType::Instance};
                 r.key = in->key;
                 const std::string id = in->key.kind == edit::Kind::Intro ? std::to_string(in->key.id) : in->key.local();
@@ -127,8 +96,8 @@ private:
                 r.label = m.contains("label") && m["label"].is_string() ? m["label"].get<std::string>() + "  (" + base + ")" : base;
                 r.label += "  [" + id + "]";
                 r.kind = in->key.kind == edit::Kind::Intro ? edit::categoryName(in->category) : edit::kindName(in->key.kind);
-                if (!matches(r.label + " " + r.kind, filter_)) continue;
                 r.hidden = m.value("hidden", false), r.locked = m.value("locked", false);
+                if (hiddenByLayer(ctx, m)) r.label += "  (layer hidden)";
                 ++count;
                 const std::string g = m.contains("group") && m["group"].is_string() ? m["group"].get<std::string>() : "";
                 (g.empty() ? cats[size_t(in->category)] : groups[g]).push_back(std::move(r));
@@ -221,11 +190,10 @@ private:
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", blocked.empty() ? what : blocked.c_str());
     }
 
-    std::string filter_, layer_;
-    uint32_t categories_ = (1u << kCategories) - 1;
+    std::string filterText_; // the search text of the last rebuild (open folders while searching)
     std::map<std::string, bool> open_;
     uint64_t openVersion_ = 0;
-    std::optional<std::tuple<uint64_t, uint64_t, std::string, uint32_t, std::string, uint64_t, uint64_t, bool>> sig_;
+    std::optional<std::tuple<uint64_t, uint64_t, std::string, uint64_t, uint64_t, bool, std::string>> sig_;
     std::vector<Row> rows_;
     std::vector<edit::Key> order_; // the instance rows' keys, as shown (Shift+click ranges)
 };

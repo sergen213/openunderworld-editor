@@ -1,4 +1,5 @@
 #include "edit/Commands.hpp"
+#include "edit/Organization.hpp"
 
 #include "game/EventGraph.hpp"
 
@@ -108,7 +109,37 @@ json Commands::meta(const Key& key) const {
     return m.is_object() ? m : json::object();
 }
 
-bool Commands::locked(const Key& key) const { return meta(key).value("locked", false); }
+bool Commands::locked(const Key& key) const {
+    const json m = meta(key);
+    return m.value("locked", false) || layerLocked(project_.settings(), m);
+}
+
+Result Commands::replaceDocument(const std::string& unit, const Document& doc, std::string label) {
+    Builder b{project_, {}};
+    const Document& now = project_.document(unit);
+    for (const char* s : Document::kSections) {
+        std::set<std::string> keys;
+        for (const auto& [k, v] : now.section(s).items()) keys.insert(k);
+        for (const auto& [k, v] : doc.section(s).items()) keys.insert(k);
+        for (const auto& k : keys)
+            if (json v = doc.get(s, k); v != now.get(s, k)) b.set(unit, s, k, std::move(v));
+    }
+    return commit(b, std::move(label), 0);
+}
+
+void Commands::beginBatch() { batch_ = Transaction{}; }
+
+Result Commands::endBatch(std::string label, bool keep) {
+    if (!batch_) return {false, "no batch open", {}, {}};
+    Builder b{project_, std::move(*batch_)};
+    batch_.reset();
+    if (!keep) return b.revert(), Result{};
+    b.t.label = std::move(label);
+    if (b.t.changes.empty()) return {};
+    live(b.t, false);
+    history_.push(std::move(b.t));
+    return {};
+}
 
 std::optional<formats::Unit> Commands::effectiveUnit(const std::string& unit) const {
     auto u = originals_ ? originals_(unit) : std::nullopt;
@@ -163,6 +194,14 @@ Result Commands::commit(Builder& b, std::string label, uint64_t mergeKey) {
     }
     b.t.label = std::move(label), b.t.mergeKey = mergeKey;
     if (b.t.changes.empty()) return r;
+    if (batch_) { // recorded (validated); applied live and pushed by endBatch
+        for (auto& c : b.t.changes) {
+            const auto it = std::ranges::find_if(batch_->changes, [&](const Change& x) { return x.unit == c.unit && x.section == c.section && x.key == c.key; });
+            if (it != batch_->changes.end()) it->after = std::move(c.after);
+            else batch_->changes.push_back(std::move(c));
+        }
+        return r;
+    }
     live(b.t, false);
     history_.push(std::move(b.t));
     return r;
@@ -402,6 +441,29 @@ Result Commands::setTerrainGroup(const std::string& unit, uint32_t model, json e
     return commit(b, what + " terrain group " + key + " of " + unit, 0);
 }
 
+Result Commands::setTrigger(const std::string& unit, int32_t uid, const json& original, std::string_view field, json value) {
+    Builder b{project_, {}};
+    const std::string key = std::to_string(uid);
+    if (field.empty() && value.is_null()) {
+        if (original.is_null()) return {false, "an intro without data has no shape of its own", {}, {}};
+        b.set(unit, "triggers", key, nullptr);
+        return commit(b, "Reset trigger " + key + " of " + unit, 0);
+    }
+    json rec = project_.document(unit).get("triggers", key);
+    if (rec.is_null()) {
+        if (original.is_null() && !field.empty()) return {false, "trigger " + key + " has no shape to edit", {}, {}};
+        rec = original.is_null() ? json::object() : json{{"original", original}, {"values", original}};
+    }
+    try {
+        if (field.empty()) rec["values"] = std::move(value); // the whole shape
+        else rec[json::json_pointer("/values/" + std::string(field))] = std::move(value);
+    } catch (const json::exception& e) {
+        return {false, std::string(field) + ": " + e.what(), {}, {}};
+    }
+    b.set(unit, "triggers", key, std::move(rec));
+    return commit(b, "Set " + std::string(field) + " of trigger " + key, 0);
+}
+
 Result Commands::setProperty(const Key& k, std::string_view field, json value) {
     if (locked(k)) return {false, k.local() + " is locked", {}, {}};
     const auto [section, key] = address(k);
@@ -453,6 +515,8 @@ Result Commands::duplicate(std::span<const Key> keys, glm::vec3 offset) {
                     {"flags", std::vector<int>(in->flags, in->flags + 4)}, {"marker", in->marker}};
         if (!copyOf.is_null()) rec["copyOf"] = copyOf;
         if (in->scaled()) rec["scale"] = vec({in->scale[0], in->scale[1], in->scale[2]});
+        // its trigger shape too (an editor volume has no other; a copied retail one keeps the data check)
+        if (json tr = project_.document(k.unit).get("triggers", std::to_string(k.id)); !tr.is_null()) b.set(k.unit, "triggers", std::to_string(uid), std::move(tr));
         b.set(k.unit, "added", std::to_string(uid), std::move(rec));
         r.created.push_back({k.unit, Kind::Intro, uid});
     }
@@ -469,6 +533,21 @@ Result Commands::create(const std::string& unit, uint16_t objectId, const Transf
     if (scaled(t.scale)) rec["scale"] = vec(t.scale);
     b.set(unit, "added", std::to_string(uid), std::move(rec));
     auto r = commit(b, "Create object " + std::to_string(objectId), 0);
+    if (r.ok) r.created.push_back({unit, Kind::Intro, uid});
+    return r;
+}
+
+Result Commands::place(const std::string& unit, uint16_t objectId, const Transform& t, std::optional<int32_t> copyOf,
+                       std::array<uint8_t, 4> flags, json trigger) {
+    Builder b{project_, {}};
+    const int32_t uid = project_.allocateUid();
+    json rec = {{"uid", uid}, {"objectId", objectId}, {"position", vec(t.position)}, {"rotation", vec(t.rotation)},
+                {"flags", std::vector<int>(flags.begin(), flags.end())}, {"marker", 0}};
+    if (copyOf) rec["copyOf"] = *copyOf;
+    if (scaled(t.scale)) rec["scale"] = vec(t.scale);
+    b.set(unit, "added", std::to_string(uid), std::move(rec));
+    if (!trigger.is_null()) b.set(unit, "triggers", std::to_string(uid), {{"values", std::move(trigger)}});
+    auto r = commit(b, "Place object " + std::to_string(objectId), 0);
     if (r.ok) r.created.push_back({unit, Kind::Intro, uid});
     return r;
 }
@@ -506,6 +585,7 @@ Result Commands::remove(std::span<const Key> keys) {
             rec["deleted"] = true;
             b.set(k.unit, section, key, std::move(rec));
         }
+        if (!project_.document(k.unit).get("triggers", key).is_null()) b.set(k.unit, "triggers", key, json()); // no shape for a gone intro
         if (world_)
             for (const auto& o : world_->script().objects())
                 for (const auto& [vt, targets] : o.links)

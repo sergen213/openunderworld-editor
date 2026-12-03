@@ -64,5 +64,9 @@ std::unique_ptr<Panel> makeAnimationPanel();   // animation (AnimationPanel.cpp)
 std::unique_ptr<Panel> makeAudioPanel();       // sounds, emitters, play log (AudioPanel.cpp)
 std::unique_ptr<Panel> makeEffectsPanel();     // object effects + preview (EffectsPanel.cpp)
 std::unique_ptr<Panel> makePhysicsPanel();
+// Level tools (docs/level-tools.md)
+std::unique_ptr<Panel> makePlacementPanel();
+std::unique_ptr<Panel> makeOrganizePanel();
+std::unique_ptr<Panel> makeLevelsPanel();
 
 } // namespace ou::editor

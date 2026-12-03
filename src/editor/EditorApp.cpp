@@ -14,6 +14,9 @@
 
 #include "formats/Formats.hpp"
 #include "formats/Overrides.hpp"
+#include "editor/LevelTools.hpp"
+#include "editor/Levels.hpp"
+#include "editor/Organize.hpp"
 
 namespace ou::editor {
 namespace {
@@ -77,6 +80,9 @@ EditorApp::EditorApp(LogCapture* log, std::optional<EditorTest> test, std::files
     ctx_.panels.push_back(makeLightingPanel());
     ctx_.panels.push_back(makeEnvironmentPanel());
     ctx_.panels.push_back(makeWaterPanel());
+    ctx_.panels.push_back(makePlacementPanel());
+    ctx_.panels.push_back(makeOrganizePanel());
+    ctx_.panels.push_back(makeLevelsPanel());
     ctx_.panels.push_back(makeMaterialsPanel());
     ctx_.panels.push_back(makeInteractionPanel());
     ctx_.panels.push_back(makeEventGraphPanel());
@@ -86,6 +92,8 @@ EditorApp::EditorApp(LogCapture* log, std::optional<EditorTest> test, std::files
     ctx_.panels.push_back(makePhysicsPanel());
     registerCommands();
     registerRenderCommands(ctx_.commands);
+    registerOrganizeCommands(ctx_.commands);
+    registerLevelCommands(ctx_.commands);
 }
 EditorApp::~EditorApp() { shutdown(); }
 
@@ -364,7 +372,7 @@ void EditorApp::meshVisibility(render::FrameOptions& fo) {
     const size_t base = list.size();
     for (const auto& [unit, doc] : ctx_.project->documents())
         for (const auto& [local, m] : doc.section("editor").items())
-            if (m.is_object() && m.value("hidden", false))
+            if (m.is_object() && (m.value("hidden", false) || hiddenByLayer(ctx_, m)))
                 if (const auto k = edit::Key::parseLocal(unit, local))
                     if (const edit::Instance* in = ctx_.instances.find(*k))
                         for (const size_t mesh : in->meshes) list.push_back({uint32_t(mesh), 0.0f});
@@ -427,6 +435,9 @@ std::optional<nlohmann::json> EditorApp::probe(const std::string& name) {
     if (auto v = renderTestProbe(ctx_, name)) return v;
     if (auto v = gameplayProbe(name)) return v;
     if (auto v = physicsTestProbe(ctx_, name)) return v;
+    if (auto v = levelTestProbe(ctx_, name)) return v;
+    if (auto v = organizeTestProbe(ctx_, name)) return v;
+    if (auto v = levelsTestProbe(ctx_, name)) return v;
     if (name.starts_with("panel."))
         if (const Panel* p = ctx_.panel(name.substr(6))) return p->visible;
     if (name.starts_with("front.")) { // the panel's tab is the one its dock node shows
@@ -467,6 +478,12 @@ std::string EditorApp::run(const nlohmann::json& s) {
     } else if (auto r = gameplayStep(d, s)) {
         return *r;
     } else if (auto r = physicsTestStep(ctx_, d, s)) {
+        return *r;
+    } else if (auto r = levelTestStep(ctx_, d, s)) {
+        return *r;
+    } else if (auto r = organizeTestStep(ctx_, d, s)) {
+        return *r;
+    } else if (auto r = levelsTestStep(ctx_, d, s)) {
         return *r;
     } else if (d == "command") { // a registered command, as a menu / shortcut / the palette runs it
         return ctx_.commands.execute(s["id"], ctx_);

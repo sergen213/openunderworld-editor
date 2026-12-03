@@ -3,6 +3,10 @@
 #include "edit/Commands.hpp"
 #include "edit/InstanceIndex.hpp"
 #include "edit/Picking.hpp"
+#include "edit/Placement.hpp"
+#include "script/Script.hpp"
+
+#include <chrono>
 
 #include <gtest/gtest.h>
 
@@ -166,4 +170,112 @@ TEST(EditReal, CommandsLiveOnBallcourt) {
     const auto loaded = formats::loadOverrides(dir / "levels");
     ASSERT_TRUE(loaded.contains("l4_ballcourt"));
     EXPECT_TRUE(loaded.at("l4_ballcourt").intros.at(6505).deleted);
+}
+
+// The placement palette over every unit: types classified as the engine classifies their intros, with the right way to
+// place each in a unit. Then a palette placement of a blank trigger volume with a shape, live after the re-enter, its
+// resize, and deletion dropping the shape record (a stale one would make the document invalid).
+TEST(EditReal, PlacementPaletteAndTriggerVolume) {
+    if (!gameDir()) GTEST_SKIP() << "OU_GAME_DIR not set";
+    const cdc::BigfileSet bf(gameDir());
+    const ClearOverrides clear;
+    formats::clearUnitOverrides();
+    const fs::path cache = fs::temp_directory_path() / ("ou-edit-palette-cache-" + std::to_string(::getpid()) + ".json");
+    struct RemoveCache {
+        fs::path p;
+        ~RemoveCache() { fs::remove(p); }
+    } removeCache{cache};
+    PlacementCatalog cat;
+    const auto t0 = std::chrono::steady_clock::now();
+    cat.start(bf, cache);
+    cat.wait();
+    EXPECT_FALSE(cat.cached());
+    {
+        PlacementCatalog again; // the next session: read from the cache, the same types
+        again.start(bf, cache);
+        EXPECT_TRUE(again.cached());
+        ASSERT_TRUE(again.ready());
+        ASSERT_EQ(again.types().size(), cat.types().size());
+        EXPECT_EQ(again.unitInfos(), cat.unitInfos());
+        for (size_t i = 0; i < cat.types().size(); ++i) {
+            EXPECT_EQ(again.types()[i].units, cat.types()[i].units);
+            EXPECT_EQ(again.types()[i].category, cat.types()[i].category);
+            EXPECT_EQ(again.types()[i].example, cat.types()[i].example);
+        }
+    }
+    std::printf("palette scan: %zu units, %zu types, %.1f s\n", cat.unitsTotal(), cat.types().size(),
+                std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
+    EXPECT_GE(cat.unitsTotal(), 80u);
+    EXPECT_TRUE(cat.errors().empty()) << cat.errors().front();
+    // The level list's metadata (same scan): every installed unit, l4_ballcourt's counts and neighbours.
+    EXPECT_GE(cat.unitInfos().size(), 80u);
+    const UnitInfo* court = cat.unitInfo("l4_ballcourt");
+    ASSERT_TRUE(court);
+    EXPECT_GT(court->bytes, 100000u);
+    EXPECT_EQ(court->chapter, 4);
+    EXPECT_GT(court->intros, 50u);
+    EXPECT_GT(court->imfs, 0u);
+    EXPECT_GE(court->portals, 1u);
+    EXPECT_FALSE(court->neighbours.empty());
+    for (const auto& n : court->neighbours) EXPECT_TRUE(cat.unitInfo(n)) << n << ": a neighbour the install has";
+    EXPECT_TRUE(cat.unitInfo(cat.unitInfos().front().name));
+    const auto byName = [&](const std::string& n) {
+        const auto it = std::ranges::find(cat.types(), n, &PlaceType::name);
+        return it == cat.types().end() ? nullptr : &*it;
+    };
+    const PlaceType* volume = byName("triggervolume");
+    ASSERT_TRUE(volume);
+    EXPECT_EQ(volume->category, Category::Trigger);
+    EXPECT_EQ(volume->runtime, "volume");
+    EXPECT_GE(volume->units.size(), 40u);
+    EXPECT_EQ(placeHow(*volume, "l4_ballcourt").mode, PlaceHow::Mode::Blank);
+    const PlaceType* player = byName("player");
+    ASSERT_TRUE(player);
+    EXPECT_EQ(player->category, Category::PlayerStart);
+    EXPECT_EQ(placeHow(*player, "l4_ballcourt").mode, PlaceHow::Mode::None);
+    const PlaceType* water = byName("watervolume");
+    ASSERT_TRUE(water);
+    EXPECT_EQ(placeHow(*water, "l4_pool").mode, PlaceHow::Mode::Copy) << "l4_pool has one: copy it";
+    EXPECT_EQ(placeHow(*water, "l4_ballcourt").mode, PlaceHow::Mode::None) << placeHow(*water, "l4_ballcourt").note;
+    EXPECT_TRUE(std::ranges::any_of(cat.types(), [](const PlaceType& t) { return t.category == Category::Enemy; }));
+    EXPECT_TRUE(std::ranges::any_of(cat.types(), [](const PlaceType& t) { return t.category == Category::Pickup; }));
+    EXPECT_TRUE(std::ranges::any_of(cat.types(), [](const PlaceType& t) { return t.category == Category::Door; }));
+
+    const fs::path dir = fs::temp_directory_path() / ("ou-edit-palette-" + std::to_string(::getpid()));
+    fs::remove_all(dir);
+    struct Cleanup {
+        fs::path d;
+        ~Cleanup() { fs::remove_all(d); }
+    } cleanup{dir};
+    Project p = Project::create(dir, "Palette", gameDir());
+    History h;
+    Commands c(p, h, originalUnits(bf));
+    auto w = world(bf, "l4_ballcourt", game::Spawn{{-20066, 14150, 3540}, 0});
+    c.attach(w.get(), &bf);
+    const glm::vec3 at = w->player().state().pos - w->currentUnit().offset + glm::vec3(600, 0, 0);
+    const json shape = {{"type", 1}, {"half", {50, 50, 50}}, {"radius", 0}, {"oneSided", false}};
+    const auto r = c.place("l4_ballcourt", volume->objectId, {at, glm::vec3(0), glm::vec3(1)}, std::nullopt, {0, 0, 0, 0}, shape);
+    ASSERT_TRUE(r.ok) << r.error;
+    ASSERT_EQ(r.created.size(), 1u);
+    const int32_t uid = int32_t(r.created[0].id);
+    EXPECT_EQ(h.size(), 1u) << "one transaction for the intro and its shape";
+    w->tick({});
+    const script::Object* o = w->script().find(uid);
+    ASSERT_TRUE(o) << "a live trigger volume after the re-enter";
+    EXPECT_EQ(o->kind, script::Kind::Volume);
+    EXPECT_EQ(o->shape.half, glm::vec3(50));
+    ASSERT_TRUE(c.setTrigger("l4_ballcourt", uid, nullptr, "half/0", 400).ok);
+    w->tick({});
+    ASSERT_TRUE(w->script().find(uid));
+    EXPECT_EQ(w->script().find(uid)->shape.half.x, 400.f);
+    EXPECT_FALSE(c.setTrigger("l4_ballcourt", uid, nullptr, "", nullptr).ok) << "an editor volume has no data shape to reset to";
+    const Key k = r.created[0];
+    ASSERT_TRUE(c.remove(std::span(&k, 1)).ok);
+    EXPECT_TRUE(p.document("l4_ballcourt").get("triggers", std::to_string(uid)).is_null());
+    c.undo();
+    EXPECT_FALSE(p.document("l4_ballcourt").get("triggers", std::to_string(uid)).is_null());
+    p.save(originalUnits(bf));
+    const auto loaded = formats::loadOverrides(dir / "levels");
+    ASSERT_TRUE(loaded.at("l4_ballcourt").triggers.contains(uid));
+    EXPECT_EQ(loaded.at("l4_ballcourt").triggers.at(uid).values.half[0], 400.f);
 }

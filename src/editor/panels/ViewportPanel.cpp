@@ -9,6 +9,7 @@
 #include <ImGuizmo.h>
 
 #include "editor/EditorContext.hpp"
+#include "editor/LevelTools.hpp"
 #include "editor/Widgets.hpp"
 
 namespace ou::editor {
@@ -36,7 +37,8 @@ public:
         const ImVec2 mouse = ImGui::GetMousePos();
         const bool inside = mouse.x >= at.x && mouse.y >= at.y && mouse.x < at.x + size.x && mouse.y < at.y + size.y;
         ctx.viewportHovered = ImGui::IsWindowHovered() && inside;
-        if (editing && !gizmo) selectInput(ctx, at);
+        const bool levelInput = editing && viewportLevelInput(ctx, {at.x, at.y}, {size.x, size.y}); // palette drops / clicks, trigger handles
+        if (editing && !gizmo && !levelInput) selectInput(ctx, at);
         // The scene's rectangle in window pixels. A new size rebuilds the renderer's targets (a GPU wait): not while a
         // splitter or window is being dragged, only once the mouse is released.
         const ImVec2 scale = ImGui::GetIO().DisplayFramebufferScale;

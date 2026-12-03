@@ -52,6 +52,7 @@ enum class Mode : uint8_t {
 };
 
 struct ContentServices; // Content.hpp
+struct LevelServices;   // LevelTools.hpp
 
 struct EditorContext {
     // ---- services ----
@@ -76,6 +77,7 @@ struct EditorContext {
     std::map<uint16_t, std::string> objectList; // objectlist.txt
     std::vector<std::unique_ptr<Panel>> panels;
     std::shared_ptr<ContentServices> content; // asset catalog, thumbnails (content(ctx) makes it; Content.hpp)
+    std::shared_ptr<LevelServices> levelTools; // placement palette, trigger handles (level(ctx) makes it; LevelTools.hpp)
 
     // ---- session ----
     Mode mode = Mode::Edit;

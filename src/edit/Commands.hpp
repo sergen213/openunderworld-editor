@@ -71,9 +71,18 @@ public:
     // A terrain group's collision on (true) or off (false) as the unit loads, by its unit model-list index
     // (collision::CollisionMesh::setTerrainGroupEnabled's key); null: the data's own state again. The unit re-enters.
     Result setTerrainGroup(const std::string& unit, uint32_t model, json enabled);
+    // A trigger volume / plane's shape (formats::TriggerOverride: "type", "half/0", "radius", "oneSided" below its
+    // "values"); `original` = the intro data's shape (formats::TriggerShape) as JSON, null for an intro without data
+    // (an editor-added volume). The unit re-enters (script::Runtime reads it at introduce). An empty field with a value:
+    // the whole shape; with null: the data's own shape again (refused for intros without data: they need one).
+    Result setTrigger(const std::string& unit, int32_t uid, const json& original, std::string_view field, json value);
     // New editor intros copying `keys` (intros only), moved by `offset`.
     Result duplicate(std::span<const Key> keys, glm::vec3 offset = glm::vec3(0));
     Result create(const std::string& unit, uint16_t objectId, const Transform& t);
+    // A palette placement (one transaction): a new editor intro of `objectId`, copying the unit's intro `copyOf`
+    // (its data, script, spline) when given, with `flags`; `trigger` (a TriggerShape JSON) gives it a trigger override.
+    Result place(const std::string& unit, uint16_t objectId, const Transform& t, std::optional<int32_t> copyOf,
+                 std::array<uint8_t, 4> flags, json trigger = nullptr);
     // Retail intros get a tombstone ("deleted"); editor intros are removed. Warns about script objects whose functions
     // name the intro (script::Object::links, from script::functionTargets) when a World is attached.
     Result remove(std::span<const Key> keys);
@@ -86,7 +95,17 @@ public:
     Result setMeta(std::span<const Key> keys, std::string_view field, json value);
     Result rename(const Key& key, std::string label) { return setMeta(std::span(&key, 1), "label", std::move(label)); }
     json meta(const Key& key) const; // {} when none
-    bool locked(const Key& key) const;
+    bool locked(const Key& key) const; // its own "locked", or its layer's (project settings "layers", edit/Organization)
+
+    // The unit's whole document replaced by `doc` (its sections; one undo step, the unit re-enters): a level variant or
+    // an imported override set. Refused (nothing changes) when `doc` is not valid for the unit.
+    Result replaceDocument(const std::string& unit, const Document& doc, std::string label);
+    // Several commands as one transaction (one undo step, applied live once at the end): commands between beginBatch
+    // and endBatch record their changes into it instead of pushing their own. A refused command changes nothing (the
+    // batch keeps the others); endBatch(label, false) drops the whole batch. Batches do not nest.
+    void beginBatch();
+    Result endBatch(std::string label, bool keep = true);
+    bool batching() const { return batch_.has_value(); }
 
     // Replaces `unit`'s event graph (the engine's JSON form, game/EventGraph.hpp; null removes it) as one transaction
     // (`mergeKey` != 0 folds a node drag into one). Refused when the graph is not valid (game::graph::fromJson). The
@@ -122,6 +141,7 @@ private:
     OriginalUnits originals_;
     game::World* world_ = nullptr;
     const cdc::BigfileSet* bigfile_ = nullptr;
+    std::optional<Transaction> batch_;
     bool unpublished_ = false;
     bool deferredReenter_ = false; // a merged drag moved an intro that needs a reload: flush() does it
 };

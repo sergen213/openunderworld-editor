@@ -48,7 +48,7 @@ void migrate(json& doc, const char* field, int target, const Migrations& steps);
 class Document {
 public:
     static constexpr int kVersion = 1; // "editorVersion" (the engine part has its own "version")
-    static inline const char* const kSections[] = {"intros", "added", "imfs", "lights", "environment", "water", "meshes", "sfxMarkers", "terrainGroups", "editor"};
+    static inline const char* const kSections[] = {"intros", "added", "imfs", "lights", "environment", "water", "meshes", "sfxMarkers", "terrainGroups", "triggers", "editor"};
 
     explicit Document(std::string unit = {});
     const std::string& unit() const { return unit_; }
@@ -89,6 +89,7 @@ public:
     const std::string& name() const { return name_; }
     const std::filesystem::path& gameDir() const { return gameDir_; }
     json& settings() { return settings_; }
+    const json& settings() const { return settings_; }
 
     Document& document(const std::string& unit); // made empty when absent
     const Document* find(const std::string& unit) const;

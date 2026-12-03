@@ -25,7 +25,12 @@ const std::set<std::string> kCommands{"open-level", "wait-frames", "set-camera",
                                       "select-water", "set-water", "water-shapes", "water-debug", "select-material", "validate-shader",
                                       "graph-add-node", "graph-link", "graph-set-param", "graph-move-node", "graph-remove-node", "graph-tab", "anim-subject", "anim-clip", "anim-time", "anim-play", "anim-set", "anim-mark", "audio-source", "audio-play", "audio-stop", "audio-select-marker", "audio-marker-set", "audio-marker-reset", "fx-select", "fx-preview", "fx-tweak",
                                       "place-lara",
-                                      "physics-overlays", "physics-query", "select-body", "terrain-group"};
+                                      "physics-overlays", "physics-query", "select-body", "terrain-group",
+                                      "palette-wait", "palette-place", "palette-arm", "set-trigger", "trigger-handle", // LevelTools.cpp
+                                      "copy", "paste", "clipboard-text", "replace", "arrange", "layer", "tag", "selection-set",
+                                      "outliner-filter", "section-open", // Organize.cpp
+                                      "measure", "bounds", "level-preview", "level-select", "level-variant", "level-export",
+                                      "level-import", "level-notes"}; // Levels.cpp
 const std::set<std::string> kOps{"eq", "ne", "min", "max"};
 
 [[noreturn]] void bad(size_t i, const std::string& why) { throw std::runtime_error("step " + std::to_string(i + 1) + ": " + why); }
