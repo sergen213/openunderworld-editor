@@ -6,6 +6,11 @@
 #include <set>
 
 #include "editor/Content.hpp"
+#include "editor/EditorContext.hpp"
+#include "editor/ImportExport.hpp"
+#include "edit/Project.hpp"
+#include "edit/Commands.hpp"
+#include <cstdio>
 #include "editor/EditorApp.hpp"
 
 namespace ou::editor {
@@ -41,6 +46,26 @@ std::optional<std::string> EditorApp::contentStep(const std::string& d, const nl
     cs.update(ctx_);
     const std::string name = resolve(cs, s.value("asset", ""));
     const auto asset = [&]() -> const Asset* { return cs.catalog.find(name); };
+    // ---- import / export (ImportExport.hpp) ----
+    if (d == "content-import") {
+        edit::ImportFrame f;
+        f.scale = s.value("scale", f.scale), f.yUp = s.value("yUp", f.yUp);
+        if (Panel* p = ctx_.panel("Import / Export")) p->visible = true, cs.imports.focus = true;
+        return importFile(ctx_, std::filesystem::absolute(s.at("file").get<std::string>()), f, s.value("name", ""));
+    }
+    if (d == "content-reimport") return reimportAsset(ctx_, s.at("key").get<std::string>());
+    if (d == "content-place-model") {
+        std::optional<glm::vec3> at;
+        if (s.contains("position")) at = glm::vec3(s["position"][0].get<float>(), s["position"][1].get<float>(), s["position"][2].get<float>());
+        glm::vec3 scale(s.value("scale", 1.0f));
+        return placeModel(ctx_, s.at("key").get<std::string>(), at, s.value("collide", false), scale);
+    }
+    if (d == "content-set-mesh") {
+        if (!ctx_.edits) return std::string("no project");
+        const auto r = ctx_.edits->setMesh(ctx_.host->world->currentUnit().data.name, s.at("uid").get<int32_t>(), s.value("record", nlohmann::json()));
+        return r.ok ? "" : r.error;
+    }
+    if (d == "content-export") return exportInspected(ctx_, s.value("texture", -1), s.value("mip", size_t(0)));
     if (d == "content-wait") { // the whole scan, or one DRM's header (read next), at most 120 s
         if (name.empty()) return cs.catalog.waitScan(), "";
         if (!cs.catalog.request(name)) return "no DRM record " + name;
@@ -134,6 +159,86 @@ std::optional<nlohmann::json> EditorApp::contentProbe(const std::string& name) {
     if (!name.starts_with("content.") && !name.starts_with("asset|")) return std::nullopt;
     ContentServices& cs = content(ctx_);
     const Inspector& in = cs.inspector;
+    if (name.starts_with("content.import.") || name.starts_with("content.export.") || name.starts_with("content.registry.")) {
+        const ImportState& st = cs.imports;
+        const std::string f = name.substr(name.find('.', 8) + 1);
+        if (name.starts_with("content.import.")) {
+            if (!st.last) return nullptr;
+            if (f == "file") return st.last->file;
+            if (f == "key") return st.last->key;
+            if (f == "vertices") return st.last->vertices;
+            if (f == "triangles") return st.last->triangles;
+            if (f == "submeshes") return st.last->submeshes;
+            if (f == "textures") return st.last->textures;
+            if (f == "warnings") return st.last->warnings.size();
+        } else if (name.starts_with("content.export.")) {
+            if (!st.lastExport) return nullptr;
+            if (f == "files") return st.lastExport->files.size();
+            if (f == "meshes") return st.lastExport->meshes;
+            if (f == "triangles") return st.lastExport->triangles;
+            if (f == "textures") return st.lastExport->textures;
+            if (f == "joints") return st.lastExport->joints;
+        } else {
+            edit::AssetRegistry* r = registry(ctx_);
+            if (!r) return nullptr;
+            if (f == "count") return r->entries.size();
+            // content.registry.<key>|history|kind|sha256|products (the key holds slashes: '|' separates the field)
+            const size_t bar = f.rfind('|');
+            if (bar == std::string::npos) return nullptr;
+            const auto e = r->entries.find(f.substr(0, bar));
+            if (e == r->entries.end()) return nullptr;
+            const std::string g = f.substr(bar + 1);
+            if (g == "history") return e->second.history.size();
+            if (g == "kind") return e->second.kind;
+            if (g == "sha256") return e->second.sha256;
+            if (g == "products") return e->second.products.size();
+            if (g == "productsExist") {
+                for (const auto& p : e->second.products)
+                    if (!std::filesystem::exists(r->project() / p)) return false;
+                return true;
+            }
+        }
+        return nullptr;
+    }
+    if (name == "content.projectMeshes") { // scene meshes of project meshes (formats::loadLevelScene " @project <uid>")
+        if (!ctx_.host->scene) return 0;
+        return size_t(std::ranges::count_if(ctx_.host->scene->meshes, [](const scene::MeshData& m) { return m.origin.find(" @project ") != std::string::npos; }));
+    }
+    if (name == "content.placedMeshes") { // placements of the current unit in the project
+        if (!ctx_.project || !ctx_.host->world) return 0;
+        const auto& docs = ctx_.project->documents();
+        const auto it = docs.find(ctx_.host->world->currentUnit().data.name);
+        return it == docs.end() ? 0 : it->second.section("meshes").size();
+    }
+    if (name.starts_with("content.ground|")) { // world collision under x|y|z (ray 3000 units down): the hit's z, null none
+        std::vector<float> v;
+        for (size_t at = 15; at <= name.size();) {
+            const size_t bar = std::min(name.find('|', at), name.size());
+            v.push_back(std::stof(name.substr(at, bar - at)));
+            at = bar + 1;
+        }
+        if (v.size() != 3 || !ctx_.host->world) return nullptr;
+        const auto hit = ctx_.host->world->collision().raycast({v[0], v[1], v[2]}, {0, 0, -1}, 3000);
+        return hit ? nlohmann::json(hit->point.z) : nlohmann::json(nullptr);
+    }
+    if (name.starts_with("content.ppm|")) { // pixels of a PPM (P6, 8 bit) within `tol` of r,g,b: content.ppm|file|r,g,b|tol
+        const size_t a = 12, b = name.find('|', a), c = name.find('|', b + 1);
+        if (b == std::string::npos || c == std::string::npos) return nullptr;
+        int rgb[3];
+        if (std::sscanf(name.substr(b + 1, c - b - 1).c_str(), "%d,%d,%d", &rgb[0], &rgb[1], &rgb[2]) != 3) return nullptr;
+        const int tol = std::stoi(name.substr(c + 1));
+        std::ifstream f(name.substr(a, b - a), std::ios::binary);
+        std::string magic;
+        int w = 0, h = 0, max = 0;
+        if (!(f >> magic >> w >> h >> max) || magic != "P6" || max != 255) return nullptr;
+        f.get();
+        std::vector<unsigned char> px(size_t(w) * size_t(h) * 3);
+        if (!f.read(reinterpret_cast<char*>(px.data()), std::streamsize(px.size()))) return nullptr;
+        size_t n = 0;
+        for (size_t i = 0; i < px.size(); i += 3)
+            n += std::abs(px[i] - rgb[0]) <= tol && std::abs(px[i + 1] - rgb[1]) <= tol && std::abs(px[i + 2] - rgb[2]) <= tol;
+        return n;
+    }
     if (name.starts_with("content.inspect.")) {
         const std::string f = name.substr(16);
         size_t verts = 0, tris = 0, skinned = 0;

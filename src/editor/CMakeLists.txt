@@ -5,9 +5,9 @@ include(${PROJECT_SOURCE_DIR}/cmake/ImGuizmo.cmake)
 
 add_library(ou_editor STATIC
   EditorApp.cpp EditorCommands.cpp EditorContext.cpp Workspace.cpp CommandRegistry.cpp Selection.cpp Notifications.cpp
-  Preferences.cpp EditorCamera.cpp LogCapture.cpp EditorTest.cpp EditorTestEdit.cpp EditorTestContent.cpp Content.cpp Inspector.cpp ProjectUi.cpp ViewportTools.cpp
+  Preferences.cpp EditorCamera.cpp LogCapture.cpp EditorTest.cpp EditorTestEdit.cpp EditorTestContent.cpp Content.cpp Inspector.cpp ImportExport.cpp ProjectUi.cpp ViewportTools.cpp
   panels/ViewportPanel.cpp panels/OutlinerPanel.cpp panels/DetailsPanel.cpp panels/ContentBrowserPanel.cpp
-  panels/LogPanel.cpp panels/WorldSettingsPanel.cpp panels/HistoryPanel.cpp panels/AssetInspectorPanel.cpp)
+  panels/LogPanel.cpp panels/WorldSettingsPanel.cpp panels/HistoryPanel.cpp panels/AssetInspectorPanel.cpp panels/ImportExportPanel.cpp)
 target_include_directories(ou_editor PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ou_editor PUBLIC ou_game_app ou_edit ou_imgui ou_imguizmo)
 add_executable(ou-editor main.cpp)

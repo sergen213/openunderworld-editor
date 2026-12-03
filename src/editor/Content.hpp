@@ -26,6 +26,7 @@
 
 #include "edit/AssetCatalog.hpp"
 #include "edit/Key.hpp"
+#include "editor/ImportExport.hpp"
 #include "editor/Inspector.hpp"
 #include "scene/Assets.hpp"
 
@@ -126,6 +127,7 @@ struct ContentServices {
     bool focus = false; // bring the browser's tab to the front on its next draw
     Inspector inspector;         // the Asset Inspector panel's asset
     bool inspectorFocus = false; // bring the inspector's tab to the front on its next draw
+    ImportState imports;         // the Import / Export panel's registry and results
 
     const edit::Asset* at(AssetRef r) const; // nullptr: gone (a project file after a rescan)
     std::vector<AssetRef> query(EditorContext& ctx, const AssetQuery& q) const;

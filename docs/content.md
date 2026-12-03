@@ -72,3 +72,41 @@ the **Asset Inspector**, a floating window (Window menu; closed by default after
 | Texture | Texture viewer: mip level, channel isolation (RGBA / R / G / B / A / RGB), zoom, texel readout on hover (decoded values). Renderer's upload shows the texture the renderer uploaded for the current scene (`Renderer::uiTexture`, GL and Vulkan) when it is resident; otherwise the checkbox explains why it is off. Cube maps show face +X; mips over 2048 are not shown. |
 
 Units are not inspected (open them in the viewport); animations, materials, sounds and scripts are listed only.
+
+## Import and export
+
+**Window > Import / Export** (or Content Browser > right-click > **Export...**) needs an open project: every import and
+export lives in it, never in the game directory.
+
+Data layers, each left alone by the others:
+
+| Layer | Where | What |
+| --- | --- | --- |
+| Original data | the game's bigfiles | read-only; exports read it |
+| Imported sources | `assets/imported/<name>/` | a copy of every file an import read (model, `.mtl`, `.bin`, images) |
+| Generated | `generated/meshes/<name>.oumesh`, `generated/textures/<name>.png`, `generated/export/<name>/` | engine-ready project meshes, decoded textures, exports; rebuilt from the layers above |
+| Overrides | `levels/<unit>.json` `"meshes"` | where project meshes are placed (undo / redo like every edit) |
+| Cache | `.cache/` | thumbnails, re-import scratch |
+
+The registry `assets/registry.json` keeps, per product: its kind, the source path, the source's SHA-256 at the last
+import, the import settings, the copies it depends on, the files it made and a history (import, reimport, retexture,
+export, with UTC times).
+
+- **Import** a model (`.gltf`, `.glb`, `.obj`) or texture (`.png`, `.jpg`). Models: every triangle primitive of the glTF
+  scene with its node transforms, or every OBJ face (polygons fan-triangulated), one submesh per primitive / material,
+  base-colour texture (or colour) per submesh, alpha mode and two-sidedness. Units: *Game units per file unit* (280 =
+  metres, the default) and *Y up* (glTF, most OBJ files). Skinned glTF meshes come in as their bind pose (static). Audio
+  is not imported: the engine plays only the game's sound banks.
+- **Registry**: *Check sources* compares each source's SHA-256 with the registry; *Reimport* imports a source again
+  with its settings (from the copy under `assets/` when the source is gone) and reloads units that place it; *Place*
+  puts a model at the camera's pivot in the current unit (*Solid when placed*: Lara, the camera and rays meet it);
+  *Retexture* gives a model's submesh an imported texture.
+- **Placed in this unit**: position, rotation (degrees), scale and *Solid* of each placement, *Remove*.
+- **Export** the Asset Inspector's asset: *Export model (glTF)* writes `.gltf` + `.bin` + PNG textures (positions,
+  normals, UVs, vertex colours, submeshes as primitives with materials, skeleton joints at the bind pose with inverse
+  bind matrices and skin weights; Y-up metres through the root node, so an export imports back to its own vertices);
+  *Export texture (PNG)* writes the Texture tab's texture and mip.
+
+In game: the placements are `formats::ProjectMeshPlacement`s of the unit override set: `loadLevelScene` draws them
+(origin tag ` @project <uid>`), `game::loadUnitData` adds solid ones to the unit's collision (engine
+docs/EDITOR_HOOKS.md "Project meshes").

@@ -250,6 +250,10 @@ private:
             if (const std::string why = cs.inspect(ctx, a); !why.empty()) ctx.notify.warn("inspect: " + why);
             favouritesChanged_ = true;
         }
+        if (item("Export...", decodable ? "" : "objects, DRMs and meshes export as glTF, textures as PNG")) {
+            if (const std::string why = cs.inspect(ctx, a); !why.empty()) ctx.notify.warn("export: " + why);
+            else if (Panel* p = ctx.panel("Import / Export")) p->visible = true, cs.imports.focus = true;
+        }
         if (item("Place in level", a.objectId < 0 ? "only object assets (objectlist.txt) can be placed" : ctx.editBlocked())) {
             if (const std::string why = ContentServices::place(ctx, a); !why.empty()) ctx.notify.warn(why);
             favouritesChanged_ = true;
