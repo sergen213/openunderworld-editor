@@ -46,7 +46,7 @@ void migrate(json& doc, const char* field, int target, const Migrations& steps);
 class Document {
 public:
     static constexpr int kVersion = 1; // "editorVersion" (the engine part has its own "version")
-    static inline const char* const kSections[] = {"intros", "added", "imfs", "lights", "environment", "water", "meshes", "editor"};
+    static inline const char* const kSections[] = {"intros", "added", "imfs", "lights", "environment", "water", "triggers", "meshes", "editor"};
 
     explicit Document(std::string unit = {});
     const std::string& unit() const { return unit_; }

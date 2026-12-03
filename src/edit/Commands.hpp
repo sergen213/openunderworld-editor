@@ -68,9 +68,18 @@ public:
     // "wave/1/0"); `original` = the intro data's own values (formats::WaterValues::read, as JSON), recorded on the first
     // edit. The unit re-enters (game::findWater reads it at load). An empty field with a null value: the original again.
     Result setWater(const std::string& unit, int32_t uid, const json& original, std::string_view field, json value);
+    // A trigger volume / plane's shape (formats::TriggerOverride: "type", "half/0", "radius", "oneSided" below its
+    // "values"); `original` = the intro data's shape (formats::TriggerShape) as JSON, null for an intro without data
+    // (an editor-added volume). The unit re-enters (script::Runtime reads it at introduce). An empty field with a value:
+    // the whole shape; with null: the data's own shape again (refused for intros without data: they need one).
+    Result setTrigger(const std::string& unit, int32_t uid, const json& original, std::string_view field, json value);
     // New editor intros copying `keys` (intros only), moved by `offset`.
     Result duplicate(std::span<const Key> keys, glm::vec3 offset = glm::vec3(0));
     Result create(const std::string& unit, uint16_t objectId, const Transform& t);
+    // A palette placement (one transaction): a new editor intro of `objectId`, copying the unit's intro `copyOf`
+    // (its data, script, spline) when given, with `flags`; `trigger` (a TriggerShape JSON) gives it a trigger override.
+    Result place(const std::string& unit, uint16_t objectId, const Transform& t, std::optional<int32_t> copyOf,
+                 std::array<uint8_t, 4> flags, json trigger = nullptr);
     // Retail intros get a tombstone ("deleted"); editor intros are removed. Warns about script objects whose functions
     // name the intro (script::Object::links, from script::functionTargets) when a World is attached.
     Result remove(std::span<const Key> keys);
