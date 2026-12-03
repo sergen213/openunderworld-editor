@@ -217,11 +217,13 @@ void renderFrame(EditorContext& ctx, render::FrameOptions& fo) {
     const auto v = ctx.render.debugView;
     fo.debugView = ctx.host->renderer->supportsDebugView(v) ? v : render::DebugView::Lit;
     fo.debugDepthRange = ctx.render.depthRange;
+    environmentPreview(ctx, fo);
 }
 
 void renderOverlayLines(EditorContext& ctx, std::vector<render::DebugLine>& out) {
     auto& r = ctx.render;
     r.collisionLines = r.markupLines = 0;
+    lightShapeLines(ctx, out);
     if (!r.showCollision && !r.showMarkup) return;
     const glm::vec3 eye = ctx.viewCamera.position; // the lines are drawn outside Play only (EditorApp::selectionLines)
     const float r2 = r.overlayRadius * r.overlayRadius;

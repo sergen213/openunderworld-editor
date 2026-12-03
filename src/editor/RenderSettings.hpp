@@ -12,6 +12,7 @@
 #include <nlohmann/json.hpp>
 
 #include "config/Config.hpp"
+#include "editor/Lighting.hpp"
 #include "render/Renderer.hpp"
 
 namespace ou::editor {
@@ -30,6 +31,9 @@ struct RenderView {
     std::optional<config::GraphicsConfig> startup;
     float startupBrightness = 1;
     std::string startupRenderer;
+
+    LightingState lighting;     // the Lighting / Environment panels (Lighting.hpp)
+    scene::Environment lookCopy; // environmentPreview's look for the frame
 };
 
 // ---- graphics (the flag spelling of config::applyGraphicsFlag: "--rt", "--ao", ...) ----

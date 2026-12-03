@@ -42,5 +42,7 @@ std::unique_ptr<Panel> makeLogPanel();
 std::unique_ptr<Panel> makeWorldSettingsPanel();
 std::unique_ptr<Panel> makeHistoryPanel();
 std::unique_ptr<Panel> makeRenderingPanel();
+std::unique_ptr<Panel> makeLightingPanel();
+std::unique_ptr<Panel> makeEnvironmentPanel();
 
 } // namespace ou::editor

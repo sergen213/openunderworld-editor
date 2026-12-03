@@ -1,10 +1,13 @@
 // Editor-test steps and probes for rendering (EditorTest.hpp lists them): they act through the same functions the
 // Rendering panel and the View Mode menu use.
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <fstream>
 
 #include "editor/EditorContext.hpp"
 #include "editor/RenderSettings.hpp"
+#include "formats/Overrides.hpp"
 
 namespace ou::editor {
 namespace {
@@ -35,6 +38,110 @@ Rect sceneRect(const EditorContext& ctx, const Ppm& p) {
 }
 
 } // namespace
+
+// The Lighting / Environment panels' functions (Lighting.hpp).
+static std::optional<std::string> lightingTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s) {
+    const edit::Key* p = ctx.selection.primary();
+    const bool light = p && p->kind == edit::Kind::Light;
+    if (d == "select-light") { // {"index": n} | {"pick": "brightest"}: a light of the current unit, selected and focused
+        const std::string unit = ctx.host->world->currentUnit().data.name;
+        std::optional<edit::Key> pick;
+        float best = -1;
+        for (const auto& r : loadedLights(ctx)) {
+            if (r.key.unit != unit) continue;
+            if (s.contains("index")) {
+                if (r.key.id == s["index"].get<int64_t>()) pick = r.key;
+                continue;
+            }
+            const float score = r.light.lit ? std::max({r.light.color[0], r.light.color[1], r.light.color[2]}) * r.light.radius : -1;
+            if (score > best) best = score, pick = r.key;
+        }
+        if (!pick) return "no such light in " + unit;
+        ctx.selection.select(*pick);
+        if (s.value("focus", true)) ctx.focusSelection();
+        return std::string();
+    }
+    if (d == "light-preview") { // {"off": bool} | {"solo": bool} (the primary light) | {"clear": true}
+        if (s.value("clear", false)) return clearLightPreview(ctx), std::string();
+        if (!light) return std::string("no light selected");
+        if (s.contains("off")) setLightOff(ctx, *p, s["off"].get<bool>());
+        if (s.contains("solo")) setSoloLight(ctx, s["solo"].get<bool>() ? std::optional(*p) : std::nullopt);
+        return std::string();
+    }
+    if (d == "set-light") return light ? setLightField(ctx, *p, s["field"].get<std::string>(), s["value"]) : std::string("no light selected");
+    if (d == "set-environment") { // {"field": "fogFar", "value": 4000} | {"reset": true}: the current unit's
+        const std::string unit = ctx.host->world->currentUnit().data.name;
+        if (s.value("reset", false)) return setEnvironmentField(ctx, unit, "", nullptr);
+        return setEnvironmentField(ctx, unit, s["field"].get<std::string>(), s["value"]);
+    }
+    if (d == "environment-preview") { // the Environment panel's drag: {"field", "value"} over the unit's values | {"clear": true}
+        auto& l = ctx.render.lighting;
+        if (s.value("clear", false)) return l.preview.reset(), std::string();
+        const std::string unit = ctx.host->world->currentUnit().data.name;
+        const formats::Unit* u = effectiveUnit(ctx, unit);
+        if (!u) return "no unit data for " + unit;
+        auto j = environmentJson(formats::EnvironmentValues::of(u->environment));
+        j[nlohmann::json::json_pointer("/" + s["field"].get<std::string>())] = s["value"];
+        formats::UnitOverrides o; // back through the engine's reader: the same parse as a saved override
+        try {
+            o = formats::overridesFromJson(nlohmann::json{{"schema", "ou-unit-overrides"}, {"version", formats::kOverridesVersion}, {"unit", unit},
+                                                          {"environment", {{"original", j}, {"values", j}}}}.dump()).second;
+        } catch (const std::exception& e) {
+            return std::string(e.what());
+        }
+        l.preview = o.environment->values, l.previewUnit = unit;
+        return std::string();
+    }
+    if (d == "light-shapes") { // {"mode": "off" | "selected" | "all"}
+        const std::string m = s["mode"].get<std::string>();
+        auto& sh = ctx.render.lighting.shapes;
+        if (m == "off") sh = LightingState::Shapes::Off;
+        else if (m == "selected") sh = LightingState::Shapes::Selected;
+        else if (m == "all") sh = LightingState::Shapes::All;
+        else return "unknown light-shapes mode " + m;
+        return std::string();
+    }
+    return std::nullopt;
+}
+
+static std::optional<nlohmann::json> lightingTestProbe(EditorContext& ctx, const std::string& n) {
+    const auto pointer = [](const nlohmann::json& j, const std::string& p) -> nlohmann::json {
+        const nlohmann::json::json_pointer ptr("/" + p);
+        return j.contains(ptr) ? j.at(ptr) : nlohmann::json();
+    };
+    if (n == "lights.count") return loadedLights(ctx).size();
+    if (n == "lights.off") return std::ranges::count_if(loadedLights(ctx), [&](const LightRow& r) { return lightOff(ctx, r.key); });
+    if (n == "lights.shapeLines") return ctx.render.lighting.shapeLines;
+    if (n.starts_with("light.")) { // the primary light as the project has it: light.radius, light.color/0, light.lit, light.off
+        const edit::Key* p = ctx.selection.primary();
+        if (!p || p->kind != edit::Kind::Light) return nlohmann::json();
+        const auto rows = loadedLights(ctx);
+        const auto it = std::ranges::find(rows, *p, &LightRow::key);
+        if (it == rows.end()) return nlohmann::json();
+        if (n == "light.off") return lightOff(ctx, *p);
+        if (n == "light.flickerTable") return it->light.flicker.size() == 256;
+        formats::UnitOverrides o;
+        o.lights[0] = {formats::LightValues::of(it->light), formats::LightValues::of(it->light)};
+        return pointer(nlohmann::json::parse(formats::overridesToJson("u", o))["lights"]["0"]["values"], n.substr(6));
+    }
+    if (n.starts_with("env.")) { // the current unit's environment as the project has it: env.fogFar, env.sunColor/0
+        const formats::Unit* u = effectiveUnit(ctx, ctx.host->world->currentUnit().data.name);
+        return u ? pointer(environmentJson(formats::EnvironmentValues::of(u->environment)), n.substr(4)) : nlohmann::json();
+    }
+    if (n.starts_with("look.")) { // the last frame's unit look (FrameOptions::unitLook, previews included)
+        const auto& l = ctx.render.lighting.lastLook;
+        return l ? pointer(environmentJson(*l), n.substr(5)) : nlohmann::json();
+    }
+    if (n.starts_with("savedEnv:")) { // savedEnv:<unit>:<pointer>: the saved project's environment override values
+        const size_t colon = n.find(':', 9);
+        if (!ctx.project || colon == std::string::npos) return nlohmann::json();
+        const auto all = formats::loadOverrides(ctx.project->dir() / "levels");
+        const auto u = all.find(n.substr(9, colon - 9));
+        if (u == all.end() || !u->second.environment) return nlohmann::json();
+        return pointer(environmentJson(u->second.environment->values), n.substr(colon + 1));
+    }
+    return std::nullopt;
+}
 
 std::optional<std::string> renderTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s) {
     if (d == "graphics") { // {"set": {"--rt": "full", ...}, "renderer": "opengl" | "vulkan" | "other"}
@@ -74,7 +181,7 @@ std::optional<std::string> renderTestStep(EditorContext& ctx, const std::string&
         saveViewPreferences(ctx);
         return std::string();
     }
-    return std::nullopt;
+    return lightingTestStep(ctx, d, s);
 }
 
 std::optional<nlohmann::json> renderTestProbe(EditorContext& ctx, const std::string& n) {
@@ -116,12 +223,19 @@ std::optional<nlohmann::json> renderTestProbe(EditorContext& ctx, const std::str
         return count > 0 ? sum / count : 0.0;
     }
     if (n.starts_with("image.diff:")) { // mean absolute channel difference (0..255) of two screenshots' viewports
-        const std::string rest = n.substr(11);
+        std::string rest = n.substr(11);
+        float f[4] = {0, 0, 1, 1}; // "@fx0,fy0,fx1,fy1": that part of the viewport only
+        if (const size_t at = rest.find('@'); at != std::string::npos) {
+            if (std::sscanf(rest.c_str() + at + 1, "%f,%f,%f,%f", &f[0], &f[1], &f[2], &f[3]) != 4) return nlohmann::json();
+            rest.resize(at);
+        }
         const size_t comma = rest.find(',');
         if (comma == std::string::npos) return nlohmann::json();
         const auto a = readPpm(rest.substr(0, comma)), b = readPpm(rest.substr(comma + 1));
         if (!a || !b || a->w != b->w || a->h != b->h) return nlohmann::json();
-        const Rect r = sceneRect(ctx, *a);
+        const Rect v = sceneRect(ctx, *a);
+        const auto at = [](int lo, int hi, float t) { return lo + int(float(hi - lo) * std::clamp(t, 0.0f, 1.0f)); };
+        const Rect r{at(v.x0, v.x1, f[0]), at(v.y0, v.y1, f[1]), at(v.x0, v.x1, f[2]), at(v.y0, v.y1, f[3])};
         double sum = 0;
         for (int y = r.y0; y < r.y1; ++y)
             for (int x = r.x0; x < r.x1; ++x)
@@ -132,7 +246,7 @@ std::optional<nlohmann::json> renderTestProbe(EditorContext& ctx, const std::str
         const double count = double(r.x1 - r.x0) * double(r.y1 - r.y0) * 3;
         return count > 0 ? sum / count : 0.0;
     }
-    return std::nullopt;
+    return lightingTestProbe(ctx, n);
 }
 
 } // namespace ou::editor

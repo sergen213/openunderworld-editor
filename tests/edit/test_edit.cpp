@@ -278,6 +278,42 @@ TEST(Edit, CommandsTransformUndoRedo) {
     EXPECT_FALSE(c.locked(door));
 }
 
+TEST(Edit, CommandsEnvironmentAndLightExtras) {
+    TempDir t("cmd-environment");
+    Project p = Project::create(t.path, "C", t.path / "nogame");
+    History h;
+    Commands c(p, h, synthetic());
+    const float fogFar = c.effectiveUnit("u1")->environment.fogFar;
+    ASSERT_TRUE(c.setEnvironment("u1", "fogFar", 4321.0).ok);
+    ASSERT_TRUE(c.setEnvironment("u1", "sunColor/1", 0.5).ok);
+    EXPECT_EQ(c.effectiveUnit("u1")->environment.fogFar, 4321.f);
+    EXPECT_EQ(c.effectiveUnit("u1")->environment.sunColor[1], 0.5f);
+    EXPECT_FALSE(c.setEnvironment("u1", "fogFar", "far").ok) << "refused: not a number";
+    EXPECT_FALSE(c.setEnvironment("u1", "pssmSplits/9", 0.5).ok) << "refused: no such split";
+    EXPECT_EQ(c.effectiveUnit("u1")->environment.fogFar, 4321.f) << "a refused edit changes nothing";
+
+    const Key light{"u1", Kind::Light, 0};
+    ASSERT_TRUE(c.setProperty(light, "values/fadeRange", 250.0).ok);
+    EXPECT_EQ(c.effectiveUnit("u1")->environment.lights[0].fadeRange, 250.f);
+
+    p.save();
+    const auto saved = formats::loadOverrides(t.path / "levels"); // what the engine reads
+    ASSERT_TRUE(saved.at("u1").environment);
+    EXPECT_EQ(saved.at("u1").environment->values.fogFar, 4321.f);
+    EXPECT_EQ(saved.at("u1").environment->original.fogFar, fogFar);
+    EXPECT_EQ(saved.at("u1").lights.at(0).values.fadeRange, 250.f);
+
+    c.undo(); // the light
+    ASSERT_TRUE(c.setEnvironment("u1", "", nullptr).ok);
+    EXPECT_EQ(c.effectiveUnit("u1")->environment.fogFar, fogFar);
+    EXPECT_TRUE(p.find("u1")->get("environment", "values").is_null());
+    c.undo();
+    EXPECT_EQ(c.effectiveUnit("u1")->environment.fogFar, 4321.f);
+    c.undo(), c.undo();
+    EXPECT_EQ(c.effectiveUnit("u1")->environment.fogFar, fogFar);
+    EXPECT_TRUE(p.find("u1")->get("environment", "original").is_null());
+}
+
 TEST(Edit, CommandsCreateDeleteDuplicateUndo) {
     TempDir t("cmd-structure");
     Project p = Project::create(t.path, "C", t.path / "nogame");

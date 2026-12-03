@@ -39,11 +39,12 @@ void migrate(json& doc, const char* field, int target, const Migrations& steps);
 //   "added"   uid -> {uid, copyOf, objectId, position, rotation, scale, flags, marker} (editor intros)
 //   "imfs"    index -> {original, matrix}
 //   "lights"  index -> {original, values}
+//   "environment" "original" / "values" -> the unit's fog, ambient, sun, shadows (formats::EnvironmentValues JSON)
 //   "editor"  Key::local() -> {label, tags, layer, group, locked, hidden} (editor metadata, ignored by the engine)
 class Document {
 public:
     static constexpr int kVersion = 1; // "editorVersion" (the engine part has its own "version")
-    static inline const char* const kSections[] = {"intros", "added", "imfs", "lights", "editor"};
+    static inline const char* const kSections[] = {"intros", "added", "imfs", "lights", "environment", "editor"};
 
     explicit Document(std::string unit = {});
     const std::string& unit() const { return unit_; }

@@ -1,0 +1,520 @@
+{
+ "version": 1,
+ "name": "lighting: light list, shapes, preview off / solo, light and environment overrides (live, undo, saved), environment drag preview",
+ "maxFrames": 1500,
+ "steps": [
+  {
+   "do": "open-level",
+   "unit": "l2_cliffclimb"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "expect": "lights.count",
+   "min": 1
+  },
+  {
+   "do": "new-project",
+   "path": "proj",
+   "name": "Lighting"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "expect": "project.open",
+   "eq": true
+  },
+  {
+   "do": "select-light",
+   "index": 2,
+   "focus": false
+  },
+  {
+   "do": "set-camera",
+   "position": [
+    -35002.4,
+    -15613.9,
+    565.2
+   ],
+   "target": [
+    -34746.9,
+    -14647.1,
+    569.1
+   ]
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "do": "light-shapes",
+   "mode": "all"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 2
+  },
+  {
+   "expect": "lights.shapeLines",
+   "min": 96
+  },
+  {
+   "do": "screenshot",
+   "path": "shapes.ppm"
+  },
+  {
+   "do": "light-shapes",
+   "mode": "off"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 2
+  },
+  {
+   "expect": "lights.shapeLines",
+   "eq": 0
+  },
+  {
+   "do": "clear-selection"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "do": "screenshot",
+   "path": "base.ppm"
+  },
+  {
+   "do": "screenshot",
+   "path": "base2.ppm"
+  },
+  {
+   "expect": "image.diff:base.ppm,base2.ppm@0.3,0.3,0.8,1.0",
+   "max": 99
+  },
+  {
+   "do": "select-light",
+   "index": 2,
+   "focus": false
+  },
+  {
+   "do": "set-light",
+   "field": "position",
+   "value": [
+    -34900.0,
+    -14900.0,
+    700.0
+   ]
+  },
+  {
+   "do": "set-light",
+   "field": "direction",
+   "value": [
+    0.28,
+    0.48,
+    -0.83
+   ]
+  },
+  {
+   "do": "set-light",
+   "field": "coneOuter",
+   "value": 1.5
+  },
+  {
+   "do": "set-light",
+   "field": "coneInner",
+   "value": 1.2
+  },
+  {
+   "do": "set-light",
+   "field": "radius",
+   "value": 3000
+  },
+  {
+   "do": "set-light",
+   "field": "color",
+   "value": [
+    8.0,
+    0.3,
+    0.3
+   ]
+  },
+  {
+   "do": "set-light",
+   "field": "fadeRange",
+   "value": 0
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "expect": "light.radius",
+   "eq": 3000
+  },
+  {
+   "expect": "light.color/0",
+   "eq": 8.0
+  },
+  {
+   "expect": "light.position/0",
+   "eq": -34900.0
+  },
+  {
+   "expect": "project.dirty",
+   "eq": true
+  },
+  {
+   "do": "clear-selection"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "do": "screenshot",
+   "path": "edited.ppm"
+  },
+  {
+   "expect": "image.diff:base.ppm,edited.ppm@0.3,0.3,0.8,1.0",
+   "min": 2.0
+  },
+  {
+   "do": "select-light",
+   "index": 2,
+   "focus": false
+  },
+  {
+   "do": "light-preview",
+   "off": true
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "expect": "light.off",
+   "eq": true
+  },
+  {
+   "expect": "lights.off",
+   "eq": 1
+  },
+  {
+   "expect": "light.lit",
+   "eq": true
+  },
+  {
+   "do": "clear-selection"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "do": "screenshot",
+   "path": "off.ppm"
+  },
+  {
+   "expect": "image.diff:edited.ppm,off.ppm@0.3,0.3,0.8,1.0",
+   "min": 2.0
+  },
+  {
+   "do": "light-preview",
+   "clear": true
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "expect": "lights.off",
+   "eq": 0
+  },
+  {
+   "do": "screenshot",
+   "path": "back.ppm"
+  },
+  {
+   "expect": "image.diff:edited.ppm,back.ppm@0.3,0.3,0.8,1.0",
+   "max": 1.0
+  },
+  {
+   "do": "select-light",
+   "index": 2,
+   "focus": false
+  },
+  {
+   "do": "light-preview",
+   "solo": true
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "expect": "light.off",
+   "eq": false
+  },
+  {
+   "expect": "lights.off",
+   "eq": 10
+  },
+  {
+   "do": "clear-selection"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "do": "screenshot",
+   "path": "solo.ppm"
+  },
+  {
+   "expect": "image.diff:edited.ppm,solo.ppm@0.3,0.3,0.8,1.0",
+   "max": 99
+  },
+  {
+   "do": "light-preview",
+   "clear": true
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "do": "undo"
+  },
+  {
+   "do": "undo"
+  },
+  {
+   "do": "undo"
+  },
+  {
+   "do": "undo"
+  },
+  {
+   "do": "undo"
+  },
+  {
+   "do": "undo"
+  },
+  {
+   "do": "undo"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "expect": "project.dirty",
+   "eq": false
+  },
+  {
+   "do": "screenshot",
+   "path": "undone.ppm"
+  },
+  {
+   "expect": "image.diff:base.ppm,undone.ppm@0.3,0.3,0.8,1.0",
+   "max": 1.0
+  },
+  {
+   "do": "select-light",
+   "index": 2,
+   "focus": false
+  },
+  {
+   "expect": "light.radius",
+   "eq": 8000
+  },
+  {
+   "do": "redo"
+  },
+  {
+   "do": "redo"
+  },
+  {
+   "do": "redo"
+  },
+  {
+   "do": "redo"
+  },
+  {
+   "do": "redo"
+  },
+  {
+   "do": "redo"
+  },
+  {
+   "do": "redo"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "expect": "light.radius",
+   "eq": 3000
+  },
+  {
+   "do": "clear-selection"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "do": "screenshot",
+   "path": "litedit.ppm"
+  },
+  {
+   "expect": "image.diff:edited.ppm,litedit.ppm@0.3,0.3,0.8,1.0",
+   "max": 1.0
+  },
+  {
+   "do": "set-environment",
+   "field": "fogColor",
+   "value": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "do": "set-environment",
+   "field": "fogNear",
+   "value": 0
+  },
+  {
+   "do": "set-environment",
+   "field": "fogFar",
+   "value": 1500
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "expect": "env.fogFar",
+   "eq": 1500
+  },
+  {
+   "expect": "env.fogColor/0",
+   "eq": 1.0
+  },
+  {
+   "expect": "look.fogFar",
+   "eq": 1500
+  },
+  {
+   "do": "screenshot",
+   "path": "fog.ppm"
+  },
+  {
+   "expect": "image.diff:litedit.ppm,fog.ppm",
+   "min": 1.0
+  },
+  {
+   "do": "environment-preview",
+   "field": "fogColor",
+   "value": [
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "look.fogColor/2",
+   "eq": 1.0
+  },
+  {
+   "expect": "env.fogColor/2",
+   "eq": 0.0
+  },
+  {
+   "do": "screenshot",
+   "path": "preview.ppm"
+  },
+  {
+   "expect": "image.diff:fog.ppm,preview.ppm",
+   "min": 1.0
+  },
+  {
+   "do": "environment-preview",
+   "clear": true
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "look.fogColor/2",
+   "eq": 0.0
+  },
+  {
+   "do": "save-project"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "project.dirty",
+   "eq": false
+  },
+  {
+   "expect": "project.problems",
+   "eq": 0
+  },
+  {
+   "expect": "savedEnv:l2_cliffclimb:fogFar",
+   "eq": 1500
+  },
+  {
+   "expect": "savedEnv:l2_cliffclimb:fogColor/0",
+   "eq": 1.0
+  },
+  {
+   "do": "set-environment",
+   "reset": true
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "expect": "env.fogFar",
+   "ne": 1500
+  },
+  {
+   "expect": "look.fogFar",
+   "ne": 1500
+  },
+  {
+   "do": "undo"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "expect": "env.fogFar",
+   "eq": 1500
+  },
+  {
+   "expect": "look.fogFar",
+   "eq": 1500
+  }
+ ]
+}

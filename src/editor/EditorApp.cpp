@@ -63,6 +63,8 @@ EditorApp::EditorApp(LogCapture* log, std::optional<EditorTest> test, std::files
     ctx_.panels.push_back(makeWorldSettingsPanel());
     ctx_.panels.push_back(makeHistoryPanel());
     ctx_.panels.push_back(makeRenderingPanel());
+    ctx_.panels.push_back(makeLightingPanel());
+    ctx_.panels.push_back(makeEnvironmentPanel());
     registerCommands();
     registerRenderCommands(ctx_.commands);
 }

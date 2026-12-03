@@ -15,7 +15,8 @@ const std::set<std::string> kCommands{"open-level", "wait-frames", "set-camera",
                                       "duplicate",  "delete",      "undo",       "redo",
                                       "tool",       "click",       "box",        "gizmo",      "surface",   "bookmark",
                                       "set-view",   "frame-all",   "drop-to-surface", "focus", "clear-selection",
-                                      "graphics",   "revert-graphics", "brightness", "view-mode", "time-of-day", "show-overlays"};
+                                      "graphics",   "revert-graphics", "brightness", "view-mode", "time-of-day", "show-overlays",
+                                      "select-light", "light-preview", "set-light", "set-environment", "environment-preview", "light-shapes"};
 const std::set<std::string> kOps{"eq", "ne", "min", "max"};
 
 [[noreturn]] void bad(size_t i, const std::string& why) { throw std::runtime_error("step " + std::to_string(i + 1) + ": " + why); }
@@ -100,6 +101,10 @@ EditorTest EditorTest::parse(const nlohmann::json& j) {
             if (d == "brightness" && !(s.contains("value") && s["value"].is_number())) bad(i, "brightness needs \"value\"");
             if (d == "view-mode" && !(s.contains("mode") && s["mode"].is_string())) bad(i, "view-mode needs \"mode\" (lit, wireframe, ...)");
             if (d == "time-of-day" && !(s.contains("hours") && s["hours"].is_number())) bad(i, "time-of-day needs \"hours\"");
+            if ((d == "set-light" || (d == "set-environment" && !s.value("reset", false)) || (d == "environment-preview" && !s.value("clear", false))) &&
+                !(s.contains("field") && s["field"].is_string() && s.contains("value")))
+                bad(i, d + " needs \"field\" and \"value\"");
+            if (d == "light-shapes" && !(s.contains("mode") && s["mode"].is_string())) bad(i, "light-shapes needs \"mode\": off | selected | all");
         }
         t.steps_.push_back(s);
     }
