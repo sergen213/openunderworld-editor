@@ -1,5 +1,7 @@
 #include "edit/Commands.hpp"
 
+#include "game/EventGraph.hpp"
+
 #define GLM_ENABLE_EXPERIMENTAL
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -160,10 +162,29 @@ Result Commands::commit(Builder& b, std::string label, uint64_t mergeKey) {
 }
 
 void Commands::write(const Transaction& t, bool undo) {
+    const auto set = [&](const Change& c, const json& v) {
+        if (c.section == kGraphSection) project_.setGraph(c.unit, v); // event graphs: their own files
+        else project_.document(c.unit).set(c.section, c.key, v);
+    };
     if (undo)
-        for (auto it = t.changes.rbegin(); it != t.changes.rend(); ++it) project_.document(it->unit).set(it->section, it->key, it->before);
+        for (auto it = t.changes.rbegin(); it != t.changes.rend(); ++it) set(*it, it->before);
     else
-        for (const auto& c : t.changes) project_.document(c.unit).set(c.section, c.key, c.after);
+        for (const auto& c : t.changes) set(c, c.after);
+}
+
+Result Commands::setGraph(const std::string& unit, json graph, std::string label, uint64_t mergeKey) {
+    if (!graph.is_null()) {
+        try {
+            if (game::graph::fromJson(graph).unit != unit) return {false, "the graph names another unit"};
+        } catch (const std::exception& e) {
+            return {false, e.what()};
+        }
+    }
+    Transaction t{std::move(label), {Change{unit, kGraphSection, kGraphSection, project_.graph(unit), graph}}, mergeKey};
+    if (t.changes[0].before == t.changes[0].after) return {};
+    project_.setGraph(unit, std::move(graph));
+    history_.push(std::move(t));
+    return {};
 }
 
 void Commands::publish() {
@@ -195,7 +216,7 @@ void Commands::live(const Transaction& t, bool undo) {
         return world_ && std::ranges::any_of(world_->units(), [&](const game::LoadedUnit& u) { return u.data.name == unit; });
     };
     for (const auto& c : t.changes) {
-        if (c.section == "editor") continue;
+        if (c.section == "editor" || c.section == kGraphSection) continue; // graphs: the editor's GraphRuntime reads the project
         data = true;
         if (c.section == "imfs" || c.section == "lights") { // render data only: the host re-decodes the unit's scene
             if (hooks.unitDataChanged) hooks.unitDataChanged(c.unit);

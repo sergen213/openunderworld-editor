@@ -1,5 +1,7 @@
 #include "edit/Project.hpp"
 
+#include "game/EventGraph.hpp"
+
 #include <fcntl.h>
 #include <unistd.h>
 
@@ -157,6 +159,30 @@ std::string readFile(const fs::path& p) {
     return s.str();
 }
 
+// "<unit>.graph.json" -> unit (an event graph file), nullopt for other files
+std::optional<std::string> graphUnit(const fs::path& p) {
+    const fs::path stem = p.stem();
+    if (stem.extension() != ".graph") return std::nullopt;
+    return stem.stem().string();
+}
+
+json readGraph(const fs::path& p, const std::string& unit) {
+    try {
+        json j = json::parse(readFile(p));
+        if (game::graph::fromJson(j).unit != unit) throw ProjectError("names another unit than " + unit);
+        return j;
+    } catch (const std::exception& e) { // json, graph or ProjectError: the whole file is refused
+        throw ProjectError(p.string() + ": " + e.what());
+    }
+}
+
+// An autosave newer than its saved file by time (save() removes the autosaves: one written in the save's clock tick
+// counts) and by content, or one without a saved file.
+bool newerAutosave(const fs::path& autosave, const fs::path& saved) {
+    if (!fs::exists(autosave)) return false;
+    return !fs::exists(saved) || (fs::last_write_time(autosave) >= fs::last_write_time(saved) && readFile(autosave) != readFile(saved));
+}
+
 // a inside b (both made absolute, symlinks resolved where they exist)
 bool inside(const fs::path& a, const fs::path& b) {
     if (b.empty()) return false;
@@ -227,6 +253,10 @@ Project Project::open(const fs::path& dir, const Migrations& projectSteps, const
     if (fs::is_directory(dir / "levels"))
         for (const auto& e : fs::directory_iterator(dir / "levels")) {
             if (!e.is_regular_file() || e.path().extension() != ".json") continue; // .tmp / .bak left by a crash: ignored
+            if (const auto unit = graphUnit(e.path())) { // <unit>.graph.json
+                p.graphs_[*unit] = readGraph(e.path(), *unit);
+                continue;
+            }
             Document d;
             try {
                 d = Document::fromJson(readFile(e.path()), documentSteps);
@@ -263,6 +293,13 @@ void Project::save(const std::function<std::optional<formats::Unit>(const std::s
             problems.push_back(unit + ": " + e.what());
         }
     }
+    for (const auto& [unit, g] : graphs_) {
+        try {
+            if (game::graph::fromJson(g).unit != unit) problems.push_back(unit + ".graph.json: names another unit");
+        } catch (const std::exception& e) {
+            problems.push_back(unit + ".graph.json: " + e.what());
+        }
+    }
     if (!problems.empty()) {
         std::string all = "not saved:";
         for (const auto& p : problems) all += "\n  " + p;
@@ -275,14 +312,20 @@ void Project::save(const std::function<std::optional<formats::Unit>(const std::s
         if (d.empty() && !fs::exists(file)) continue;
         writeAtomic(file, d.toJson());
     }
+    for (const auto& [unit, g] : graphs_) writeAtomic(dir_ / "levels" / (unit + ".graph.json"), g.dump(2) + "\n");
     std::error_code ec;
+    for (const auto& unit : removedGraphs_)
+        if (!graphs_.contains(unit)) fs::remove(dir_ / "levels" / (unit + ".graph.json"), ec);
+    removedGraphs_.clear();
     for (const auto& [unit, d] : documents_) fs::remove(dir_ / ".autosave" / (unit + ".json"), ec);
+    for (const auto& [unit, g] : graphs_) fs::remove(dir_ / ".autosave" / (unit + ".graph.json"), ec);
 }
 
 void Project::autosave() const {
     fs::create_directories(dir_ / ".autosave");
     for (const auto& [unit, d] : documents_)
         if (!d.empty() || fs::exists(dir_ / "levels" / (unit + ".json"))) writeAtomic(dir_ / ".autosave" / (unit + ".json"), d.toJson());
+    for (const auto& [unit, g] : graphs_) writeAtomic(dir_ / ".autosave" / (unit + ".graph.json"), g.dump(2) + "\n");
 }
 
 std::vector<std::string> Project::recoverable() const {
@@ -290,19 +333,36 @@ std::vector<std::string> Project::recoverable() const {
     if (!fs::is_directory(dir_ / ".autosave")) return out;
     for (const auto& e : fs::directory_iterator(dir_ / ".autosave")) {
         if (!e.is_regular_file() || e.path().extension() != ".json") continue;
-        const fs::path saved = dir_ / "levels" / e.path().filename();
-        // Newer by time (save() removes the autosaves: one written in the save's clock tick counts) and by content.
-        if (!fs::exists(saved) || (fs::last_write_time(e.path()) >= fs::last_write_time(saved) && readFile(e.path()) != readFile(saved)))
-            out.push_back(e.path().stem().string());
+        if (newerAutosave(e.path(), dir_ / "levels" / e.path().filename()))
+            out.push_back(graphUnit(e.path()).value_or(e.path().stem().string()));
     }
     std::ranges::sort(out);
+    out.erase(std::unique(out.begin(), out.end()), out.end()); // a document and a graph of one unit
     return out;
 }
 
 void Project::recover(const std::string& unit) {
-    Document d = Document::fromJson(readFile(dir_ / ".autosave" / (unit + ".json")));
-    if (d.unit() != unit) throw ProjectError(unit + ": autosave names unit '" + d.unit() + "'");
-    documents_.insert_or_assign(unit, std::move(d));
+    const fs::path doc = dir_ / ".autosave" / (unit + ".json"), graph = dir_ / ".autosave" / (unit + ".graph.json");
+    const bool docNewer = newerAutosave(doc, dir_ / "levels" / (unit + ".json"));
+    const bool graphNewer = newerAutosave(graph, dir_ / "levels" / (unit + ".graph.json"));
+    if (!docNewer && !graphNewer) throw ProjectError(unit + ": no newer autosave");
+    if (docNewer) {
+        Document d = Document::fromJson(readFile(doc));
+        if (d.unit() != unit) throw ProjectError(unit + ": autosave names unit '" + d.unit() + "'");
+        documents_.insert_or_assign(unit, std::move(d));
+    }
+    if (graphNewer) graphs_[unit] = readGraph(graph, unit), ++graphsVersion_;
+}
+
+json Project::graph(const std::string& unit) const {
+    const auto it = graphs_.find(unit);
+    return it == graphs_.end() ? json() : it->second;
+}
+
+void Project::setGraph(const std::string& unit, json graph) {
+    if (graph.is_null()) graphs_.erase(unit), removedGraphs_.insert(unit);
+    else graphs_[unit] = std::move(graph);
+    ++graphsVersion_;
 }
 
 std::map<std::string, formats::UnitOverrides> Project::overrides() const {

@@ -71,6 +71,12 @@ public:
     json meta(const Key& key) const; // {} when none
     bool locked(const Key& key) const;
 
+    // Replaces `unit`'s event graph (the engine's JSON form, game/EventGraph.hpp; null removes it) as one transaction
+    // (`mergeKey` != 0 folds a node drag into one). Refused when the graph is not valid (game::graph::fromJson). The
+    // world is not touched: the editor's GraphRuntime reads the project's graphs.
+    static constexpr const char* kGraphSection = "graph"; // the Change section of graph edits
+    Result setGraph(const std::string& unit, json graph, std::string label, uint64_t mergeKey = 0);
+
     bool undo() { return history_.undo(); }
     bool redo() { return history_.redo(); }
     // Publishes the overrides now (a drag publishes only at its end: setUnitOverrides re-reads the units' DRMs), and
