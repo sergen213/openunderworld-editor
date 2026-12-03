@@ -68,6 +68,9 @@ public:
     // "wave/1/0"); `original` = the intro data's own values (formats::WaterValues::read, as JSON), recorded on the first
     // edit. The unit re-enters (game::findWater reads it at load). An empty field with a null value: the original again.
     Result setWater(const std::string& unit, int32_t uid, const json& original, std::string_view field, json value);
+    // A terrain group's collision on (true) or off (false) as the unit loads, by its unit model-list index
+    // (collision::CollisionMesh::setTerrainGroupEnabled's key); null: the data's own state again. The unit re-enters.
+    Result setTerrainGroup(const std::string& unit, uint32_t model, json enabled);
     // New editor intros copying `keys` (intros only), moved by `offset`.
     Result duplicate(std::span<const Key> keys, glm::vec3 offset = glm::vec3(0));
     Result create(const std::string& unit, uint16_t objectId, const Transform& t);

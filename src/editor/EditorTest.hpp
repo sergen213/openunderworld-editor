@@ -54,6 +54,12 @@
 //     {"do": "select-water", "index": 0, "focus": false} | {"do": "set-water", "field": "depth", "value": 300} | {"do": "set-water", "surface": 900} |
 //     {"do": "set-water", "reset": true} | {"do": "water-shapes", "mode": "all"} | {"do": "water-debug", "view": 1..6 | 0},
 //     {"do": "select-material", "index": 3 | "pick": "textured"} | {"do": "validate-shader", "stage": "pixel|vertex"},
+//   Physics (EditorTestPhysics.cpp; Physics.hpp):
+//     {"do": "physics-overlays", "shapes": true, "contacts": true, ...} (Show menu > Physics keys; "all": true|false),
+//     {"do": "physics-query", "tool": "ray|sphere|capsule|overlap|ground|off", "at": [fx, fy] (viewport fraction; a click),
+//      "radius": 79, "height": 512, "mask": "solid|camera|sight|terrain"} | {"do": "select-body", "index": 0, "kind": "loose"},
+//     {"do": "terrain-group", "model": 3 | "pick": "hit|picked", "unit": "...", "enabled": false | null} ("hit": the last query's
+//      group, "picked": the last step's) | {"do": "terrain-group", "aim": n} (the camera faces the n-th toggleable group),
 //     {"do": "mouse", "to": "viewport" | [fx, fy] | "gizmo-x" (with "pixels": 40 from its centre along
 //      that gizmo axis on screen, or "along": 40 from the mouse)} | {"do": "mouse", "button": "right", "down": true} | {"do": "mouse", "dx": 10,
 //      "dy": 0} | {"do": "mouse", "wheel": 1},                                       SDL events, as a user's
@@ -109,6 +115,12 @@
 // Water probes: water.count|shapeLines|debug, water.<surface|bottom|half/N|waves|flow|overridden|value/<ptr>|original/<ptr>|saved/<ptr>>
 // (primary volume; saved: the saved project's override). Material probes: materials.count|translatedPs, material.id|images,
 // material.<vs|ps>.<translated|glslLength|disassemblyLength|validation> (selected material).
+// Physics probes: physics.bodies|awake|rows|asleep|kinds.<kind>|layers|lines|contacts|recorded|stepMs, body.<kind|uid|
+// object|mass|asleep|speed|prims|dataMass> (the inspected body), query.<hit|x|y|z|nz|unit|group|model|owner|material|mask|
+// overlaps|jolt|picked> (the last query; jolt: distance of Jolt's hit from it; picked: it met terrain.picked's group), terrain.groups|disabled (loaded units),
+// terrain.disabledLines (Show > Collision's red lines in its radius),
+// terrain.enabled.<unit>.<model>, terrain.saved.<unit>.<model> (the saved project's override, null none),
+// terrain.picked.enabled|saved (the last terrain-group step's group).
 #pragma once
 
 #include <filesystem>
