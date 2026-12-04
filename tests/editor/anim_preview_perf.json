@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "name": "animation preview performance: Lara's clip playing in the Animation panel's preview keeps the editor's frame rate (the part stays on the GPU; a pose sends its vertices only; Vulkan: pipelined, no GPU wait). Budget 60 ms: on Vulkan each preview texture update is Dear ImGui's vkQueueWaitIdle (~50 ms/frame measured; OpenGL 16.7)",
+  "maxFrames": 1200,
+  "steps": [
+    {"do": "open-level", "unit": "l2_cliffclimb"},
+    {"do": "wait-frames", "frames": 20},
+    {"do": "toggle-panel", "panel": "Animation", "open": true},
+    {"do": "anim-subject", "subject": "lara"},
+    {"do": "anim-set", "loop": true},
+    {"do": "anim-play", "on": true},
+    {"do": "wait-frames", "frames": 60},
+    {"do": "mark"},
+    {"do": "wait-frames", "frames": 240},
+    {"expect": "anim.renders", "min": 60},
+    {"expect": "fps", "min": 1},
+    {"expect": "frameMs.sinceMark", "max": 60},
+    {"do": "anim-play", "on": false}
+  ]
+}

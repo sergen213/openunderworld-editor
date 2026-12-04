@@ -221,7 +221,9 @@ void renderOverlayLines(EditorContext& ctx, std::vector<render::DebugLine>& out)
     if (!r.showCollision && !r.showMarkup) return;
     // the engine's emitters (collision/CollisionDebug.hpp): solid green, not solid grey, disabled terrain groups red,
     // moving solids orange
-    const collision::DebugFilter f{ctx.viewCamera.position, r.overlayRadius}; // drawn outside Play only (EditorApp::selectionLines)
+    collision::DebugFilter f{ctx.viewCamera.position, r.overlayRadius}; // drawn outside Play only (EditorApp::selectionLines)
+    if (ctx.sceneRect && ctx.sceneRect->height > 0) // and only what the viewport can show: the line budget goes to the view
+        f.clip = ctx.viewCamera.projection(float(ctx.sceneRect->width) / float(ctx.sceneRect->height)) * ctx.viewCamera.view();
     const auto& col = ctx.host->world->collision();
     std::vector<collision::DebugLine> lines;
     if (r.showCollision) {

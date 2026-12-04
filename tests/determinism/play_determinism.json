@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "name": "play determinism: Edit does not tick; Play runs ou-game's simulation (the ctest compares OU_STATE_HASH_LOG with ou-game's)",
+  "maxFrames": 1200,
+  "steps": [
+    {"do": "wait-frames", "frames": 10},
+    {"expect": "mode", "eq": "edit"},
+    {"expect": "ticks", "eq": 0},
+    {"do": "play"},
+    {"do": "wait-frames", "frames": 420},
+    {"expect": "mode", "eq": "play"},
+    {"expect": "ticks", "min": 361},
+    {"do": "stop"},
+    {"do": "wait-frames", "frames": 10},
+    {"expect": "pie.restored", "eq": true}
+  ]
+}

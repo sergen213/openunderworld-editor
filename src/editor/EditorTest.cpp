@@ -75,7 +75,9 @@ EditorTest EditorTest::parse(const nlohmann::json& j) {
             int ops = 0;
             for (const auto& [k, v] : s.items())
                 if (kOps.contains(k)) ++ops;
-                else if (k != "expect") bad(i, "unknown key " + k);
+                else if (k == "if") { // the expectation holds only where that probe reads true (rt.supported, ...)
+                    if (!v.is_string()) bad(i, "\"if\" names a probe");
+                } else if (k != "expect") bad(i, "unknown key " + k);
             if (ops != 1) bad(i, "an expectation has exactly one of eq / ne / min / max");
             if ((s.contains("min") && !s["min"].is_number()) || (s.contains("max") && !s["max"].is_number())) bad(i, "min / max take numbers");
         } else {
@@ -129,6 +131,18 @@ bool EditorTest::frame(Host& host) {
         const std::string where = "step " + std::to_string(next_);
         if (s.contains("expect")) {
             const std::string probe = s["expect"];
+            if (s.contains("if")) {
+                const auto cond = host.probe(s["if"].get<std::string>());
+                if (!cond) {
+                    failures_.push_back(where + " if " + s["if"].get<std::string>() + ": unknown probe");
+                    continue;
+                }
+                if (*cond != true) {
+                    std::printf("editor-test: %s expect %s: skipped (%s is %s)\n", where.c_str(), probe.c_str(),
+                                s["if"].get<std::string>().c_str(), cond->dump().c_str());
+                    continue;
+                }
+            }
             const auto v = host.probe(probe);
             const std::string why = !v ? "unknown probe" : checkExpectation(s, *v);
             std::printf("editor-test: %s expect %s: %s\n", where.c_str(), probe.c_str(), why.empty() ? ("ok (" + v->dump() + ")").c_str() : why.c_str());

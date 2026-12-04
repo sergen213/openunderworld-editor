@@ -100,6 +100,10 @@ private:
     std::condition_variable_any cv_;
     std::deque<Job> jobs_;
     std::vector<Result> results_;
+    // Decoded scenes waiting for update()'s draw: the worker stops at this many (a DRM scene is tens of MB and the main
+    // thread draws `budget` a frame; unbounded, a full listing's scenes piled up to hundreds of MB).
+    static constexpr size_t kMaxWaitingScenes = 1;
+    size_t waitingScenes_ = 0; // results_ holding a scene (under m_)
     std::jthread thread_;
 };
 

@@ -30,11 +30,24 @@ middle button and orbits with Alt + left button. Play (Alt+P) runs the game in t
 Shift+F1 releases the mouse, Esc stops); Simulate (Alt+S) runs physics, scripts and AI without input. Stop puts the
 world back as it was at Play. Layout and preferences live in `$XDG_CONFIG_HOME/openunderworld-editor/`.
 
-`ou-editor --editor-test tests/editor/smoke.json ...` runs a scripted editor session with checks (exit 0 pass, 1 fail,
-2 malformed, 77 no display); ctest runs it as `editor_selftest_*`.
+`ou-editor --project DIR` opens a project at start; `ou-game --project DIR` plays one in the standalone game (its level
+overrides and event graphs; saves record it). `ou-editor --version` prints the version, `ou-editor --list-commands` the
+keyboard shortcut reference (docs/shortcuts.md).
+
+## Install and package
+
+`cmake --install build --prefix PREFIX` installs `ou-editor`, the engine's `ou-game` and tools, and the manual
+(`share/doc/OpenUnderworldEditor`). `tools/package.sh [OUT_DIR]` builds a Release tree and packs it as
+`OpenUnderworldEditor-<version>-x86_64.tar.gz` with a `.sha256` (host libraries; nothing is published).
+
+`ou-editor --self-test tests/editor/smoke.json ...` (alias `--editor-test`; `ou-game --editor --self-test ...` too) runs
+a scripted editor session with checks (exit 0 pass, 1 fail, 2 malformed, 77 no display); ctest runs every
+`tests/editor/*.json` as `editor_selftest_*` on OpenGL and Vulkan. `tests/editor/full_workflow.json` is the whole
+editing workflow in one run.
 
 ## Documentation
 
+* [docs/README.md](docs/README.md) — user manual (getting started, every area, [shortcuts](docs/shortcuts.md))
 * [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — design
 * [docs/AUDIT.md](docs/AUDIT.md) — Phase 0 audit of the engine
 * [docs/PROGRESS.md](docs/PROGRESS.md) — engineering progress report

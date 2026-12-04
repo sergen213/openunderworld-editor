@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "name": "idle frame budget: Edit mode with the core panels open (Viewport, Outliner, Details, Content Browser, Log, Console, History, World Settings) stays under a generous frame time",
+  "maxFrames": 1200,
+  "steps": [
+    {"do": "open-level", "unit": "l2_cliffclimb"},
+    {"do": "wait-frames", "frames": 20},
+    {"do": "toggle-panel", "panel": "Log", "open": true},
+    {"do": "toggle-panel", "panel": "Console", "open": true},
+    {"do": "toggle-panel", "panel": "History", "open": true},
+    {"do": "toggle-panel", "panel": "World Settings", "open": true},
+    {"expect": "panel.Outliner", "eq": true},
+    {"expect": "panel.Details", "eq": true},
+    {"expect": "panel.Content Browser", "eq": true},
+    {"expect": "panel.World Settings", "eq": true},
+    {"do": "set-camera", "position": [-35002.4, -15613.9, 565.2], "target": [-34746.9, -14647.1, 569.1]},
+    {"do": "select-uid", "uid": 3831},
+    {"do": "wait-frames", "frames": 60},
+    {"do": "mark"},
+    {"do": "wait-frames", "frames": 240},
+    {"expect": "fps", "min": 1},
+    {"expect": "frameMs.sinceMark", "max": 25},
+    {"do": "show-overlays", "collision": true, "radius": 50000},
+    {"do": "wait-frames", "frames": 30},
+    {"expect": "overlay.collision", "min": 300},
+    {"expect": "overlay.collision", "max": 299999},
+    {"do": "mark"},
+    {"do": "wait-frames", "frames": 120},
+    {"expect": "fps", "min": 1},
+    {"expect": "frameMs.sinceMark", "max": 25},
+    {"do": "show-overlays", "collision": false}
+  ]
+}

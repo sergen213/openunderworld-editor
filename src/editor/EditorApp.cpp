@@ -124,6 +124,11 @@ bool EditorApp::start(app::HostContext& host) {
     std::fprintf(stderr, "ou-editor: started (%s, UI %s), config %s\n", host.rendererName.c_str(),
                  backend_ == Backend::Vulkan ? "Vulkan" : backend_ == Backend::OpenGL ? "OpenGL" : "not drawn: the renderer has no native UI pass",
                  Preferences::configDir().string().c_str());
+    if (startProject_)
+        if (const std::string why = ctx_.openProject(*startProject_); !why.empty()) {
+            std::fprintf(stderr, "ou-editor: error: --project %s: %s\n", startProject_->c_str(), why.c_str());
+            ctx_.notify.error(why);
+        }
     return true;
 }
 
@@ -413,6 +418,10 @@ std::optional<nlohmann::json> EditorApp::probe(const std::string& name) {
     if (name == "overlayLines") return overlayLines_; // overlay + selection lines the last frame drew
     if (name == "hiddenMeshes") return hiddenMeshes_; // meshes the last frame drew at opacity 0 (editor-hidden instances)
     if (name == "fps") return ImGui::GetIO().Framerate; // Dear ImGui's moving average over the last 60 frames
+    if (name == "frameMs.sinceMark") { // mean wall time per editor frame since the last mark
+        const uint64_t n = ctx_.frames - markFrames_;
+        return n ? double(SDL_GetTicksNS() - ctx_.markNs) * 1e-6 / double(n) : 0.0;
+    }
     if (name == "frames") return ctx_.frames;
     if (name == "ticks") return w.ticks();
     if (name == "ticks.sinceMark") return w.ticks() - ctx_.markTicks;
@@ -475,6 +484,7 @@ std::string EditorApp::run(const nlohmann::json& s) {
         ctx_.stop();
     } else if (d == "mark") {
         ctx_.markTicks = ctx_.host->world->ticks(), markScene_ = ctx_.host->sceneVersion, ctx_.markNs = SDL_GetTicksNS();
+        markFrames_ = ctx_.frames;
     } else if (d == "mouse") { // real SDL events into the queue: the next frame's poll takes them through event()
         SDL_Event e{};
         const SDL_WindowID id = SDL_GetWindowID(ctx_.host->window);

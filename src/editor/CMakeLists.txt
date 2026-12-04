@@ -13,6 +13,7 @@ target_include_directories(ou_editor PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ou_editor PUBLIC ou_game_app ou_edit ou_imgui ou_imguizmo)
 add_executable(ou-editor main.cpp)
 target_link_libraries(ou-editor PRIVATE ou_editor)
+target_compile_definitions(ou-editor PRIVATE OU_EDITOR_VERSION="${PROJECT_VERSION}")
 install(TARGETS ou-editor RUNTIME DESTINATION bin)
 
 if(OU_EDITOR_TESTS)
@@ -32,7 +33,7 @@ if(OU_EDITOR_TESTS)
         [ -n "$OU_GAME_DIR" ] && [ -n "$DISPLAY$WAYLAND_DISPLAY" ] || exit 77
         case "$2" in /*) ;; *) exit 1 ;; esac
         rm -rf "$2" && mkdir -p "$2/data" "$2/config" && cd "$2" || exit 1
-        XDG_DATA_HOME="$2/data" XDG_CONFIG_HOME="$2/config" "$0" --game-dir "$OU_GAME_DIR" --renderer "$3" --editor-test "$1" \
+        XDG_DATA_HOME="$2/data" XDG_CONFIG_HOME="$2/config" "$0" --game-dir "$OU_GAME_DIR" --renderer "$3" --self-test "$1" \
           --no-audio --no-movies --no-cinematics --sync-loads --width 1280 --height 720 >"$2/report.txt" 2>"$2/log.txt"
         code=$?
         cat "$2/report.txt"
@@ -64,4 +65,81 @@ if(OU_EDITOR_TESTS)
   endforeach()
   # The Profiler's GPU pass times exist only with OU_VK_PRESENT_STATS (read at renderer start).
   set_tests_properties(editor_selftest_profiler_gpu_vulkan PROPERTIES ENVIRONMENT OU_VK_PRESENT_STATS=1)
+  # `ou-game --editor --self-test FILE` reaches ou-editor's scenario runner (entry.cpp forwards the arguments; on PATH
+  # here): a missing scenario is ou-editor's "editor test" error, exit 2, before any window.
+  add_test(NAME editor_game_launch_self_test COMMAND sh -c [=[
+    out=$(PATH="$1:$PATH" "$0" --editor --self-test /nonexistent/editor-test.json 2>&1); code=$?
+    echo "$out"
+    [ $code = 2 ] && echo "$out" | grep -q 'ou-editor: editor test /nonexistent/editor-test.json']=] $<TARGET_FILE:ou-game> $<TARGET_FILE_DIR:ou-editor>)
+  # The game carries no editor: no Dear ImGui / ImGuizmo and no ou::editor / ou::edit symbol in ou-game, none of them
+  # in its shared libraries (ou-editor must show ImGui, else the check proves nothing).
+  add_test(NAME editor_game_links_no_editor COMMAND sh -c [=[
+    nm -C "$1" | grep -q 'ImGui::' || { echo "no ImGui symbols in ou-editor: the check would prove nothing"; exit 1; }
+    [ "$(nm "$0" | head -c 1)" ] || { echo "no symbols in ou-game"; exit 1; }
+    bad=$(nm -C "$0" | grep -E 'ImGui|ImGuizmo|ou::editor::|ou::edit::' | head -n 5)
+    [ -z "$bad" ] || { echo "ou-game links editor code:"; echo "$bad"; exit 1; }
+    ! ldd "$0" | grep -Ei 'imgui|ou-editor']=] $<TARGET_FILE:ou-game> $<TARGET_FILE:ou-editor>)
+  # Protected-system regression from the editor side: the engine's ballcourt lever input script through ou-game, then
+  # through ou-editor's Play (tests/determinism/play_determinism.json), with OU_STATE_HASH_LOG: the first 360 ticks'
+  # World::stateHash must be the same sequence (the attached editor leaves the simulation as the game runs it).
+  set(dir ${CMAKE_CURRENT_BINARY_DIR}/editor_selftest/play_determinism)
+  add_test(NAME editor_play_determinism COMMAND sh -c [=[
+    [ -n "$OU_GAME_DIR" ] && [ -n "$DISPLAY$WAYLAND_DISPLAY" ] || exit 77
+    game=$0 editor=$1 scenario=$2 script=$3 dir=$4 n=360
+    case "$dir" in /*) ;; *) exit 1 ;; esac
+    rm -rf "$dir" && mkdir -p "$dir/data" "$dir/config" && cd "$dir" || exit 1
+    run() {
+      tag=$1 bin=$2; shift 2
+      XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" OU_STATE_HASH_LOG="$dir/$tag.hashes" "$bin" --game-dir "$OU_GAME_DIR" \
+        --renderer opengl --level 'pc-w\l4_ballcourt.drm' --spawn -20066,14150,3540,0 --input-script "$script" --no-audio \
+        --no-movies --no-cinematics --sync-loads --width 1280 --height 720 "$@" >"$dir/$tag.out" 2>"$dir/$tag.log"
+    }
+    run game "$game" --frames 420 || { echo "ou-game failed"; tail -n 20 "$dir/game.log"; exit 1; }
+    run editor "$editor" --self-test "$scenario" || { echo "ou-editor failed"; cat "$dir/editor.out"; exit 1; }
+    head -n $n "$dir/game.hashes" >"$dir/game.first" && head -n $n "$dir/editor.hashes" >"$dir/editor.first"
+    [ "$(wc -l <"$dir/game.first")" = $n ] && [ "$(wc -l <"$dir/editor.first")" = $n ] || { echo "fewer than $n ticks logged"; exit 1; }
+    echo "game:   $(sed -n "${n}p" "$dir/game.first")"; echo "editor: $(sed -n "${n}p" "$dir/editor.first")"
+    diff "$dir/game.first" "$dir/editor.first" | head -n 6
+    cmp -s "$dir/game.first" "$dir/editor.first"]=]
+    $<TARGET_FILE:ou-game> $<TARGET_FILE:ou-editor> ${PROJECT_SOURCE_DIR}/tests/determinism/play_determinism.json
+    ${OU_ENGINE_DIR}/tests/replays/ballcourt_door_lever.txt ${dir})
+  set_tests_properties(editor_play_determinism PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+  # `ou-game --project DIR` (engine app/game/PlayProject.hpp) plays what the editor made: tests/project_play/make_project.json
+  # authors a ballcourt project (an intro raised, an event graph moving an object) and saves it; then the lever input
+  # script runs through ou-game without it, ou-game with it and ou-editor --project's Play. The project must change the
+  # simulation (stateHash) and the standalone game must simulate it as the editor's Play does (first 360 ticks equal).
+  set(dir ${CMAKE_CURRENT_BINARY_DIR}/editor_selftest/project_play)
+  add_test(NAME editor_game_project_play COMMAND sh -c [=[
+    [ -n "$OU_GAME_DIR" ] && [ -n "$DISPLAY$WAYLAND_DISPLAY" ] || exit 77
+    game=$0 editor=$1 make=$2 play=$3 script=$4 dir=$5 n=360
+    case "$dir" in /*) ;; *) exit 1 ;; esac
+    rm -rf "$dir" && mkdir -p "$dir/data" "$dir/config" && cd "$dir" || exit 1
+    run() {
+      tag=$1 bin=$2; shift 2
+      XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" OU_STATE_HASH_LOG="$dir/$tag.hashes" "$bin" --game-dir "$OU_GAME_DIR" \
+        --renderer opengl --level 'pc-w\l4_ballcourt.drm' --spawn -20066,14150,3540,0 --no-audio \
+        --no-movies --no-cinematics --sync-loads --width 1280 --height 720 "$@" >"$dir/$tag.out" 2>"$dir/$tag.log"
+    }
+    run make "$editor" --self-test "$make" || { echo "making the project failed"; cat "$dir/make.out"; exit 1; }
+    [ -f proj/levels/l4_ballcourt.json ] && [ -f proj/levels/l4_ballcourt.graph.json ] || { echo "no project documents"; ls -R proj; exit 1; }
+    run plain "$game" --input-script "$script" --frames 420 || { echo "ou-game failed"; tail -n 20 plain.log; exit 1; }
+    run project "$game" --input-script "$script" --frames 420 --project "$dir/proj" || { echo "ou-game --project failed"; tail -n 20 project.log; exit 1; }
+    grep 'ou-game: project ' project.log
+    grep -q 'ou-game: project PlayFixture: 1 level override documents, 1 event graphs' project.log || { echo "--project not applied"; exit 1; }
+    run editor "$editor" --input-script "$script" --project "$dir/proj" --self-test "$play" || { echo "ou-editor failed"; cat editor.out; exit 1; }
+    for t in plain project editor; do
+      head -n $n $t.hashes >$t.first
+      [ "$(wc -l <$t.first)" = $n ] || { echo "$t: fewer than $n ticks logged"; exit 1; }
+      echo "$t: $(sed -n "${n}p" $t.first)"
+    done
+    cmp -s plain.first project.first && { echo "the project changed nothing"; exit 1; }
+    diff project.first editor.first | head -n 6
+    cmp -s project.first editor.first]=]
+    $<TARGET_FILE:ou-game> $<TARGET_FILE:ou-editor> ${PROJECT_SOURCE_DIR}/tests/project_play/make_project.json
+    ${PROJECT_SOURCE_DIR}/tests/determinism/play_determinism.json ${OU_ENGINE_DIR}/tests/replays/ballcourt_door_lever.txt ${dir})
+  set_tests_properties(editor_game_project_play PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+  # The keyboard shortcut reference is the registry's: docs/shortcuts.md must be `ou-editor --list-commands`'s output.
+  add_test(NAME editor_shortcuts_doc COMMAND sh -c [=["$0" --list-commands | diff -u "$1" -]=] $<TARGET_FILE:ou-editor>
+    ${PROJECT_SOURCE_DIR}/docs/shortcuts.md)
+  add_test(NAME editor_version COMMAND sh -c [=[v=$("$0" --version) && echo "$v" && [ "$v" = "ou-editor $1" ]]=] $<TARGET_FILE:ou-editor> ${PROJECT_VERSION})
 endif()

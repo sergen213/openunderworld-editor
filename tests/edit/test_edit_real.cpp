@@ -27,12 +27,12 @@ struct ClearOverrides {
     ~ClearOverrides() { formats::clearUnitOverrides(); }
 };
 
-std::unique_ptr<game::World> world(const cdc::BigfileSet& bf, const std::string& unit, std::optional<game::Spawn> spawn = {}) {
+std::unique_ptr<game::World> world(const cdc::BigfileSet& bf, const std::string& unit, std::optional<game::Spawn> spawn = {}, bool tick = true) {
     auto w = std::make_unique<game::World>(game::UnitLoader([&bf](const std::string& n) { return game::loadUnitData(bf, n); }), unit,
                                            game::loadLaraAnims(bf), spawn);
     w->script().setBigfile(&bf);
     w->enemies().setBigfile(&bf);
-    w->tick({}); // the script objects and enemies exist from the first tick
+    if (tick) w->tick({}); // the script objects and enemies exist from the first tick
     return w;
 }
 
@@ -96,6 +96,42 @@ TEST(EditReal, InstanceIndexCliffclimb) {
             break;
         }
     std::cerr << "dormant " << dormant << ", script objects " << objects << ", colliders " << withColliders << ", meshes " << withMeshes << "\n";
+}
+
+// Edit never ticks: the World has no script objects yet. With the script preview (a Runtime given the World's units, as
+// EditorContext::scriptView makes it) the categories are those of the ticked World; without, triggers / doors read
+// Scripted or Prop.
+TEST(EditReal, InstanceCategoriesBeforeFirstTick) {
+    if (!gameDir()) GTEST_SKIP() << "OU_GAME_DIR not set";
+    const cdc::BigfileSet bf(gameDir());
+    const ClearOverrides clear;
+    formats::clearUnitOverrides();
+    const auto names = objectNames(bf);
+    const game::Spawn spawn{{-20066, 14150, 3540}, 0};
+    auto fresh = world(bf, "l4_ballcourt", spawn, false);
+    ASSERT_TRUE(fresh->script().objects().empty());
+    script::Runtime preview;
+    preview.setBigfile(&bf);
+    std::vector<script::UnitRef> refs;
+    for (const auto& u : fresh->units()) refs.push_back({u.data.name, u.data.drm, u.offset});
+    preview.setUnits(refs);
+    ASSERT_FALSE(preview.objects().empty());
+
+    InstanceIndex bare, previewed, ticked;
+    bare.build(*fresh, names);
+    previewed.build(*fresh, names, nullptr, &preview);
+    ticked.build(*world(bf, "l4_ballcourt", spawn), names);
+    const Key door{"l4_ballcourt", Kind::Intro, 6505};
+    ASSERT_TRUE(previewed.find(door));
+    EXPECT_EQ(bare.find(door)->category, Category::Scripted) << "the gap the preview closes";
+    EXPECT_EQ(bare.count(Category::Trigger), 0u) << "the gap the preview closes";
+    EXPECT_EQ(previewed.find(door)->category, Category::Door);
+    EXPECT_FALSE(previewed.find(door)->object) << "object stays the World's";
+    for (const Category c : {Category::Trigger, Category::Door, Category::Switch, Category::Scripted, Category::Prop}) {
+        EXPECT_EQ(previewed.count(c), ticked.count(c)) << categoryName(c);
+        std::cerr << categoryName(c) << ": bare " << bare.count(c) << ", preview " << previewed.count(c) << ", ticked " << ticked.count(c) << "\n";
+    }
+    EXPECT_GT(previewed.count(Category::Trigger), 0u);
 }
 
 // Commands on a live world: a move reaches the script object and its collision (picking finds it there), a delete

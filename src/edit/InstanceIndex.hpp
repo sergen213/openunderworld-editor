@@ -60,11 +60,15 @@ class InstanceIndex {
 public:
     // Rebuilds from the World's loaded units (each re-parsed from UnitData::drm with formats::parseUnit: the published
     // overrides apply), objectlist.txt names, and an optional composed render scene (world-frame mesh transforms, the
-    // host's) for mesh links and bounds.
-    void build(const game::World& w, const std::map<uint16_t, std::string>& names, const scene::SceneData* scene = nullptr);
+    // host's) for mesh links and bounds. `kinds`: the script objects categories come from (Trigger / Door / Switch /
+    // Scripted) when not the World's own — before the first tick the World has none, so the editor passes a preview
+    // runtime (EditorContext::scriptView); Instance::object / hidden stay the World's.
+    void build(const game::World& w, const std::map<uint16_t, std::string>& names, const scene::SceneData* scene = nullptr,
+               const script::Runtime* kinds = nullptr);
     // build() when the World's units, script objects, enemies or the scene changed since the last build (or after
     // invalidate()). True when it rebuilt.
-    bool refresh(const game::World& w, const std::map<uint16_t, std::string>& names, const scene::SceneData* scene = nullptr);
+    bool refresh(const game::World& w, const std::map<uint16_t, std::string>& names, const scene::SceneData* scene = nullptr,
+                 const script::Runtime* kinds = nullptr);
     void invalidate() { signature_.reset(); }
 
     const std::vector<Instance>& all() const { return items_; }

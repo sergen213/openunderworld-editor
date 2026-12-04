@@ -60,6 +60,7 @@ struct FakeHost : EditorTest::Host {
     std::vector<std::string> ran;
     std::optional<nlohmann::json> probe(const std::string& name) override {
         if (name == "ticks") return ticks;
+        if (name == "yes" || name == "no") return name == "yes";
         return std::nullopt;
     }
     std::string run(const nlohmann::json& step) override {
@@ -104,6 +105,19 @@ TEST(EditorTest, Expectations) {
     EXPECT_NE(checkExpectation({{"ne", 3}}, 3), "");
     EXPECT_EQ(checkExpectation({{"min", 2}}, 2.5), "");
     EXPECT_NE(checkExpectation({{"max", 2}}, "x"), "");
+}
+
+// "if": the expectation is checked only where that probe reads true; an unknown condition probe is a failure.
+TEST(EditorTest, ConditionalExpectations) {
+    EXPECT_THROW(scenario(R"({"version": 1, "steps": [{"expect": "ticks", "eq": 1, "if": 3}]})"), std::runtime_error);
+    auto t = scenario(R"({"version": 1, "steps": [
+        {"expect": "ticks", "eq": 99, "if": "no"}, {"expect": "ticks", "eq": 99, "if": "yes"},
+        {"expect": "ticks", "eq": 0, "if": "yes"}, {"expect": "ticks", "eq": 0, "if": "nope"}]})");
+    FakeHost h;
+    while (!t.frame(h)) {}
+    ASSERT_EQ(t.failures().size(), 2u);
+    EXPECT_NE(t.failures()[0].find("expected 99"), std::string::npos);
+    EXPECT_NE(t.failures()[1].find("if nope: unknown probe"), std::string::npos);
 }
 
 // `expected` appears in `all` in that order (other entries may sit between: a new registration needs no edit here).

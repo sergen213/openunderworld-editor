@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "name": "project play fixture: an editor project for l4_ballcourt (intro 6110 raised 300, a graph moving 6102 every 30 ticks), saved to proj/",
+  "maxFrames": 600,
+  "steps": [
+    {"do": "wait-frames", "frames": 10},
+    {"do": "new-project", "path": "proj", "name": "PlayFixture"},
+    {"do": "wait-frames", "frames": 10},
+    {"do": "select-key", "key": "l4_ballcourt/intro:6110"},
+    {"do": "set-transform", "offset": [0, 0, 300]},
+    {"do": "wait-frames", "frames": 5},
+    {"do": "graph-add-node", "type": "event.tick", "pos": [0, 0], "params": {"every": 30}},
+    {"do": "graph-add-node", "type": "action.move", "pos": [320, 0], "params": {"uid": 6102, "offset": [0, 0, 50]}},
+    {"do": "graph-link", "from": [1, "out"], "to": [2, "in"]},
+    {"do": "wait-frames", "frames": 5},
+    {"expect": "graph.nodes.l4_ballcourt", "eq": 2},
+    {"do": "save-project"},
+    {"do": "wait-frames", "frames": 10},
+    {"expect": "project.dirty", "eq": false}
+  ]
+}

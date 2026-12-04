@@ -1,5 +1,7 @@
 // ou-editor: ou-game's host loop (app::gameMain) with the editor's hooks. Takes every ou-game flag, plus
-// --editor-test FILE.json (EditorTest.hpp). Without --level / --chapter / --load / --cine it opens chapter 0's unit.
+// --editor-test FILE.json or its alias --self-test FILE.json (EditorTest.hpp; here --self-test is the editor scenario, not
+// ou-game's gameplay one, which needs a ticking World). Without --level / --chapter / --load / --cine it opens chapter 0's
+// unit.
 #include <cstdio>
 #include <filesystem>
 #include <optional>
@@ -17,11 +19,25 @@ int main(int argc, char** argv) {
     std::filesystem::path gameDir;
     bool entry = false;
     std::optional<ou::game::Spawn> spawn; // --spawn X,Y,Z,YAWDEG (ou-game parses it too)
+    std::optional<std::filesystem::path> startProject;
     for (int i = 1; i < argc; ++i) {
         const std::string_view a = argv[i];
-        if (a == "--editor-test" && i + 1 < argc) {
+        if ((a == "--editor-test" || a == "--self-test") && i + 1 < argc) {
             testFile = argv[++i];
             continue;
+        }
+        if (a == "--project" && i + 1 < argc) { // the editor opens it (ou-game --project plays it standalone)
+            startProject = std::filesystem::absolute(argv[++i]);
+            continue;
+        }
+        if (a == "--version") {
+            std::printf("ou-editor %s\n", OU_EDITOR_VERSION);
+            return 0;
+        }
+        if (a == "--list-commands") { // docs/shortcuts.md: every registered command, its shortcut and what it does
+            const ou::editor::EditorApp app(nullptr, std::nullopt, {});
+            std::fputs(ou::editor::commandsMarkdown(app.commands()).c_str(), stdout);
+            return 0;
         }
         if (a == "--game-dir" && i + 1 < argc) gameDir = std::filesystem::absolute(argv[i + 1]);
         if (float s[4]; a == "--spawn" && i + 1 < argc && std::sscanf(argv[i + 1], "%f,%f,%f,%f", &s[0], &s[1], &s[2], &s[3]) == 4)
@@ -47,6 +63,7 @@ int main(int argc, char** argv) {
     {
         ou::editor::EditorApp app(captured ? &log : nullptr, std::move(test), gameDir);
         app.setStartSpawn(spawn);
+        if (startProject) app.setStartProject(*startProject);
         std::vector<char*> cargs;
         for (auto& s : args) cargs.push_back(s.data());
         code = ou::app::gameMain(int(cargs.size()), cargs.data(), &app);
