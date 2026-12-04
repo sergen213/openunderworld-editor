@@ -29,3 +29,22 @@ foreach(dir src/edit src/editor)
     add_subdirectory(${dir})
   endif()
 endforeach()
+
+# `cmake --install`: ou-editor (src/editor), the engine's ou-game and tools (its own install rules), and the manual
+# (docs/README.md is its index) under share/doc/OpenUnderworldEditor. tools/package.sh makes the tarball from it.
+include(GNUInstallDirs)
+install(FILES README.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
+install(DIRECTORY docs/ DESTINATION ${CMAKE_INSTALL_DOCDIR}/manual FILES_MATCHING PATTERN "*.md" PATTERN audit EXCLUDE)
+if(OU_EDITOR_TESTS)
+  # The installed tree works: both programs and the manual are there, the installed ou-editor starts (--version) and
+  # the installed ou-game knows --project. Stripped, into the build tree (nothing outside it is touched).
+  add_test(NAME editor_install_smoke COMMAND sh -c [=[
+    rm -rf "$1" && cmake --install "$0" --prefix "$1" --strip >/dev/null || exit 1
+    for f in bin/ou-editor bin/ou-game share/doc/OpenUnderworldEditor/README.md share/doc/OpenUnderworldEditor/manual/README.md \
+             share/doc/OpenUnderworldEditor/manual/shortcuts.md; do
+      [ -e "$1/$f" ] || { echo "not installed: $f"; exit 1; }
+    done
+    [ ! -e "$1/share/doc/OpenUnderworldEditor/manual/audit" ] || { echo "internal audit notes installed"; exit 1; }
+    "$1/bin/ou-editor" --version && "$1/bin/ou-game" --help 2>&1 | grep -q -- '--project DIR']=] ${CMAKE_BINARY_DIR} ${CMAKE_BINARY_DIR}/install-smoke)
+  set_tests_properties(editor_install_smoke PROPERTIES TIMEOUT 300)
+endif()
