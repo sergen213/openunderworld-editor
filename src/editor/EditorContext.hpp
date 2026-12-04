@@ -219,7 +219,7 @@ struct EditorContext {
         std::function<void(EditorContext&, size_t button, const std::string& text)> done;
     };
     std::optional<Prompt> prompt;
-    enum class ProjectDialog : uint8_t { None, New, Open };
+    enum class ProjectDialog : uint8_t { None, New, Open, SaveAs };
     ProjectDialog projectDialog = ProjectDialog::None;
 
     bool dirty() const { return project && (history.dirty() || recovered || settingsDirty); }
@@ -230,6 +230,20 @@ struct EditorContext {
     void autosave();
     // Runs `then` now when nothing is unsaved, else asks Save / Don't Save / Cancel first (`what`: "Open Project", ...).
     void confirmDiscard(const std::string& what, std::function<void(EditorContext&)> then);
+    // ---- project management (ProjectManagement.cpp; docs/projects.md) ----
+    // Save Project As: the project written to `dir` (newProjectProblem's refusals), which becomes the open project.
+    std::string saveProjectAs(const std::filesystem::path& dir); // "" = done
+    // The recent list without the entries whose project.json is gone; each removed one noted. Returns them.
+    std::vector<std::string> pruneRecentProjects();
+    // Asks, then empties the unit's level document (one undoable edit; its event graph stays).
+    void confirmRevertLevel(const std::string& unit);
+    edit::Result revertLevel(const std::string& unit);
+    // Asks, then deletes the imported models no document places (edit::unusedModels; not undoable).
+    void confirmDeleteUnusedMeshes();
+    // Project Settings fields that are not document edits (name, details, start level, game directory binding):
+    // applied to the project now and written with the next Save (settingsDirty).
+    void editProjectSettings(const std::function<void(edit::Project&)>& change);
+    bool startScreen = false; // the start screen (no project at start; File > Start Screen) is shown
     // The window's close button / desktop quit (EditorHooks::closeRequested): true = quit now; false = keep running (the
     // unsaved-changes prompt is up, or another prompt is: answer it first). Counted for the editor test (close.*).
     bool requestClose();

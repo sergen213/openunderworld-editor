@@ -70,6 +70,7 @@ private:
     void buildDefaultLayout(unsigned dockId);
     void drawAbout();
     void drawProjectUi(); // ProjectUi.cpp
+    void drawStartScreen(); // ProjectUi.cpp
     void meshVisibility(render::FrameOptions& fo);
     void updateTitle();
     void selectionLines(render::FrameOptions& fo); // overlays + selection (EditorContext::overlayLines)

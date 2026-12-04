@@ -168,3 +168,19 @@ Open items when work resumes:
   `editor_launcher_open_project` (private KWin, OpenGL: no --game-dir, project start level, layout, theme), install
   smoke with the launcher. Not run end to end: the AppImage build with the launcher (container) and the update check
   against GitHub from the launcher UI.
+
+### 2026-12-05 — project management in the editor
+
+* Project format 2 (`edit::Project::Details`: description, author, notes; migration step 1 -> 2; `openedVersion()`,
+  `Project::Info::version`), `Project::saveAs` (newProjectProblem's refusals, saved tree copied, then save there),
+  `Document::records()`, `edit::unusedModels` / `removeEntry` (imported models no in-memory document places).
+* Editor: start screen (EditorApp::drawStartScreen; pref `/startScreen`; File > Start Screen), Project Settings panel
+  (settings applied with Save via `settingsDirty`; binding check; format version; last save; contents with Open /
+  undoable Revert per level, graphs, imported meshes with Delete Unused, layers), File > Save Project As… / Show Project
+  Folder / Project Settings, Recent Projects pruned of gone folders (`EditorContext::pruneRecentProjects`).
+* `Preferences::save` merges the recent-project list: the file is read again and this instance's touch / forget
+  operations since its last save are applied to it before the atomic write (launcher and editors no longer overwrite
+  each other's list changes).
+* Tests: ou_edit_tests `ProjectManage.*` (v1 -> v2 migration, Save As refusals and copy, unused meshes and removal),
+  ou_editor_shell_tests `EditorPrefs.RecentProjectsMergeAcrossInstances`, editor scenario `tests/editor/projects.json`
+  (GL + VK; test module EditorTestProject.cpp).

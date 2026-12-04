@@ -118,6 +118,7 @@ void EditorApp::drawMenuBar() {
         const auto recent = ctx_.recentProjects();
         const bool editing = ctx_.mode == Mode::Edit;
         if (ImGui::BeginMenu("Recent Projects", !recent.empty() && editing)) {
+            if (ImGui::IsWindowAppearing()) ctx_.pruneRecentProjects(); // gone ones leave the list (noted) from the next frame
             for (const auto& dir : recent)
                 if (ImGui::MenuItem(dir.c_str()))
                     ctx_.confirmDiscard("opening another project", [dir](EditorContext& x) {
@@ -126,7 +127,9 @@ void EditorApp::drawMenuBar() {
             ImGui::EndMenu();
         }
         if (recent.empty() || !editing) ImGui::SetItemTooltip("%s", !editing ? "Stop Play / Simulate first." : "No project opened yet.");
-        for (const char* id : std::initializer_list<const char*>{"file.save", "file.save-all", "file.close-project", nullptr, "file.open-level"})
+        for (const char* id : std::initializer_list<const char*>{"file.start-screen", nullptr, "file.save", "file.save-as", "file.save-all",
+                                                                "file.close-project", nullptr, "file.project-settings", "file.show-folder",
+                                                                nullptr, "file.open-level"})
             id ? c.menuItem(id, ctx_) : ImGui::Separator();
         // Recent levels and assets act as Search Everywhere's results do (one implementation).
         const auto recentMenu = [&](const char* name, SearchResult::Kind kind, const std::vector<std::string>& ids, const char* none) {

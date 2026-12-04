@@ -27,6 +27,8 @@ struct ImportState {
 ImportState& importState(EditorContext& ctx);
 // The open project's registry (loaded on first use, reloaded when the project changes); null without a project.
 edit::AssetRegistry* registry(EditorContext& ctx);
+// Lists the project's files again in the content catalog (after files were added or removed).
+void relistContent(EditorContext& ctx);
 
 // Each returns "" when done, else why not.
 // Imports a model (.gltf .glb .obj) or texture (.png .jpg .jpeg) by extension; lists the project's files again.

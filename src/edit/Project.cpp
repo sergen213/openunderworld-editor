@@ -70,6 +70,10 @@ const Migrations& projectMigrations() {
              if (!j.contains("gameDir") || !j["gameDir"].is_string()) j["gameDir"] = "";
              if (!j.contains("settings") || !j["settings"].is_object()) j["settings"] = json::object();
          }},
+        {1, [](json& j) { // 2: free-text details (Project Settings)
+             for (const char* k : {"description", "author", "notes"})
+                 if (!j.contains(k) || !j[k].is_string()) j[k] = "";
+         }},
     };
     return steps;
 }
@@ -102,6 +106,12 @@ const json& Document::section(std::string_view s) const { return data_.at(std::s
 
 bool Document::empty() const {
     return std::ranges::all_of(kSections, [&](const Section& s) { return data_.at(s.name).empty(); });
+}
+
+size_t Document::records() const {
+    size_t n = 0;
+    for (const auto& s : kSections) n += data_.at(s.name).size();
+    return n;
 }
 
 json Document::enginePart() const {
@@ -222,9 +232,11 @@ bool inside(const fs::path& a, const fs::path& b) {
     return true;
 }
 
-json projectJson(const std::string& name, const fs::path& gameDir, const json& settings) {
-    return {{"schema", "ou-editor-project"}, {"version", Project::kVersion}, {"name", name}, {"gameDir", gameDir.string()}, {"settings", settings}};
+json projectJson(const std::string& name, const Project::Details& d, const fs::path& gameDir, const json& settings) {
+    return {{"schema", "ou-editor-project"}, {"version", Project::kVersion}, {"name", name}, {"description", d.description},
+            {"author", d.author}, {"notes", d.notes}, {"gameDir", gameDir.string()}, {"settings", settings}};
 }
+Project::Details detailsOf(const json& j) { return {j.value("description", ""), j.value("author", ""), j.value("notes", "")}; }
 
 // `field` of the JSON file at `path`; 0 when there is no such file or it does not parse (save replaces those).
 int versionOnDisk(const fs::path& path, const char* field) {
@@ -234,8 +246,8 @@ int versionOnDisk(const fs::path& path, const char* field) {
     return j.is_object() && j.contains(field) && j[field].is_number_integer() ? j[field].get<int>() : 0;
 }
 
-// project.json parsed, checked and migrated.
-json readProjectJson(const fs::path& dir, const Migrations& steps) {
+// project.json parsed, checked and migrated; `version`: its own before migration.
+json readProjectJson(const fs::path& dir, const Migrations& steps, int* version = nullptr) {
     json j;
     try {
         j = json::parse(readFile(dir / "project.json"));
@@ -243,6 +255,7 @@ json readProjectJson(const fs::path& dir, const Migrations& steps) {
         throw ProjectError((dir / "project.json").string() + ": " + e.what());
     }
     if (!j.is_object() || j.value("schema", "") != "ou-editor-project") throw ProjectError((dir / "project.json").string() + ": not an editor project");
+    if (version) *version = j.contains("version") && j["version"].is_number_integer() ? j["version"].get<int>() : 0;
     migrate(j, "version", Project::kVersion, steps);
     return j;
 }
@@ -310,29 +323,32 @@ Project Project::create(const fs::path& dir, std::string name, const fs::path& g
     }
     for (const char* sub : {"levels", "assets", "generated", ".autosave", ".cache"}) fs::create_directories(dir / sub);
     Project p;
-    p.dir_ = fs::absolute(dir), p.name_ = std::move(name), p.gameDir_ = gameDir;
+    p.dir_ = fs::absolute(dir), p.name_ = std::move(name), p.gameDir_ = gameDir, p.openedVersion_ = kVersion;
     if (tmpl) { // the saved files only: no autosaves, cache or screenshots
         for (const char* sub : {"levels", "assets", "generated", "variants"})
             if (fs::is_directory(tmpl->dir() / sub))
                 fs::copy(tmpl->dir() / sub, p.dir_ / sub, fs::copy_options::recursive | fs::copy_options::overwrite_existing);
         p.settings_ = tmpl->settings();
     }
-    writeAtomic(p.dir_ / "project.json", projectJson(p.name_, p.gameDir_, p.settings_).dump(2) + "\n");
+    writeAtomic(p.dir_ / "project.json", projectJson(p.name_, p.details_, p.gameDir_, p.settings_).dump(2) + "\n");
     return tmpl ? open(p.dir_) : p;
 }
 
 Project::Info Project::info(const fs::path& dir, const Migrations& projectSteps) {
-    const json j = readProjectJson(dir, projectSteps);
-    Info i{j.value("name", std::string()), j.value("gameDir", std::string()), json::object()};
+    int version = 0;
+    const json j = readProjectJson(dir, projectSteps, &version);
+    const auto d = detailsOf(j);
+    Info i{j.value("name", std::string()), d.description, d.author, j.value("gameDir", std::string()), json::object(), version};
     if (j.contains("settings") && j["settings"].is_object()) i.settings = j["settings"];
     return i;
 }
 
 Project Project::open(const fs::path& dir, const Migrations& projectSteps, const Migrations& documentSteps) {
-    const json j = readProjectJson(dir, projectSteps);
     Project p;
+    const json j = readProjectJson(dir, projectSteps, &p.openedVersion_);
     p.dir_ = fs::absolute(dir);
     p.name_ = j.value("name", std::string());
+    p.details_ = detailsOf(j);
     p.gameDir_ = j.value("gameDir", std::string());
     if (j.contains("settings") && j["settings"].is_object()) p.settings_ = j["settings"];
     if (fs::is_directory(dir / "levels"))
@@ -397,7 +413,7 @@ void Project::save(const std::function<std::optional<formats::Unit>(const std::s
         throw ProjectError(all);
     }
     fs::create_directories(dir_ / "levels");
-    writeAtomic(dir_ / "project.json", projectJson(name_, gameDir_, settings_).dump(2) + "\n");
+    writeAtomic(dir_ / "project.json", projectJson(name_, details_, gameDir_, settings_).dump(2) + "\n");
     for (const auto& [unit, d] : documents_) {
         const fs::path file = dir_ / "levels" / (unit + ".json");
         if (d.empty() && !fs::exists(file)) continue;
@@ -410,6 +426,23 @@ void Project::save(const std::function<std::optional<formats::Unit>(const std::s
     removedGraphs_.clear();
     for (const auto& [unit, d] : documents_) fs::remove(dir_ / ".autosave" / (unit + ".json"), ec);
     for (const auto& [unit, g] : graphs_) fs::remove(dir_ / ".autosave" / (unit + ".graph.json"), ec);
+}
+
+void Project::saveAs(const fs::path& dir, const fs::path& gameDir,
+                     const std::function<std::optional<formats::Unit>(const std::string&)>& original) {
+    if (const auto why = newProjectProblem(dir, gameDir); !why.empty()) throw ProjectError(dir.string() + ": " + why);
+    if (inside(dir, dir_)) throw ProjectError(dir.string() + ": inside the project itself");
+    const fs::path old = dir_;
+    fs::create_directories(dir);
+    for (const char* sub : {"levels", "assets", "generated", "variants", "screenshots"})
+        if (fs::is_directory(old / sub)) fs::copy(old / sub, dir / sub, fs::copy_options::recursive | fs::copy_options::overwrite_existing);
+    dir_ = fs::absolute(dir).lexically_normal();
+    try {
+        save(original); // the in-memory state (unsaved edits too) over the copies
+    } catch (...) {
+        dir_ = old; // still the old project; the copies stay for the user to remove
+        throw;
+    }
 }
 
 void Project::autosave() const {

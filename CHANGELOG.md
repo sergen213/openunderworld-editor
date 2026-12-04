@@ -15,6 +15,16 @@
   `--list-layouts`, `--list-themes`.
 * Projects: `settings.startLevel` in `project.json` (compatible: older projects open on chapter 0's unit as before);
   `ou-editor --project DIR` opens on it. The recent-projects list keeps 20 entries and when each was opened.
+* Project format 2: `description`, `author` and `notes` in `project.json` (version-1 projects migrate on open and are
+  written as version 2 by the next save; editor 0.1.0 then refuses to overwrite them).
+* Project management in the editor: a start screen when started without a project (recent projects, New, Open,
+  Continue Without Project; Show at startup; File > Start Screen), File > Project Settings (name, description, author,
+  notes, start level, game directory binding, format version, last save; the contents: level documents with override
+  count, unsaved state and validation problems, Open and an undoable Revert per level, event graphs, imported meshes
+  with Delete Unused Meshes, layers), File > Save Project As… (duplicate to a new folder), Show Project Folder. Recent
+  Projects drops entries whose folder is gone, with a note.
+* The recent-project list is merged on every save, so the launcher and running editors keep each other's changes
+  (before, an editor exiting overwrote a removal made in the launcher meanwhile).
 
 ## 0.1.0 — 2026-12-04 (first release, experimental)
 

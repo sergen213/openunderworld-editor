@@ -6,6 +6,7 @@
 #include <openssl/evp.h>
 
 #include <algorithm>
+#include <set>
 #include <chrono>
 #include <format>
 #include <fstream>
@@ -276,6 +277,28 @@ fs::path exportTexture(AssetRegistry& r, const scene::TextureData& t, const std:
     record(e, "export", std::to_string(t.mips[mip].width) + " x " + std::to_string(t.mips[mip].height));
     r.save();
     return out;
+}
+
+std::vector<std::string> unusedModels(const AssetRegistry& r, const Project& p) {
+    std::set<std::string> used;
+    for (const auto& [unit, d] : p.documents())
+        for (const auto& [key, rec] : d.section("meshes").items()) used.insert(rec.value("asset", std::string()));
+    std::vector<std::string> out;
+    for (const auto& [key, e] : r.entries)
+        if (e.kind == "model" && std::ranges::none_of(e.products, [&](const std::string& f) { return used.contains(f); })) out.push_back(key);
+    return out;
+}
+
+void removeEntry(AssetRegistry& r, const std::string& key) {
+    const auto it = r.entries.find(key);
+    if (it == r.entries.end()) throw std::runtime_error("no asset " + key);
+    std::error_code ec;
+    for (const auto& f : it->second.products) fs::remove(r.project() / f, ec);
+    for (const auto& f : it->second.dependencies) fs::remove(r.project() / f, ec);
+    for (const auto& f : it->second.dependencies) // the copies' folder (assets/imported/<name>/) once empty
+        if (const fs::path d = (r.project() / f).parent_path(); fs::is_empty(d, ec)) fs::remove(d, ec);
+    r.entries.erase(it);
+    r.save();
 }
 
 } // namespace ou::edit

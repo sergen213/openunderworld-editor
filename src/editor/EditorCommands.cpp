@@ -2,6 +2,8 @@
 #include <algorithm>
 #include <cctype>
 
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_misc.h>
 #include <imgui.h>
 
 #include "editor/EditorApp.hpp"
@@ -71,6 +73,28 @@ void EditorApp::registerCommands() {
                return c.mode == Mode::Edit ? "" : "Stop Play / Simulate first.";
            },
            [](EditorContext& c) { c.confirmDiscard("closing it", [](EditorContext& x) { x.closeProject(); }); }});
+    r.add({"file.save-as", "Save Project As...", "File", ImGuiKey_None,
+           "Writes the project, unsaved edits included, to a new directory, which becomes the open project (Save As / duplicate).",
+           [](EditorContext& c) -> std::string {
+               if (!c.project) return "No project open.";
+               return notEditing(c);
+           },
+           [](EditorContext& c) { c.projectDialog = EditorContext::ProjectDialog::SaveAs; }});
+    r.add({"file.project-settings", "Project Settings", "File", ImGuiKey_None,
+           "Name, description, start level, game directory binding and the project's contents.",
+           [](EditorContext& c) { return c.project ? "" : "No project open."; },
+           [](EditorContext& c) {
+               if (Panel* p = c.panel("Project Settings")) p->visible = true, ImGui::SetWindowFocus(p->id().c_str());
+           }});
+    r.add({"file.show-folder", "Show Project Folder", "File", ImGuiKey_None, "Opens the project directory in the file manager.",
+           [](EditorContext& c) { return c.project ? "" : "No project open."; },
+           [](EditorContext& c) {
+               const std::string url = "file://" + c.project->dir().string();
+               if (!SDL_OpenURL(url.c_str())) c.notify.error("cannot open " + url + ": " + SDL_GetError());
+               else c.notify.status("Opened " + c.project->dir().string());
+           }});
+    r.add({"file.start-screen", "Start Screen", "File", ImGuiKey_None, "Recent projects, New Project and Open Project in one window.",
+           notEditing, [](EditorContext& c) { c.startScreen = true; }});
     r.add({"file.exit", "Exit", "File", ImGuiKey_None, "Quits the editor (asks first when the project has unsaved changes).", {},
            [](EditorContext& c) { c.confirmExit(); }});
     // Edit

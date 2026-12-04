@@ -128,11 +128,14 @@ bool EditorApp::start(app::HostContext& host) {
     std::fprintf(stderr, "ou-editor: started (%s, UI %s), config %s\n", host.rendererName.c_str(),
                  backend_ == Backend::Vulkan ? "Vulkan" : backend_ == Backend::OpenGL ? "OpenGL" : "not drawn: the renderer has no native UI pass",
                  Preferences::configDir().string().c_str());
-    if (startProject_)
+    if (startProject_) {
         if (const std::string why = ctx_.openProject(*startProject_); !why.empty()) {
             std::fprintf(stderr, "ou-editor: error: --project %s: %s\n", startProject_->c_str(), why.c_str());
             ctx_.notify.error(why);
         }
+    } else if (!test_) { // an editor test opens it by command (file.start-screen) when it wants it
+        ctx_.startScreen = ctx_.prefs.get("/startScreen", true);
+    }
     return true;
 }
 

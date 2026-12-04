@@ -21,6 +21,8 @@
 
 namespace ou::edit {
 
+class Project;
+
 struct RegistryEntry {
     std::string kind;                      // "model", "texture" or "export"
     std::string source;                    // the imported file (absolute) or, for an export, the original asset id
@@ -64,6 +66,11 @@ std::optional<std::string> sourceChanged(const AssetRegistry& r, const std::stri
 ImportSummary reimport(AssetRegistry& r, const std::string& key);
 // Sets submesh `submesh` of model `model` to the texture of texture entry `texture` (both registry keys).
 void retexture(AssetRegistry& r, const std::string& model, size_t submesh, const std::string& texture);
+// Imported models (registry kind "model") whose mesh no document of `p` places (Document "meshes" "asset"; the
+// in-memory documents, unsaved edits included). Registry keys.
+std::vector<std::string> unusedModels(const AssetRegistry& r, const Project& p);
+// Deletes an entry: its products, its copies under assets/imported/, the entry (registry saved). Not undoable.
+void removeEntry(AssetRegistry& r, const std::string& key);
 
 // Exports to generated/export/<name>/ (registry kind "export"): a decoded original model as glTF, a texture as PNG.
 ExportResult exportModel(AssetRegistry& r, const scene::SceneData& sc, const std::string& assetId, std::string name = {});

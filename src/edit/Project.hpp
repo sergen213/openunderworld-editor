@@ -1,6 +1,7 @@
 // Editor project (docs/ARCHITECTURE.md §4 "Non-destructive data layers", "Saving"): a directory the user chose, never
 // inside the game directory:
-//   project.json      {"schema": "ou-editor-project", "version": 1, "name", "gameDir", "settings": {"startLevel"?, …}}
+//   project.json      {"schema": "ou-editor-project", "version": 2, "name", "description", "author", "notes", "gameDir",
+//                      "settings": {"startLevel"?, …}}
 //   levels/<unit>.json one Document per edited unit: the engine's unit override document (formats/Overrides.hpp,
 //                      read as is by formats::loadOverrides) plus the editor's own "editor" metadata section
 //   assets/, generated/, .autosave/, .cache/
@@ -75,6 +76,7 @@ public:
     void set(std::string_view section, std::string_view key, json value);
     const json& section(std::string_view s) const;
     bool empty() const; // nothing in any section
+    size_t records() const; // records over every section (the Project Settings contents' override count)
 
     // The engine form: formats::overridesFromJson of the engine part. Throws cdc::FormatError when a record is malformed.
     formats::UnitOverrides overrides() const;
@@ -102,7 +104,7 @@ std::string openProjectProblem(const std::filesystem::path& dir); // "" = it hol
 
 class Project {
 public:
-    static constexpr int kVersion = 1;
+    static constexpr int kVersion = 2; // 2: "description", "author", "notes"
     // Creates the layout in `dir` (made if missing; refused when it holds a project already or lies inside `gameDir`).
     // `templateDir` (optional): an existing project whose levels/, assets/, generated/, variants/ and settings the new
     // one starts with (opened first, so a malformed template is refused before anything is made).
@@ -112,9 +114,10 @@ public:
                         const Migrations& documentSteps = documentMigrations());
     // project.json alone (migrated; no level documents read): what a project browser lists. Throws ProjectError.
     struct Info {
-        std::string name;
+        std::string name, description, author;
         std::filesystem::path gameDir;
         json settings; // "startLevel": the unit ou-editor --project opens without --level (absent: chapter 0's)
+        int version = 0; // project.json's own, before migration
     };
     static Info info(const std::filesystem::path& dir, const Migrations& projectSteps = projectMigrations());
 
@@ -123,6 +126,16 @@ public:
     const std::filesystem::path& gameDir() const { return gameDir_; }
     json& settings() { return settings_; }
     const json& settings() const { return settings_; }
+    // Free text kept in project.json (Project Settings); saved with the project.
+    struct Details {
+        std::string description, author, notes;
+        bool operator==(const Details&) const = default;
+    };
+    Details& details() { return details_; }
+    const Details& details() const { return details_; }
+    void setName(std::string name) { name_ = std::move(name); }
+    void setGameDir(std::filesystem::path dir) { gameDir_ = std::move(dir); } // the install the project was made for
+    int openedVersion() const { return openedVersion_; } // project.json's version when opened (0 for a new project)
 
     Document& document(const std::string& unit); // made empty when absent
     const Document* find(const std::string& unit) const;
@@ -147,6 +160,11 @@ public:
     std::vector<std::string> recoverable() const;
     void recover(const std::string& unit); // replaces the document and / or graph with its newer autosave
     void discardAutosaves(); // removes every autosave (the user chose to drop the unsaved edits)
+    // Save As: the saved files (levels/, assets/, generated/, variants/, screenshots/) copied to `dir`, which becomes the
+    // project's directory, then save() there. Refused (ProjectError, nothing written) as newProjectProblem(dir,
+    // gameDir) refuses, or inside this project.
+    void saveAs(const std::filesystem::path& dir, const std::filesystem::path& gameDir,
+                const std::function<std::optional<formats::Unit>(const std::string& unit)>& original = {});
 
     // The set to publish (formats::setUnitOverrides); throws cdc::FormatError on a malformed document.
     std::map<std::string, formats::UnitOverrides> overrides() const;
@@ -157,6 +175,8 @@ public:
 private:
     std::filesystem::path dir_, gameDir_;
     std::string name_;
+    Details details_;
+    int openedVersion_ = 0;
     json settings_ = json::object();
     std::map<std::string, Document> documents_;
     std::map<std::string, json> graphs_;

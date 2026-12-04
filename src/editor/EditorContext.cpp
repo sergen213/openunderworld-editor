@@ -75,6 +75,7 @@ std::string EditorContext::openProject(const std::filesystem::path& dir) {
     }
     reenter();
     addRecent(project->dir());
+    startScreen = false;
     lastAutosave = Notifications::now();
     std::fprintf(stderr, "ou-editor: project %s open (%s, %zu level documents)\n", project->name().c_str(), project->dir().c_str(),
                  project->documents().size());

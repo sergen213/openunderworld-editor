@@ -76,8 +76,10 @@ set one here.
 | `$XDG_CONFIG_HOME/openunderworld-editor/launcher.json` | default layout, theme, last project location | the launcher |
 | `$XDG_CONFIG_HOME/openunderworld-editor/editor.json` | recent projects and when each was opened (and the editor's own preferences) | the editor; the launcher for the project list |
 
-The launcher reads `editor.json` again before each change. A change it makes to the project list while an editor is
-running is replaced when that editor exits (the editor writes its preferences then).
+The launcher and every running editor share the project list. Each one records what it did to it (opened a project,
+removed one) and, when it writes `editor.json`, applies just those changes to the list in the file at that moment, so
+a project you remove in the launcher while an editor runs stays removed, and a project an editor opens after the
+launcher added one keeps both.
 
 `ou-editor-launcher --self-test` runs the launcher's checks offscreen (ctest `editor_launcher_self_test`, in scratch
 XDG directories); `--tab N` opens a page, `--grab FILE.png` saves a picture of the window.

@@ -13,6 +13,10 @@
 //   Projects and edits (EditorTestEdit.cpp; paths relative to the working directory):
 //     {"do": "new-project", "path": "proj", "name": "N"} | {"do": "open-project", "path": "proj", "discard": false} |
 //     {"do": "close-project", "discard": false} | {"do": "save-project"} | {"do": "reload"} (the current unit again),
+//   Project management (EditorTestProject.cpp): {"do": "save-project-as", "path": "copy"},
+//     {"do": "project-settings", "name"?, "description"?, "author"?, "notes"?, "startLevel"?, "bindGameDir"?: true},
+//     {"do": "revert-level", "unit": "..."} (opens the confirmation prompt) | {"do": "delete-unused-meshes"} (its prompt) |
+//     {"do": "add-recent", "path": "p"} (the recent-project list, as an open does) | {"do": "prune-recent"},
 //     {"do": "select-key", "key": "l2_cliffclimb/intro:3831", "toggle": false},
 //     {"do": "set-transform", "offset": [x, y, z] | "position": [...] | "rotation": [deg...] | "scale": [...]},  selection
 //     {"do": "set-property", "field": "objectId", "value": 12} (primary) | {"do": "set-meta", "field": "label", "value": "x"},
@@ -110,6 +114,10 @@
 // Viewport probes: tool, gizmo (one is drawn), overlayLines, pick (what a click at the viewport centre meets:
 // "unit/kind:id", "surface", "none"), selection.key, selection.rotation.x|y|z (deg) / selection.scale.x|y|z.
 // Project probes: hiddenMeshes (meshes drawn at opacity 0: editor-hidden instances), project.open, project.dirty, project.name, project.problems (validation problems of the documents),
+// project.description|author|notes|startLevel|dir|version (opened format)|gameDirMatches, project.levels ([unit...]),
+// level.<unit>.records|unsaved, recent.projects (the list, absolute dirs) / recent.names (their directory names),
+// recent.pruned (the directory names the last prune-recent removed),
+// startScreen (shown), project.unusedMeshes ([key...]),
 // history.size / history.position, instances.count, instances.<Category> (the outliner's count: Trigger, Door, Prop, ...;
 // before the first tick from the script preview), selection.uid, selection.local.x|y|z (the primary's unit-frame
 // position in the project), instance.<unit/kind:id>.exists | .x|y|z (index world position) | .objectId | .category, world.object.<uid>.x|y|z

@@ -26,9 +26,10 @@ everything you change lives in a project directory and reaches the game as overr
    right mouse button + WASD / QE.
 3. **Open a level**: File > Open Level shows the Content Browser's Levels tab; double-click a unit
    ([content.md](content.md)).
-4. **Create a project**: the launcher's New Project…, or File > New Project... in the editor, picks a directory outside
-   the game directory. File > Open Project... (or `ou-editor --project DIR`) opens one; its overrides apply to the
-   levels at once ([projects.md](projects.md)).
+4. **Create a project**: the launcher's New Project…, the editor's start screen, or File > New Project... in the
+   editor, picks a directory outside the game directory. File > Open Project... (or `ou-editor --project DIR`) opens
+   one; its overrides apply to the levels at once. File > Project Settings holds its name, description, start level
+   and contents; File > Save Project As… duplicates it ([projects.md](projects.md)).
 5. **Edit**: click an object in the viewport or the Outliner, move it with the gizmo (W / E / R), change it in the
    Details panel; place, duplicate and delete objects ([level-tools.md](level-tools.md)). Ctrl+Z / Ctrl+Y undo and
    redo every edit.
@@ -42,7 +43,7 @@ everything you change lives in a project directory and reaches the game as overr
 ## Reference
 
 - [Editor launcher](launcher.md) — projects, game directory, editor settings, starting the editor
-- [Projects](projects.md) — the project folder, start level, templates, saving
+- [Projects](projects.md) — the project folder, start screen, recent list, Project Settings, Save As, saving
 - [Keyboard shortcuts and commands](shortcuts.md) — generated from the command registry
 - [Play in Editor](pie.md) — Play, Simulate, pause / step, time scale
 - [Level tools](level-tools.md) — placement, trigger volumes, layers, outliner filters, level management

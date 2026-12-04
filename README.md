@@ -23,7 +23,9 @@ ninja -C build ou-editor
 `ou-editor-launcher` is the start screen (Qt 6; built when Qt 6 Widgets and Network are found): recent projects, New
 Project (name, location, start level, blank or a copy of another project), the game directory with the engine's
 validation, and the editor's renderer / window / layout / theme; Open starts `ou-editor` on the project
-([docs/launcher.md](docs/launcher.md)). The editor runs directly too:
+([docs/launcher.md](docs/launcher.md)). Inside the editor, a start screen (recent projects, New, Open) appears when no
+project is given, and File > Project Settings / Save Project As… / Close Project / Show Project Folder manage the open
+project ([docs/projects.md](docs/projects.md)). The editor runs directly too:
 
 ```sh
 ou-editor --game-dir "/path/to/Tomb Raider Underworld" --level 'pc-w\l2_cliffclimb.drm' [--renderer opengl|vulkan]

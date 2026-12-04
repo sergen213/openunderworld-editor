@@ -15,11 +15,12 @@ std::string lower(std::string s) {
     std::ranges::transform(s, s.begin(), [](unsigned char c) { return char(std::tolower(c)); });
     return s;
 }
-void relist(EditorContext& ctx) {
+} // namespace
+
+void relistContent(EditorContext& ctx) {
     auto& c = content(ctx).catalog;
     if (ctx.project && c.built()) c.setProject(ctx.project->dir());
 }
-} // namespace
 
 ImportState& importState(EditorContext& ctx) { return content(ctx).imports; }
 
@@ -55,7 +56,7 @@ std::string importFile(EditorContext& ctx, const fs::path& file, const edit::Imp
     } catch (const std::exception& e) {
         return e.what();
     }
-    relist(ctx);
+    relistContent(ctx);
     return "";
 }
 
@@ -68,7 +69,7 @@ std::string reimportAsset(EditorContext& ctx, const std::string& key) {
         return e.what();
     }
     importState(ctx).changed.erase(key);
-    relist(ctx);
+    relistContent(ctx);
     // placements of this model show the new geometry after the unit is re-entered
     if (ctx.project && ctx.host->world)
         for (const auto& [unit, d] : ctx.project->documents())
@@ -111,7 +112,7 @@ std::string exportInspected(EditorContext& ctx, int texture, size_t mip) {
     } catch (const std::exception& e) {
         return e.what();
     }
-    relist(ctx);
+    relistContent(ctx);
     return "";
 }
 
