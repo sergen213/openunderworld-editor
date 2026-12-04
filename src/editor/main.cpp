@@ -1,5 +1,7 @@
 // ou-editor: ou-game's host loop (app::gameMain) with the editor's hooks. Takes every ou-game flag, plus
-// --editor-test FILE.json (EditorTest.hpp). Without --level / --chapter / --load / --cine it opens chapter 0's unit.
+// --editor-test FILE.json or its alias --self-test FILE.json (EditorTest.hpp; here --self-test is the editor scenario, not
+// ou-game's gameplay one, which needs a ticking World). Without --level / --chapter / --load / --cine it opens chapter 0's
+// unit.
 #include <cstdio>
 #include <filesystem>
 #include <optional>
@@ -19,7 +21,7 @@ int main(int argc, char** argv) {
     std::optional<ou::game::Spawn> spawn; // --spawn X,Y,Z,YAWDEG (ou-game parses it too)
     for (int i = 1; i < argc; ++i) {
         const std::string_view a = argv[i];
-        if (a == "--editor-test" && i + 1 < argc) {
+        if ((a == "--editor-test" || a == "--self-test") && i + 1 < argc) {
             testFile = argv[++i];
             continue;
         }

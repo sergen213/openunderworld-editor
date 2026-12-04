@@ -1,4 +1,5 @@
-// ou-editor --editor-test FILE.json: editor commands run frame by frame against the live engine, with expectations on
+// ou-editor --self-test FILE.json (alias --editor-test; `ou-game --editor --self-test` reaches it too): editor commands
+// run frame by frame against the live engine, with expectations on
 // probe values; exit 0 every expectation held, 1 one failed (or a command failed / the run timed out), 2 malformed
 // scenario, 77 no display (as ou-game --self-test; docs/SELFTEST.md).
 //
@@ -92,6 +93,7 @@
 //      {"do": "level-export", "path", "unit"?}, {"do": "level-import", "path"}, {"do": "level-notes", "unit", "text"},
 //     A step with "fails": true must be refused.
 //     {"expect": "mode", "eq": "edit"},                                               eq / ne / min / max
+//     {"expect": "rt.ao", "eq": 2, "if": "rt.supported"},       checked only where the "if" probe reads true (else skipped)
 //   ]}
 //
 // Probes: mode (edit | play | simulate), paused, unit, loadedUnits, selection (primary uid, -1 none), selection.count,
@@ -101,7 +103,8 @@
 // Viewport probes: tool, gizmo (one is drawn), overlayLines, pick (what a click at the viewport centre meets:
 // "unit/kind:id", "surface", "none"), selection.key, selection.rotation.x|y|z (deg) / selection.scale.x|y|z.
 // Project probes: hiddenMeshes (meshes drawn at opacity 0: editor-hidden instances), project.open, project.dirty, project.name, project.problems (validation problems of the documents),
-// history.size / history.position, instances.count, selection.uid, selection.local.x|y|z (the primary's unit-frame
+// history.size / history.position, instances.count, instances.<Category> (the outliner's count: Trigger, Door, Prop, ...;
+// before the first tick from the script preview), selection.uid, selection.local.x|y|z (the primary's unit-frame
 // position in the project), instance.<unit/kind:id>.exists | .x|y|z (index world position) | .objectId | .category, world.object.<uid>.x|y|z
 // (the live script object), saved.<unit>.added, saved.<unit>.intro.<uid>.x|y|z|deleted|objectId (formats::loadOverrides
 // of the saved levels/).

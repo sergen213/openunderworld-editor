@@ -208,6 +208,12 @@ static std::optional<nlohmann::json> editProbe(EditorContext& ctx, const std::st
     if (name == "history.size") return c.history.size();
     if (name == "history.position") return c.history.position();
     if (name == "instances.count") return c.instances.all().size();
+    if (name.starts_with("instances.")) { // instances.<category name>: the outliner's count of that category
+        c.refreshInstances();
+        for (int i = 0; i <= int(edit::Category::Portal); ++i)
+            if (name.substr(10) == edit::categoryName(edit::Category(i))) return c.instances.count(edit::Category(i));
+        return std::nullopt;
+    }
     if (name == "project.problems") { // Document::validate of every document against its unit's game data
         if (!c.project) return nullptr;
         size_t n = 0;
