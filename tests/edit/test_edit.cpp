@@ -174,6 +174,81 @@ TEST(Edit, AutosaveRecovery) {
     EXPECT_TRUE(reopened.recoverable().empty()) << "a save clears the autosaves";
 }
 
+// Version 0 fixtures (files from before the editor stamped a version: a hand-made project of engine override documents,
+// as ou-game reads a project's levels/) migrate on open, save as the current version, and then round-trip unchanged.
+TEST(Edit, MigrationChainVersion0Fixture) {
+    TempDir t("migrate-v0");
+    fs::create_directories(t.path / "levels");
+    std::ofstream(t.path / "project.json") << R"({"schema": "ou-editor-project", "name": "Hand made"})";
+    std::ofstream(t.path / "levels" / "u1.json")
+        << R"({"schema": "ou-unit-overrides", "version": 1, "unit": "u1", "intros": {"100": {"position": [9, 9, 9]}, "102": {"deleted": true}}})";
+    Project p = Project::open(t.path);
+    EXPECT_EQ(p.name(), "Hand made");
+    EXPECT_TRUE(p.settings().is_object());
+    ASSERT_TRUE(p.find("u1"));
+    EXPECT_EQ(p.find("u1")->get("intros", "100")["position"][0], 9);
+    EXPECT_EQ(p.find("u1")->get("intros", "102")["deleted"], true);
+    p.save(synthetic());
+    const std::string project = read(t.path / "project.json"), level = read(t.path / "levels" / "u1.json");
+    EXPECT_EQ(json::parse(project)["version"], Project::kVersion);
+    EXPECT_EQ(json::parse(level)["editorVersion"], Document::kVersion);
+    // Round trip: open + save of the migrated files writes the same bytes; the engine still reads the document.
+    Project q = Project::open(t.path);
+    q.save(synthetic());
+    EXPECT_EQ(read(t.path / "project.json"), project);
+    EXPECT_EQ(read(t.path / "levels" / "u1.json"), level);
+    EXPECT_TRUE(formats::loadOverrides(t.path / "levels").at("u1").intros.at(102).deleted);
+}
+
+// A file of a newer editor is refused with a message saying so, and never written over.
+TEST(Edit, NewerVersionRefusedAndNeverOverwritten) {
+    TempDir t("migrate-newer");
+    {
+        Project p = Project::create(t.path, "N", t.path / "nogame");
+        p.document("u1").set("intros", "100", {{"deleted", true}});
+        p.save(synthetic());
+    }
+    const std::string newerProject = R"({"schema": "ou-editor-project", "version": 99, "name": "Future"})";
+    const std::string savedProject = read(t.path / "project.json");
+    std::ofstream(t.path / "project.json", std::ios::trunc) << newerProject;
+    try {
+        (void)Project::open(t.path);
+        FAIL() << "opened a newer project";
+    } catch (const ProjectError& e) {
+        EXPECT_NE(std::string(e.what()).find("written by a newer editor"), std::string::npos) << e.what();
+    }
+    EXPECT_EQ(read(t.path / "project.json"), newerProject);
+
+    std::ofstream(t.path / "project.json", std::ios::trunc) << savedProject;
+    Project p = Project::open(t.path);
+    p.document("u1").set("intros", "101", {{"deleted", true}});
+    // Another (newer) editor saves the level while this one has it open: this save refuses to overwrite it.
+    const std::string newerLevel = R"({"schema": "ou-unit-overrides", "version": 2, "unit": "u1", "editorVersion": 7})";
+    std::ofstream(t.path / "levels" / "u1.json", std::ios::trunc) << newerLevel;
+    try {
+        p.save(synthetic());
+        FAIL() << "overwrote a newer level";
+    } catch (const ProjectError& e) {
+        EXPECT_NE(std::string(e.what()).find("levels/u1.json: written by a newer editor"), std::string::npos) << e.what();
+    }
+    EXPECT_EQ(read(t.path / "levels" / "u1.json"), newerLevel);
+    EXPECT_EQ(read(t.path / "project.json"), savedProject) << "nothing written";
+    EXPECT_THROW((void)Project::open(t.path), ProjectError) << "the newer level refuses the open too";
+}
+
+// Saves leave no temp files behind and keep the previous file as .bak; preferences-style single files too.
+TEST(Edit, WriteAtomicLeavesNoTempAndKeepsBackup) {
+    TempDir t("atomic");
+    fs::create_directories(t.path);
+    const fs::path f = t.path / "editor.json";
+    writeAtomic(f, "one\n");
+    writeAtomic(f, "two\n");
+    EXPECT_EQ(read(f), "two\n");
+    EXPECT_EQ(read(t.path / "editor.json.bak"), "one\n");
+    EXPECT_FALSE(fs::exists(t.path / "editor.json.tmp"));
+    EXPECT_THROW(writeAtomic(t.path / "missing" / "x.json", "x"), ProjectError) << "an unwritable path throws";
+}
+
 TEST(Edit, UidAllocation) {
     TempDir t("uids");
     Project p = Project::create(t.path, "U", t.path / "nogame");

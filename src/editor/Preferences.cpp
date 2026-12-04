@@ -1,4 +1,5 @@
 #include "editor/Preferences.hpp"
+#include "edit/Project.hpp" // writeAtomic
 
 #include <cstdio>
 #include <cstdlib>
@@ -30,13 +31,11 @@ void Preferences::load() {
 
 void Preferences::save() const {
     if (path_.empty()) return; // never loaded
-    const auto tmp = std::filesystem::path(path_.string() + ".tmp");
-    std::ofstream out(tmp, std::ios::trunc);
-    out << data_.dump(2) << "\n";
-    out.close();
-    std::error_code ec;
-    if (out) std::filesystem::rename(tmp, path_, ec);
-    if (!out || ec) std::fprintf(stderr, "ou-editor: warning: cannot write %s\n", path_.c_str());
+    try { // tmp + fsync + verify + rename, the previous file kept as .bak (a crash mid-save loses nothing)
+        edit::writeAtomic(path_, data_.dump(2) + "\n");
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "ou-editor: warning: cannot write %s: %s\n", path_.c_str(), e.what());
+    }
 }
 
 void Preferences::touchRecent(const std::string& pointer, const std::string& id, size_t keep) {

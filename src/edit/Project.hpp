@@ -34,6 +34,9 @@ using Migrations = std::map<int, std::function<void(json&)>>;
 // Migrates `doc[field]` from its version up to `target` with `steps`. Throws ProjectError for a newer version than
 // `target` or a missing step.
 void migrate(json& doc, const char* field, int target, const Migrations& steps);
+// The editor's own chains (Project.cpp: the format history), the defaults of Project::open and Document::fromJson.
+const Migrations& projectMigrations();  // project.json "version"
+const Migrations& documentMigrations(); // levels/<unit>.json "editorVersion"
 
 // A Document section (docs/ARCHITECTURE.md §5 "Adding a project section"). In memory every section is an object keyed
 // by string; a UidArray section is written as a uid-ordered array of records carrying "uid". Engine sections form the
@@ -76,7 +79,7 @@ public:
     // The engine form: formats::overridesFromJson of the engine part. Throws cdc::FormatError when a record is malformed.
     formats::UnitOverrides overrides() const;
     std::string toJson() const; // the file (engine document + "editor" + "editorVersion")
-    static Document fromJson(std::string_view text, const Migrations& steps = {});
+    static Document fromJson(std::string_view text, const Migrations& steps = documentMigrations());
     // Problems that stop a save: malformed records, unknown uids / indices, mismatched originals, editor uids that are
     // not in the editor range or collide (formats::applyOverrides on `original`).
     std::vector<std::string> validate(const formats::Unit& original) const;
@@ -87,8 +90,9 @@ private:
     json data_;
 };
 
-// Writes `text` to `path` atomically: `path`.tmp written and fsynced, the old file copied to `path`.bak, the temp file
-// renamed over `path`, the directory fsynced. A crash leaves the old file or the new one, plus at most a stray .tmp.
+// Writes `text` to `path` atomically: `path`.tmp written, fsynced and read back (a mismatch throws, nothing replaced),
+// the old file copied to `path`.bak, the temp file renamed over `path`, the directory fsynced. A crash leaves the old
+// file or the new one, plus at most a stray .tmp.
 void writeAtomic(const std::filesystem::path& path, std::string_view text);
 
 class Project {
@@ -96,7 +100,8 @@ public:
     static constexpr int kVersion = 1;
     // Creates the layout in `dir` (made if missing; refused when it holds a project already or lies inside `gameDir`).
     static Project create(const std::filesystem::path& dir, std::string name, const std::filesystem::path& gameDir);
-    static Project open(const std::filesystem::path& dir, const Migrations& projectSteps = {}, const Migrations& documentSteps = {});
+    static Project open(const std::filesystem::path& dir, const Migrations& projectSteps = projectMigrations(),
+                        const Migrations& documentSteps = documentMigrations());
 
     const std::filesystem::path& dir() const { return dir_; }
     const std::string& name() const { return name_; }
@@ -126,6 +131,7 @@ public:
     // Units whose document or graph autosave is newer than the saved file (or that have no saved file): crash recovery.
     std::vector<std::string> recoverable() const;
     void recover(const std::string& unit); // replaces the document and / or graph with its newer autosave
+    void discardAutosaves(); // removes every autosave (the user chose to drop the unsaved edits)
 
     // The set to publish (formats::setUnitOverrides); throws cdc::FormatError on a malformed document.
     std::map<std::string, formats::UnitOverrides> overrides() const;

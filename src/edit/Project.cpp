@@ -48,13 +48,35 @@ std::optional<Key> Key::parseLocal(std::string unit, std::string_view local) {
 
 void migrate(json& doc, const char* field, int target, const Migrations& steps) {
     int v = doc.contains(field) && doc[field].is_number_integer() ? doc[field].get<int>() : 0;
-    if (v > target) throw ProjectError(std::string(field) + " " + std::to_string(v) + " is newer than this editor reads (" + std::to_string(target) + ")");
+    if (v > target)
+        throw ProjectError(std::string(field) + " " + std::to_string(v) + ": written by a newer editor (this one reads up to " + std::to_string(target) +
+                           "); not opened, the file is left unchanged");
     while (v < target) {
         const auto step = steps.find(v);
         if (step == steps.end()) throw ProjectError(std::string(field) + " " + std::to_string(v) + ": no migration to " + std::to_string(v + 1));
         step->second(doc);
         doc[field] = ++v;
     }
+}
+
+// The format history. Version 0 = files from before the editor stamped one: a project.json without "version" and level
+// documents without "editorVersion" (engine override documents as ou-game reads them from a project's levels/,
+// formats::loadOverrides, written by hand or by another tool). Add a step here for every format change; never edit one.
+const Migrations& projectMigrations() {
+    static const Migrations steps{
+        {0, [](json& j) { // fill what version 1 always has
+             if (!j.contains("name") || !j["name"].is_string()) j["name"] = "Untitled";
+             if (!j.contains("gameDir") || !j["gameDir"].is_string()) j["gameDir"] = "";
+             if (!j.contains("settings") || !j["settings"].is_object()) j["settings"] = json::object();
+         }},
+    };
+    return steps;
+}
+
+const Migrations& documentMigrations() {
+    // 0 -> 1: an engine-only document is a version-1 document with empty editor sections: nothing to change.
+    static const Migrations steps{{0, [](json&) {}}};
+    return steps;
 }
 
 // ---- document ------------------------------------------------------------------------------------------------------
@@ -202,6 +224,14 @@ bool inside(const fs::path& a, const fs::path& b) {
 json projectJson(const std::string& name, const fs::path& gameDir, const json& settings) {
     return {{"schema", "ou-editor-project"}, {"version", Project::kVersion}, {"name", name}, {"gameDir", gameDir.string()}, {"settings", settings}};
 }
+
+// `field` of the JSON file at `path`; 0 when there is no such file or it does not parse (save replaces those).
+int versionOnDisk(const fs::path& path, const char* field) {
+    std::error_code ec;
+    if (!fs::is_regular_file(path, ec)) return 0;
+    const json j = json::parse(readFile(path), nullptr, false);
+    return j.is_object() && j.contains(field) && j[field].is_number_integer() ? j[field].get<int>() : 0;
+}
 } // namespace
 
 void writeAtomic(const fs::path& path, std::string_view text) {
@@ -221,6 +251,12 @@ void writeAtomic(const fs::path& path, std::string_view text) {
         const bool ok = ::fsync(fd) == 0;
         ::close(fd);
         if (!ok) throw ProjectError(tmp.string() + ": fsync failed");
+    }
+    // Read back what reached the disk before it replaces anything.
+    if (readFile(tmp) != text) {
+        std::error_code rm;
+        fs::remove(tmp, rm);
+        throw ProjectError(tmp.string() + ": read-back differs from what was written (not saved)");
     }
     std::error_code ec;
     if (fs::exists(path)) fs::copy_file(path, path.string() + ".bak", fs::copy_options::overwrite_existing, ec);
@@ -306,6 +342,12 @@ void Project::save(const std::function<std::optional<formats::Unit>(const std::s
             problems.push_back(unit + ".graph.json: " + e.what());
         }
     }
+    // A file a newer editor wrote since this project was opened is never overwritten (its data would be lost).
+    if (const auto v = versionOnDisk(dir_ / "project.json", "version"); v > kVersion)
+        problems.push_back("project.json: written by a newer editor (version " + std::to_string(v) + "), left unchanged");
+    for (const auto& [unit, d] : documents_)
+        if (const auto v = versionOnDisk(dir_ / "levels" / (unit + ".json"), "editorVersion"); v > Document::kVersion)
+            problems.push_back("levels/" + unit + ".json: written by a newer editor (editorVersion " + std::to_string(v) + "), left unchanged");
     if (!problems.empty()) {
         std::string all = "not saved:";
         for (const auto& p : problems) all += "\n  " + p;
@@ -345,6 +387,12 @@ std::vector<std::string> Project::recoverable() const {
     std::ranges::sort(out);
     out.erase(std::unique(out.begin(), out.end()), out.end()); // a document and a graph of one unit
     return out;
+}
+
+void Project::discardAutosaves() {
+    std::error_code ec;
+    for (const auto& e : fs::directory_iterator(dir_ / ".autosave", ec))
+        if (e.path().extension() == ".json") fs::remove(e.path(), ec);
 }
 
 void Project::recover(const std::string& unit) {
