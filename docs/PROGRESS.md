@@ -25,12 +25,24 @@ Persistent log of the editor work (brief rule 26). Newest first within each sect
 | 0 | Audit, baseline, architecture | done |
 | 1 | Foundation: editor executable, ImGui docking workspace, renderer UI pass, modes | done (2026-12-02) |
 | 2 | Essential editing: viewport, camera, selection, gizmos, outliner, details, undo/redo, save/load | done (2026-12-02) |
-| 3 | Content management | planned |
-| 4 | Underworld level editor | planned |
-| 5 | Rendering and physics tools | planned |
-| 6 | Gameplay authoring | planned |
-| 7 | Play in Editor | engine side done (fresh-World Stop, play-from-here); editor still uses snapshot restore |
+| 3 | Content management | done (2026-12-03): asset catalog, Content Browser with thumbnails, Asset Inspector, glTF / OBJ / PNG import and export, project meshes |
+| 4 | Underworld level editor | done (2026-12-03): placement palette, trigger volumes, organize / clipboard / layers / tags / sets / filters, level list, variants, export / import, measure |
+| 5 | Rendering and physics tools | done (2026-12-03): Rendering, Lighting, Environment, Water, Materials, Physics panels, debug views, collision queries and overlays |
+| 6 | Gameplay authoring | done (2026-12-03): Interaction, level wiring, authored event graphs (run in the tick), Animation, Audio, Effects |
+| 7 | Play in Editor | done (2026-12-03): fresh-World Stop (stateHash equal), play from start / selection / camera, pause / step / time scale, keep simulation changes, runtime panels |
 | 8 | Professionalisation | done: performance budgets, `ou-game --project`, install / package, manual, shortcut reference |
+
+## Open items (2026-12-03, after Milestone 8)
+
+1. Vulkan: the Animation panel preview runs at ~20 fps because Dear ImGui's Vulkan backend waits for the queue on every
+   texture update; fix by showing the preview's GPU image directly instead of uploading a copy.
+2. Memory: one editor running a scenario peaks at 2.5-2.9 GB (the game: 1.63 GB) because scenarios reload Worlds
+   (open-level, Play / Stop); the editor's GUI ctest therefore runs with `-j1` on a 30 GB machine.
+3. `tools/package.sh` has not been run end to end (only the install smoke test).
+4. Event graph state is not part of game saves; Keep Simulation Changes covers placements only (not joint states).
+5. Inspection-only areas: animation, sound data and object collision are inspection only (the
+   engine has no override path for them); per-unit load / unload is not offered (the World streams around Lara).
+6. Paste lands at the camera pivot; align / distribute use object origins, not bounds.
 
 ## Log
 
