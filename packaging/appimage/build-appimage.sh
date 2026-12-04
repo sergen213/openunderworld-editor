@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds OpenUnderworldEditor-<version>-x86_64.AppImage (+ .sha256, + .zsync when zsyncmake exists) and the same bundle
-# as OpenUnderworldEditor-<version>-x86_64.tar.gz (+ .sha256): ou-editor, the engine's ou-game / ou-launcher and tools.
+# as OpenUnderworldEditor-<version>-x86_64.tar.gz (+ .sha256): ou-editor-launcher (the default entry), ou-editor, the
+# engine's ou-game / ou-launcher and tools.
 # Usage: packaging/appimage/build-appimage.sh [OUT_DIR]     (default: build-appimage/out)
 # Env:   OU_APPIMAGE_BUILD_DIR (default build-appimage), OU_TOOLS_CACHE (default ~/.cache/openunderworld-appimage-tools),
 #        OU_JOBS (default 4), OU_GIT_DESCRIBE (overrides `git describe`, for build-in-container.sh).
@@ -56,17 +57,18 @@ cmake -S "$SRC" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DOU_SANITIZE=OF
 cmake --build "$BUILD" -j "${OU_JOBS:-4}"
 rm -rf "$APPDIR"
 DESTDIR="$APPDIR" cmake --install "$BUILD" >/dev/null
-for t in ou-editor ou-game ou-launcher ou-viewer ou-import ou-asset; do
+for t in ou-editor-launcher ou-editor ou-game ou-launcher ou-viewer ou-import ou-asset; do
   [ -x "$APPDIR/usr/bin/$t" ] || { echo "missing $t in AppDir" >&2; exit 1; }
 done
 
-# ---- Qt plugins for ou-launcher (as the engine's recipe) ----------------------------------------------
+# ---- Qt plugins for ou-launcher and ou-editor-launcher (as the engine's recipe; tls: the launcher's update check) -----
 QT_PLUGINS="$(qmake6 -query QT_INSTALL_PLUGINS)"
 for p in platforms/libqxcb.so platforms/libqwayland.so platforms/libqwayland-generic.so platforms/libqwayland-egl.so \
          platforms/libqoffscreen.so wayland-graphics-integration-client/libqt-plugin-wayland-egl.so \
          wayland-shell-integration/libxdg-shell.so wayland-decoration-client/libbradient.so \
          wayland-decoration-client/libadwaita.so platformthemes/libqxdgdesktopportal.so \
-         imageformats/libqsvg.so imageformats/libqico.so imageformats/libqjpeg.so iconengines/libqsvgicon.so; do
+         imageformats/libqsvg.so imageformats/libqico.so imageformats/libqjpeg.so iconengines/libqsvgicon.so \
+         tls/libqopensslbackend.so; do
   [ -f "$QT_PLUGINS/$p" ] || { echo "note: Qt plugin $p not found, skipped"; continue; }
   install -Dm755 "$QT_PLUGINS/$p" "$APPDIR/usr/lib/qt6/plugins/$p"
   "$PATCHELF" --set-rpath '$ORIGIN/../../..' "$APPDIR/usr/lib/qt6/plugins/$p"
@@ -96,6 +98,8 @@ for t in "$APPDIR"/usr/bin/ou-*; do
   [ "$rc" -lt 128 ] || { echo "$t --help died with signal $((rc - 128))" >&2; exit 1; }
 done
 [ "$("$APPDIR/usr/bin/ou-editor" --version)" = "ou-editor $VERSION" ] || { echo "the bundled ou-editor does not start" >&2; exit 1; }
+[ "$(QT_QPA_PLATFORM=offscreen "$APPDIR/usr/bin/ou-editor-launcher" --version)" = "ou-editor-launcher $VERSION" ] ||
+  { echo "the bundled ou-editor-launcher does not start" >&2; exit 1; }
 while IFS= read -r f; do
   rp="$(readelf -d "$f" | sed -nE 's/.*\((RUNPATH|RPATH)\).*\[(.*)\]/\2/p')"
   ok=0
