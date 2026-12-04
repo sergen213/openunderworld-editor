@@ -1,6 +1,8 @@
 #include "editor/Preferences.hpp"
 #include "edit/Project.hpp" // writeAtomic
 
+#include <algorithm>
+#include <ctime>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -44,6 +46,35 @@ void Preferences::touchRecent(const std::string& pointer, const std::string& id,
     r.insert(r.begin(), id);
     if (r.size() > keep) r.resize(keep);
     set(pointer, r);
+}
+
+namespace {
+constexpr const char* kProjectTimes = "/recentProjectTimes"; // {dir: seconds since the epoch}
+}
+
+void Preferences::touchProject(const std::string& dir) {
+    touchRecent(kRecentProjects, dir);
+    const auto list = recent(kRecentProjects);
+    auto times = get(kProjectTimes, nlohmann::json::object());
+    times[dir] = int64_t(std::time(nullptr));
+    for (auto it = times.begin(); it != times.end();) // only the listed ones keep a time
+        it = std::ranges::find(list, it.key()) == list.end() ? times.erase(it) : std::next(it);
+    set(kProjectTimes, times);
+}
+
+void Preferences::forgetProject(const std::string& dir) {
+    auto list = recent(kRecentProjects);
+    std::erase(list, dir);
+    set(kRecentProjects, list);
+    auto times = get(kProjectTimes, nlohmann::json::object());
+    times.erase(dir);
+    set(kProjectTimes, times);
+}
+
+int64_t Preferences::projectOpened(const std::string& dir) const {
+    const auto times = get(kProjectTimes, nlohmann::json::object());
+    const auto it = times.find(dir);
+    return it != times.end() && it->is_number_integer() ? it->get<int64_t>() : 0;
 }
 
 } // namespace ou::editor

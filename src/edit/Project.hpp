@@ -1,6 +1,6 @@
 // Editor project (docs/ARCHITECTURE.md §4 "Non-destructive data layers", "Saving"): a directory the user chose, never
 // inside the game directory:
-//   project.json      {"schema": "ou-editor-project", "version": 1, "name", "gameDir", "settings": {}}
+//   project.json      {"schema": "ou-editor-project", "version": 1, "name", "gameDir", "settings": {"startLevel"?, …}}
 //   levels/<unit>.json one Document per edited unit: the engine's unit override document (formats/Overrides.hpp,
 //                      read as is by formats::loadOverrides) plus the editor's own "editor" metadata section
 //   assets/, generated/, .autosave/, .cache/
@@ -95,13 +95,28 @@ private:
 // file or the new one, plus at most a stray .tmp.
 void writeAtomic(const std::filesystem::path& path, std::string_view text);
 
+// Why `dir` cannot hold a new project ("" = it can): Project::create's refusals plus an absolute path, a known game
+// directory and not a file. The editor's New Project dialog and the launcher's wizard show it.
+std::string newProjectProblem(const std::filesystem::path& dir, const std::filesystem::path& gameDir);
+std::string openProjectProblem(const std::filesystem::path& dir); // "" = it holds a project.json
+
 class Project {
 public:
     static constexpr int kVersion = 1;
     // Creates the layout in `dir` (made if missing; refused when it holds a project already or lies inside `gameDir`).
-    static Project create(const std::filesystem::path& dir, std::string name, const std::filesystem::path& gameDir);
+    // `templateDir` (optional): an existing project whose levels/, assets/, generated/, variants/ and settings the new
+    // one starts with (opened first, so a malformed template is refused before anything is made).
+    static Project create(const std::filesystem::path& dir, std::string name, const std::filesystem::path& gameDir,
+                          const std::filesystem::path& templateDir = {});
     static Project open(const std::filesystem::path& dir, const Migrations& projectSteps = projectMigrations(),
                         const Migrations& documentSteps = documentMigrations());
+    // project.json alone (migrated; no level documents read): what a project browser lists. Throws ProjectError.
+    struct Info {
+        std::string name;
+        std::filesystem::path gameDir;
+        json settings; // "startLevel": the unit ou-editor --project opens without --level (absent: chapter 0's)
+    };
+    static Info info(const std::filesystem::path& dir, const Migrations& projectSteps = projectMigrations());
 
     const std::filesystem::path& dir() const { return dir_; }
     const std::string& name() const { return name_; }

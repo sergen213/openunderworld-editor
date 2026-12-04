@@ -45,7 +45,7 @@ void EditorContext::moveMeshes(int32_t uid, const glm::mat4& world) {
 }
 
 std::string EditorContext::newProject(const std::filesystem::path& dir, std::string name) {
-    if (gameDir.empty()) return "the game directory is unknown: start the editor with --game-dir";
+    if (gameDir.empty()) return "the game directory is unknown: set it in the launcher's Game page or pass --game-dir";
     if (dir.empty()) return "choose a directory";
     if (name.empty()) name = std::filesystem::absolute(dir).filename().string();
     try {
@@ -199,14 +199,10 @@ void EditorContext::settle() {
 
 nlohmann::json EditorContext::meta(const edit::Key& k) const { return edits ? edits->meta(k) : nlohmann::json::object(); }
 
-std::vector<std::string> EditorContext::recentProjects() const { return prefs.get("/recentProjects", std::vector<std::string>{}); }
+std::vector<std::string> EditorContext::recentProjects() const { return prefs.recent(Preferences::kRecentProjects); }
 
 void EditorContext::addRecent(const std::filesystem::path& dir) {
-    auto list = recentProjects();
-    std::erase(list, dir.string());
-    list.insert(list.begin(), dir.string());
-    if (list.size() > 8) list.resize(8);
-    prefs.set("/recentProjects", list);
+    prefs.touchProject(dir.string());
     prefs.save();
 }
 

@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <optional>
 #include <sstream>
 
 namespace ou::edit {
@@ -232,7 +233,38 @@ int versionOnDisk(const fs::path& path, const char* field) {
     const json j = json::parse(readFile(path), nullptr, false);
     return j.is_object() && j.contains(field) && j[field].is_number_integer() ? j[field].get<int>() : 0;
 }
+
+// project.json parsed, checked and migrated.
+json readProjectJson(const fs::path& dir, const Migrations& steps) {
+    json j;
+    try {
+        j = json::parse(readFile(dir / "project.json"));
+    } catch (const json::exception& e) {
+        throw ProjectError((dir / "project.json").string() + ": " + e.what());
+    }
+    if (!j.is_object() || j.value("schema", "") != "ou-editor-project") throw ProjectError((dir / "project.json").string() + ": not an editor project");
+    migrate(j, "version", Project::kVersion, steps);
+    return j;
+}
 } // namespace
+
+std::string newProjectProblem(const fs::path& dir, const fs::path& gameDir) {
+    if (gameDir.empty()) return "The game directory is unknown: set it in the launcher's Game page or pass --game-dir.";
+    if (dir.empty()) return "Choose the project's directory (it is made when missing).";
+    if (!dir.is_absolute()) return "Use an absolute path.";
+    std::error_code ec;
+    if (inside(dir, gameDir)) return "A project may not live inside the game directory (" + gameDir.string() + ").";
+    if (fs::exists(dir / "project.json", ec)) return "This directory already holds a project: open it instead.";
+    if (fs::exists(dir, ec) && !fs::is_directory(dir, ec)) return "This path is a file.";
+    return "";
+}
+
+std::string openProjectProblem(const fs::path& dir) {
+    if (dir.empty()) return "Choose the project's directory.";
+    std::error_code ec;
+    if (!fs::exists(dir / "project.json", ec)) return "No project.json in this directory.";
+    return "";
+}
 
 void writeAtomic(const fs::path& path, std::string_view text) {
     const fs::path tmp = path.string() + ".tmp";
@@ -268,25 +300,36 @@ void writeAtomic(const fs::path& path, std::string_view text) {
 
 // ---- project -------------------------------------------------------------------------------------------------------
 
-Project Project::create(const fs::path& dir, std::string name, const fs::path& gameDir) {
+Project Project::create(const fs::path& dir, std::string name, const fs::path& gameDir, const fs::path& templateDir) {
     if (inside(dir, gameDir)) throw ProjectError(dir.string() + ": a project may not live inside the game directory");
     if (fs::exists(dir / "project.json")) throw ProjectError(dir.string() + ": already holds a project");
+    std::optional<Project> tmpl;
+    if (!templateDir.empty()) {
+        if (inside(dir, templateDir) || inside(templateDir, dir)) throw ProjectError(dir.string() + ": the template project may not contain it, nor lie in it");
+        tmpl.emplace(open(templateDir)); // refused when malformed, before anything is made
+    }
     for (const char* sub : {"levels", "assets", "generated", ".autosave", ".cache"}) fs::create_directories(dir / sub);
     Project p;
     p.dir_ = fs::absolute(dir), p.name_ = std::move(name), p.gameDir_ = gameDir;
+    if (tmpl) { // the saved files only: no autosaves, cache or screenshots
+        for (const char* sub : {"levels", "assets", "generated", "variants"})
+            if (fs::is_directory(tmpl->dir() / sub))
+                fs::copy(tmpl->dir() / sub, p.dir_ / sub, fs::copy_options::recursive | fs::copy_options::overwrite_existing);
+        p.settings_ = tmpl->settings();
+    }
     writeAtomic(p.dir_ / "project.json", projectJson(p.name_, p.gameDir_, p.settings_).dump(2) + "\n");
-    return p;
+    return tmpl ? open(p.dir_) : p;
+}
+
+Project::Info Project::info(const fs::path& dir, const Migrations& projectSteps) {
+    const json j = readProjectJson(dir, projectSteps);
+    Info i{j.value("name", std::string()), j.value("gameDir", std::string()), json::object()};
+    if (j.contains("settings") && j["settings"].is_object()) i.settings = j["settings"];
+    return i;
 }
 
 Project Project::open(const fs::path& dir, const Migrations& projectSteps, const Migrations& documentSteps) {
-    json j;
-    try {
-        j = json::parse(readFile(dir / "project.json"));
-    } catch (const json::exception& e) {
-        throw ProjectError((dir / "project.json").string() + ": " + e.what());
-    }
-    if (!j.is_object() || j.value("schema", "") != "ou-editor-project") throw ProjectError((dir / "project.json").string() + ": not an editor project");
-    migrate(j, "version", kVersion, projectSteps);
+    const json j = readProjectJson(dir, projectSteps);
     Project p;
     p.dir_ = fs::absolute(dir);
     p.name_ = j.value("name", std::string());

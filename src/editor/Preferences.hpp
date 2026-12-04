@@ -13,6 +13,9 @@ namespace ou::editor {
 class Preferences {
 public:
     static std::filesystem::path configDir(); // made by load()
+    // The editor's game settings: an ou::config file (game directory, renderer, window, graphics, controls) that
+    // ou-editor-launcher writes and ou-editor reads (--config) when none is given. Never the game's own config.json.
+    static std::filesystem::path gameConfigPath() { return configDir() / "config.json"; }
 
     void load(); // a missing file = defaults; a malformed one warns and uses defaults
     void save() const;
@@ -33,6 +36,13 @@ public:
     // front, keeping `keep`.
     std::vector<std::string> recent(const std::string& pointer) const { return get(pointer, std::vector<std::string>{}); }
     void touchRecent(const std::string& pointer, const std::string& id, size_t keep = 20);
+
+    // Recent projects (File > Recent Projects, the launcher's project browser): directories most recent first, and when
+    // each was last opened (seconds since the epoch; 0 = unknown, e.g. listed before the launcher existed).
+    static constexpr const char* kRecentProjects = "/recentProjects";
+    void touchProject(const std::string& dir); // to the front, opened now
+    void forgetProject(const std::string& dir);
+    int64_t projectOpened(const std::string& dir) const;
 
 private:
     std::filesystem::path path_;

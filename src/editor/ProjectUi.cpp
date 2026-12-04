@@ -8,37 +8,6 @@
 #include "editor/Themes.hpp"
 
 namespace ou::editor {
-namespace {
-
-namespace fs = std::filesystem;
-
-// The same test Project::create makes: `dir` at or below `root` (both absolute, symlinks and `..` resolved).
-bool inside(const fs::path& dir, const fs::path& root) {
-    if (root.empty()) return false;
-    const auto rel = fs::weakly_canonical(fs::absolute(dir)).lexically_relative(fs::weakly_canonical(fs::absolute(root)));
-    return !rel.empty() && *rel.begin() != "..";
-}
-
-// Why `dir` cannot hold a new project ("" = it can).
-std::string newProjectProblem(const std::string& dir, const fs::path& gameDir) {
-    if (gameDir.empty()) return "The game directory is unknown: start the editor with --game-dir.";
-    if (dir.empty()) return "Type the project's directory (it is made when missing).";
-    if (!fs::path(dir).is_absolute()) return "Use an absolute path.";
-    std::error_code ec;
-    if (inside(dir, gameDir)) return "A project may not live inside the game directory (" + gameDir.string() + ").";
-    if (fs::exists(fs::path(dir) / "project.json", ec)) return "This directory already holds a project: use Open Project.";
-    if (fs::exists(dir, ec) && !fs::is_directory(dir, ec)) return "This path is a file.";
-    return "";
-}
-
-std::string openProjectProblem(const std::string& dir) {
-    if (dir.empty()) return "Type the project's directory.";
-    std::error_code ec;
-    if (!fs::exists(fs::path(dir) / "project.json", ec)) return "No project.json in this directory.";
-    return "";
-}
-
-} // namespace
 
 void EditorApp::drawProjectUi() {
     using D = EditorContext::ProjectDialog;
@@ -61,7 +30,7 @@ void EditorApp::drawProjectUi() {
                 for (const auto& r : recent)
                     if (ImGui::Selectable(r.c_str(), r == dialogDir_)) dialogDir_ = r;
             }
-            const std::string problem = creating ? newProjectProblem(dialogDir_, ctx_.gameDir) : openProjectProblem(dialogDir_);
+            const std::string problem = creating ? edit::newProjectProblem(dialogDir_, ctx_.gameDir) : edit::openProjectProblem(dialogDir_);
             if (!problem.empty()) ImGui::TextColored(themeColour(Tone::Warning), "%s", problem.c_str());
             if (!dialogError_.empty()) ImGui::TextColored(themeColour(Tone::Error), "%s", dialogError_.c_str());
             ImGui::BeginDisabled(!problem.empty());
