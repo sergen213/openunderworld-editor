@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2026-12-04
 
 * **Editor launcher** (`ou-editor-launcher`, Qt 6), the AppImage's and the desktop entry's default: a project browser
   (recent projects with last-opened time, start level and screenshot thumbnail; filter; Open, Browse, Show in File
@@ -25,6 +25,7 @@
   Projects drops entries whose folder is gone, with a note.
 * The recent-project list is merged on every save, so the launcher and running editors keep each other's changes
   (before, an editor exiting overwrote a removal made in the launcher meanwhile).
+* Delete Unused Meshes counts placements in saved level variants too (an unreadable variant keeps every mesh).
 
 ## 0.1.0 — 2026-12-04 (first release, experimental)
 
