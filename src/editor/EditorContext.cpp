@@ -386,13 +386,15 @@ void EditorContext::refreshInstances() {
     }
     const game::World& w = *host->world;
     bool rebuilt;
+    // Edit never ticks, so the World has no script objects: categories come from the preview (scriptView)
+    const script::Runtime* kinds = mode == Mode::Edit ? &scriptView() : nullptr;
     if (mode == Mode::Edit) {
-        rebuilt = instances.refresh(w, objectList, host->scene);
+        rebuilt = instances.refresh(w, objectList, host->scene, kinds);
     } else { // script objects and enemies change while ticking: re-read only when units load
         rebuilt = w.unitsVersion() != indexedUnits_;
         if (rebuilt) instances.build(w, objectList, host->scene);
     }
-    if (host->sceneVersion != indexedScene_ && !rebuilt) instances.build(w, objectList, host->scene), rebuilt = true;
+    if (host->sceneVersion != indexedScene_ && !rebuilt) instances.build(w, objectList, host->scene, kinds), rebuilt = true;
     indexedUnits_ = w.unitsVersion();
     const bool newScene = host->sceneVersion != indexedScene_;
     indexedScene_ = host->sceneVersion;

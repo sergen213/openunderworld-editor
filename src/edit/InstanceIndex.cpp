@@ -62,7 +62,8 @@ glm::mat4 introLocal(const formats::Intro& in) {
 std::array<int64_t, 3> spot(glm::vec3 p) { return {std::llround(p.x * 16), std::llround(p.y * 16), std::llround(p.z * 16)}; }
 } // namespace
 
-void InstanceIndex::build(const game::World& w, const std::map<uint16_t, std::string>& names, const scene::SceneData* scene) {
+void InstanceIndex::build(const game::World& w, const std::map<uint16_t, std::string>& names, const scene::SceneData* scene,
+                          const script::Runtime* kinds) {
     items_.clear(), byKey_.clear(), byUid_.clear(), byMesh_.clear();
     const auto& rt = w.script();
     std::set<int32_t> enemies;
@@ -91,6 +92,7 @@ void InstanceIndex::build(const game::World& w, const std::map<uint16_t, std::st
             const script::Object* o = rt.find(in.uniqueId);
             it.object = o != nullptr, it.enemy = enemies.contains(in.uniqueId);
             it.hidden = formats::introHidden(in) || (o && o->hidden);
+            const script::Object* k = kinds ? kinds->find(in.uniqueId) : o; // what decides the category
             if (const auto c = colliders.find(in.uniqueId); c != colliders.end()) it.collider = true, it.bounds = c->second;
             const std::string& t = it.typeName;
             it.category = it.enemy                                                                   ? Category::Enemy
@@ -101,13 +103,13 @@ void InstanceIndex::build(const game::World& w, const std::map<uint16_t, std::st
                           : has(ud.breakables, in.uniqueId, &game::UnitData::BreakableIntro::uid)  ? Category::Breakable
                           : has(ud.grapples, in.uniqueId, &game::GrappleTarget::uid)               ? Category::Grapple
                           : has(ud.vehicles, in.uniqueId, &game::VehicleIntro::uid)                ? Category::Vehicle
-                          : o && (o->kind == script::Kind::Volume || o->kind == script::Kind::Plane) ? Category::Trigger
-                          : o && o->kind == script::Kind::Door                                      ? Category::Door
-                          : o && o->kind == script::Kind::Switch                                    ? Category::Switch
+                          : k && (k->kind == script::Kind::Volume || k->kind == script::Kind::Plane) ? Category::Trigger
+                          : k && k->kind == script::Kind::Door                                      ? Category::Door
+                          : k && k->kind == script::Kind::Switch                                    ? Category::Switch
                           : t == "cinematic_object"                                                  ? Category::Cinematic
                           : t == "player"                                                            ? Category::PlayerStart
                           : in.objectId == formats::kMarkerObjectId                                  ? Category::Marker
-                          : in.scriptId || o                                                         ? Category::Scripted
+                          : in.scriptId || k                                                         ? Category::Scripted
                                                                                                      : Category::Prop;
             items_.push_back(std::move(it));
         }
@@ -170,11 +172,12 @@ void InstanceIndex::build(const game::World& w, const std::map<uint16_t, std::st
                   scene ? scene->meshes.size() : 0};
 }
 
-bool InstanceIndex::refresh(const game::World& w, const std::map<uint16_t, std::string>& names, const scene::SceneData* scene) {
+bool InstanceIndex::refresh(const game::World& w, const std::map<uint16_t, std::string>& names, const scene::SceneData* scene,
+                            const script::Runtime* kinds) {
     const std::array<uint64_t, 5> now{w.unitsVersion(), w.script().objects().size(), w.enemies().version(),
                                       uint64_t(reinterpret_cast<uintptr_t>(scene)), scene ? scene->meshes.size() : 0};
     if (signature_ && *signature_ == now) return false;
-    build(w, names, scene);
+    build(w, names, scene, kinds);
     return true;
 }
 
