@@ -105,7 +105,7 @@ while IFS= read -r f; do
   done
   [ "$ok" = 1 ] || { echo "RUNPATH of $f does not reach usr/lib: '$rp'" >&2; exit 1; }
 done < <(find "$APPDIR/usr/bin" "$APPDIR/usr/lib/qt6/plugins" -type f \( -name 'ou-*' -o -name '*.so' \))
-FLOOR="$(find "$APPDIR/usr" -type f \( -name 'ou-*' -o -name '*.so*' \) -exec objdump -T {} + 2>/dev/null \
+FLOOR="$(find "$APPDIR/usr/bin" "$APPDIR/usr/lib" -type f \( -name 'ou-*' -o -name '*.so*' \) -exec objdump -T {} + 2>/dev/null \
   | grep -oE '\((GLIBC|GLIBCXX|CXXABI)_[0-9.]+\)' | tr -d '()' | sort -Vu \
   | awk -F_ '{m[$1] = $0} END {print m["GLIBC"], m["GLIBCXX"], m["CXXABI"]}')"
 echo "== floor: $FLOOR"
