@@ -132,13 +132,18 @@ Edits are stored in the unit frame (intro coordinates), never the world frame (w
 (before / after JSON for one key). Every editor command (property edit, transform, create, delete, duplicate, rename,
 group, asset assignment) produces one transaction; gizmo drags merge into one. Undo / redo re-apply the diff through the
 same live-apply path. The history is cleared only on project close; the dirty state is the history position vs the last
-save.
+save. Labels name what changed ("Move", "Rotate", "Scale", "Transform", "Group ... as", "Assign <asset> to project
+mesh", ...); tests/edit/test_undo.cpp runs every command and checks undo gives the project back byte for byte.
 
 ### Saving
 
-Atomic writes (temp + fsync + rename, previous file kept as `.bak`), validated before writing (schema version, ids
-resolvable, finite numbers, no retail-id collisions). Versioned with migration functions per version. Autosave to
-`.autosave/` every N minutes and on PIE start; crash recovery offers the newer autosave on open.
+Atomic writes (temp + fsync + read-back check + rename, previous file kept as `.bak`) for project.json, levels, graphs,
+the import registry and the preferences; validated before writing (schema version, ids resolvable, finite numbers, no
+retail-id collisions). Versioned: `projectMigrations()` / `documentMigrations()` (edit/Project.cpp) hold the chain;
+version 0 is the unstamped form (a project of plain engine override documents). A file of a newer editor is refused on
+open and never overwritten by a save. Autosave to `.autosave/` every N minutes and on PIE start; crash recovery offers
+the newer autosave on open. The window's close button asks Save / Don't Save / Cancel when there are unsaved changes
+(`EditorHooks::closeRequested`).
 
 ## 5. Editor application (src/editor)
 

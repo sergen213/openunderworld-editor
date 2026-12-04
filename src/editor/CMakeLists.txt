@@ -41,6 +41,27 @@ if(OU_EDITOR_TESTS)
       set_tests_properties(editor_selftest_${name}_${renderer} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
     endforeach()
   endforeach()
+  # Crash recovery: run 1 edits, autosaves and dies by SIGKILL (exit 137, no shutdown); run 2 reopens the same project
+  # directory, is offered the autosave and recovers it (tests/editor/recovery/).
+  foreach(renderer opengl vulkan)
+    set(dir ${CMAKE_CURRENT_BINARY_DIR}/editor_selftest/crash_recovery_${renderer})
+    add_test(NAME editor_selftest_crash_recovery_${renderer} COMMAND sh -c [=[
+      [ -n "$OU_GAME_DIR" ] && [ -n "$DISPLAY$WAYLAND_DISPLAY" ] || exit 77
+      case "$2" in /*) ;; *) exit 1 ;; esac
+      rm -rf "$2" && mkdir -p "$2/data" "$2/config" && cd "$2" || exit 1
+      run() {
+        XDG_DATA_HOME="$2/data" XDG_CONFIG_HOME="$2/config" "$0" --game-dir "$OU_GAME_DIR" --renderer "$3" --editor-test "$1/$4.json" \
+          --no-audio --no-movies --no-cinematics --sync-loads --width 1280 --height 720 >"$2/$4.report.txt" 2>"$2/$4.log.txt"
+      }
+      run "$@" 1_crash; code=$?
+      cat "$2/1_crash.report.txt"
+      [ $code = 137 ] || { echo "run 1 ended with $code, not SIGKILL (137)"; grep -E 'error|editor' "$2/1_crash.log.txt" | tail -n 40; exit 1; }
+      run "$@" 2_recover; code=$?
+      cat "$2/2_recover.report.txt"
+      [ $code = 0 ] || grep -E 'error|editor' "$2/2_recover.log.txt" | tail -n 40
+      exit $code]=] $<TARGET_FILE:ou-editor> ${PROJECT_SOURCE_DIR}/tests/editor/recovery ${dir} ${renderer})
+    set_tests_properties(editor_selftest_crash_recovery_${renderer} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+  endforeach()
   # The Profiler's GPU pass times exist only with OU_VK_PRESENT_STATS (read at renderer start).
   set_tests_properties(editor_selftest_profiler_gpu_vulkan PROPERTIES ENVIRONMENT OU_VK_PRESENT_STATS=1)
 endif()

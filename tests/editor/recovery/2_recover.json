@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "name": "crash recovery, second run: the open offers the autosave; Recover restores the edits",
+  "maxFrames": 1500,
+  "steps": [
+    {"do": "open-level", "unit": "l2_cliffclimb"},
+    {"do": "wait-frames", "frames": 20},
+    {"do": "open-project", "path": "proj"},
+    {"do": "wait-frames", "frames": 10},
+    {"expect": "prompt.title", "eq": "Recover Autosave"},
+    {"expect": "prompt.buttons", "eq": ["Recover", "Ignore"]},
+    {"expect": "project.recoverable", "eq": ["l2_cliffclimb"]},
+    {"expect": "instance.l2_cliffclimb/intro:3829.x", "min": -23355.4},
+    {"expect": "instance.l2_cliffclimb/intro:3829.x", "max": -23355.3},
+    {"do": "screenshot", "path": "recover_prompt.ppm"},
+    {"do": "prompt", "button": "Recover"},
+    {"do": "wait-frames", "frames": 30},
+    {"expect": "prompt.title", "eq": null},
+    {"expect": "project.dirty", "eq": true},
+    {"expect": "instance.l2_cliffclimb/intro:3829.x", "min": -23105.4},
+    {"expect": "instance.l2_cliffclimb/intro:3829.x", "max": -23105.3},
+    {"expect": "instance.l2_cliffclimb/intro:3829.label", "eq": "Recovered rock"},
+    {"do": "save-project"},
+    {"expect": "project.dirty", "eq": false},
+    {"expect": "project.recoverable", "eq": []},
+    {"expect": "saved.l2_cliffclimb.intro.3829.x", "min": -23105.4},
+    {"expect": "saved.l2_cliffclimb.intro.3829.x", "max": -23105.3}
+  ]
+}

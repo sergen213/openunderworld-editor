@@ -228,8 +228,17 @@ struct EditorContext {
     void closeProject();
     bool saveProject(); // false: refused (validation problems, a write error: notified)
     void autosave();
-    // Runs `then` now when nothing is unsaved, else asks Save / Discard / Cancel first (`what`: "Open Project", ...).
+    // Runs `then` now when nothing is unsaved, else asks Save / Don't Save / Cancel first (`what`: "Open Project", ...).
     void confirmDiscard(const std::string& what, std::function<void(EditorContext&)> then);
+    // The window's close button / desktop quit (EditorHooks::closeRequested): true = quit now; false = keep running (the
+    // unsaved-changes prompt is up, or another prompt is: answer it first). Counted for the editor test (close.*).
+    bool requestClose();
+    int closeRequests = 0;
+    bool closeAllowed = true; // the last request's answer
+    // File > Exit and the window close: quits now when nothing is unsaved, else Save / Don't Save / Cancel. Don't Save
+    // drops the edits (discardOnExit: no exit autosave; the project's autosaves removed).
+    void confirmExit();
+    bool discardOnExit = false;
     // Why an edit command cannot run now ("" = it can): no project, not in Edit mode.
     std::string editBlocked() const;
     // A command's result told to the user (its error, its warnings); returns ok.

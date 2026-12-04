@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "crash recovery, first run: save, edit, autosave, then SIGKILL (no shutdown)",
+  "maxFrames": 1500,
+  "steps": [
+    {"do": "open-level", "unit": "l2_cliffclimb"},
+    {"do": "wait-frames", "frames": 20},
+    {"do": "new-project", "path": "proj", "name": "Crash"},
+    {"do": "wait-frames", "frames": 10},
+    {"do": "select-key", "key": "l2_cliffclimb/intro:3829"},
+    {"do": "set-transform", "offset": [500, 0, 0]},
+    {"do": "save-project"},
+    {"expect": "project.dirty", "eq": false},
+    {"do": "set-transform", "offset": [250, 0, 0]},
+    {"do": "set-meta", "field": "label", "value": "Recovered rock"},
+    {"do": "wait-frames", "frames": 5},
+    {"expect": "instance.l2_cliffclimb/intro:3829.x", "min": -23105.4},
+    {"expect": "instance.l2_cliffclimb/intro:3829.x", "max": -23105.3},
+    {"do": "autosave"},
+    {"expect": "project.recoverable", "eq": ["l2_cliffclimb"]},
+    {"do": "crash"}
+  ]
+}

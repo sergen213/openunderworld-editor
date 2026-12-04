@@ -93,6 +93,9 @@
 //     Workflow (EditorTestWorkflow.cpp): {"do": "layout", "preset": "debugging" | "save": name | "load": name | "delete": name},
 //      {"do": "search", "query": "text", "kind"?: "Command|Panel|Level|Instance|Asset|Preference", "act"?: n} (Search
 //      Everywhere's results; act: the n-th result (of that kind) as Enter does); themes are the "view.theme-<id>" commands.
+//     Integrity (EditorTestIntegrity.cpp): {"do": "prompt", "button": "Cancel", "text"?} (the open prompt's button),
+//      {"do": "quit-event"} (an SDL_EVENT_QUIT, as the window's close button), {"do": "autosave"}, {"do": "crash"}
+//      (SIGKILL: the run ends with no shutdown; the crash-recovery test's first half).
 //     A step with "fails": true must be refused.
 //     {"expect": "mode", "eq": "edit"},                                               eq / ne / min / max
 //   ]}
@@ -133,6 +136,8 @@
 // Workflow: layout.current ("default", a preset id, "user:<name>"), layout.docked:<panel>, layouts.saved, theme,
 // search.open, search.results, search.first[.<Kind>], search.kinds, recent.levels, recent.assets, progress.tasks,
 // progress.seen:<label prefix> (shown since start), ui.mean:<ppm> (luminance 0..255 outside the viewport: the UI).
+// Integrity: prompt.title, prompt.buttons (null: none open), close.requests / close.allowed (the window close's count and
+// its last answer), project.recoverable (units with a newer autosave).
 // Any step with "fails": true must be refused (its error is the pass). Each step takes one frame; wait-frames N takes N.
 // Rendering probes: graphics.<flag without "--"> (the config value: "full", "default", ...), gfx.rt|ao|water|msaa|fsr|
 // timeOfDay|brightness (resolved), renderer, renderer.initial, rt.supported, rt.activeAsSupported, rt.ao, fsr.supported,
@@ -177,6 +182,9 @@ public:
     bool frame(Host& host);
     bool done() const { return done_; }
     bool passed() const { return done_ && failures_.empty(); }
+    // The run is ending (the loop quit) right after the last step ran (a step that quits, e.g. a prompt's "Don't Save"):
+    // the scenario is over. Returns done().
+    bool endedByQuit() { return done_ = done_ || (next_ == steps_.size() && waiting_ == 0); }
     const std::vector<std::string>& failures() const { return failures_; }
     const std::string& name() const { return name_; }
 

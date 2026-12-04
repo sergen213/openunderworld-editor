@@ -42,6 +42,8 @@ public:
     void camera(render::Camera& cam) override;
     void ticked(const game::World& w) override { ctx_.runtime.ticked(w); }
     void frame(render::FrameOptions& fo, bool loading) override;
+    // The window's close (SDL_EVENT_QUIT): with unsaved changes Save / Don't Save / Cancel first (false: keep running).
+    bool closeRequested() override;
     void shutdown() override;
 
     // ---- EditorTest::Host ----

@@ -224,7 +224,8 @@ static std::optional<nlohmann::json> editProbe(EditorContext& ctx, const std::st
     }
     if (name == "selection.key") return c.selection.primary() ? nlohmann::json(c.selection.primary()->unit + "/" + c.selection.primary()->local()) : nlohmann::json();
     if (name == "selection.uid") return c.selection.primary() ? nlohmann::json(c.selection.primary()->id) : nlohmann::json(-1);
-    // instance.<unit/kind:id>.exists | .x/.y/.z (the index's world position: the loader's view with the overrides)
+    // instance.<unit/kind:id>.exists | .objectId | .category | .label (editor metadata) | .x/.y/.z (the index's world
+    // position: the loader's view with the overrides)
     if (name.starts_with("instance.")) {
         const size_t dot = name.rfind('.');
         const auto k = parseKey(name.substr(9, dot - 9));
@@ -234,6 +235,7 @@ static std::optional<nlohmann::json> editProbe(EditorContext& ctx, const std::st
         if (name.substr(dot + 1) == "exists") return in != nullptr;
         if (name.substr(dot + 1) == "objectId") return in ? nlohmann::json(in->objectId) : nlohmann::json();
         if (name.substr(dot + 1) == "category") return in ? nlohmann::json(edit::categoryName(in->category)) : nlohmann::json();
+        if (name.substr(dot + 1) == "label") return c.edits ? c.edits->meta(*k).value("label", nlohmann::json()) : nlohmann::json();
         return in ? axis(glm::vec3(in->world[3]), name.substr(dot + 1)) : nullptr;
     }
     // world.object.<uid>.<axis>: the live script object's origin (null: no such object)

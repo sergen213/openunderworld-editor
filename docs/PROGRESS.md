@@ -98,3 +98,17 @@ Open items when work resumes:
   status text colours replaced by theme colours.
 * Checks: `editor_selftest_workflow_{opengl,vulkan}` (theme pixels, layout switching and docking restore, search finds
   and acts, recent lists, progress); full editor ctest 118/118 in a private compositor.
+
+### 2026-12-03 — Milestone 8, phase 16: undo and data integrity
+
+* Window close with unsaved changes asks Save / Don't Save / Cancel; Cancel keeps the editor running (engine hook
+  `EditorHooks::closeRequested`, opt-in; fixes Milestone 2 known issue 4).
+* Format versioning: an explicit migration chain (`projectMigrations` / `documentMigrations`); version 0 = unstamped
+  files (a project of plain engine override documents) opens and saves as version 1. A newer file is refused with
+  "written by a newer editor" and never overwritten, also when it appears while the project is open.
+* Atomic writes check the temp file by reading it back before the rename; the preferences now use the same path.
+* Undo labels say what changed: Move / Rotate / Scale / Transform, Group / Ungroup, Rename, Hide / Show, Lock / Unlock,
+  layer moves, Place / Assign / Edit / Remove project mesh.
+* Checks: `Undo.*` gtests (every command: undo byte-identical to before, redo to after, label), `Edit.MigrationChain*`,
+  `Edit.NewerVersion*`, `Edit.WriteAtomic*`; `editor_selftest_close_prompt_{opengl,vulkan}` (synthetic window close),
+  `editor_selftest_crash_recovery_{opengl,vulkan}` (run 1 autosaves and dies by SIGKILL, run 2 recovers the edits).

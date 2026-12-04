@@ -145,9 +145,30 @@ void EditorContext::autosave() {
 void EditorContext::confirmDiscard(const std::string& what, std::function<void(EditorContext&)> then) {
     if (!dirty()) return then(*this);
     prompt = Prompt{"Unsaved Changes", project->name() + " has unsaved changes. Save them before " + what + "?", "", false,
-                    {"Save", "Discard", "Cancel"}, [then = std::move(then)](EditorContext& c, size_t b, const std::string&) {
+                    {"Save", "Don't Save", "Cancel"}, [then = std::move(then)](EditorContext& c, size_t b, const std::string&) {
                         if (b == 0 && c.saveProject()) then(c);
                         else if (b == 1) then(c);
+                    }};
+}
+
+bool EditorContext::requestClose() {
+    ++closeRequests;
+    closeAllowed = !dirty();
+    // Another prompt up (a second close click, a rename): it is answered first; then the close is asked again.
+    if (!closeAllowed && !prompt) confirmExit();
+    return closeAllowed;
+}
+
+void EditorContext::confirmExit() {
+    if (!dirty()) return host->quit();
+    prompt = Prompt{"Unsaved Changes", project->name() + " has unsaved changes. Save them before closing the editor?", "", false,
+                    {"Save", "Don't Save", "Cancel"}, [](EditorContext& c, size_t b, const std::string&) {
+                        if (b == 0 && c.saveProject()) c.host->quit();
+                        else if (b == 1) { // dropped on purpose: no exit autosave, and older autosaves are not offered again
+                            c.discardOnExit = true;
+                            c.project->discardAutosaves();
+                            c.host->quit();
+                        }
                     }};
 }
 

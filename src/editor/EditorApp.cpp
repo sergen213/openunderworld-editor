@@ -98,7 +98,10 @@ bool EditorApp::start(app::HostContext& host) {
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_NavEnableKeyboard;
     ctx_.prefs.load();
     iniPath_ = (Preferences::configDir() / "imgui.ini").string();
-    io.IniFilename = iniPath_.c_str();
+    // Saved only with the preferences (shutdown, File > Save All), never by ImGui's 5 s timer: after a crash the layout and
+    // the panels' visibility (prefs) are from the same moment, so no default-visible panel comes back floating.
+    io.IniFilename = nullptr;
+    ImGui::LoadIniSettingsFromDisk(iniPath_.c_str());
     applyStyle();
     for (const auto& p : ctx_.panels)
         if (p->closable()) p->visible = ctx_.prefs.get("/panels/" + p->id(), p->visible);
@@ -195,10 +198,16 @@ void EditorApp::rendererChanged(app::HostContext& host) {
     ctx_.sceneRect.reset();
 }
 
+bool EditorApp::closeRequested() { return !imguiReady_ || ctx_.requestClose(); }
+
 void EditorApp::shutdown() {
+    if (test_ && !test_->done() && test_->endedByQuit()) { // the scenario's last step quit the editor (Don't Save)
+        for (const auto& f : test_->failures()) std::printf("editor-test: FAIL %s\n", f.c_str());
+        std::printf("editor-test: %s %s (the last step quit the editor)\n", test_->name().c_str(), test_->passed() ? "PASSED" : "FAILED");
+    }
     if (!imguiReady_) return;
     imguiReady_ = false;
-    if (ctx_.dirty()) { // the window was closed (or the run ended) with unsaved edits: kept for recovery, never dropped
+    if (ctx_.dirty() && !ctx_.discardOnExit) { // the window was closed (or the run ended) with unsaved edits: kept for recovery
         ctx_.autosave();
         std::fprintf(stderr, "ou-editor: warning: %s had unsaved changes: autosaved to %s (offered on the next open)\n",
                      ctx_.project->name().c_str(), (ctx_.project->dir() / ".autosave").c_str());

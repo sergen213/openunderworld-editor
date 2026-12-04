@@ -60,8 +60,10 @@ void EditorApp::registerCommands() {
     r.add({"file.save-all", "Save All", "File", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_S, "The project, the editor preferences and the layout.", {},
            [](EditorContext& c) {
                if (c.project) c.saveProject();
+               for (const auto& p : c.panels) // the panels' visibility with the layout (EditorApp::shutdown does the same)
+                   if (p->closable()) c.prefs.set("/panels/" + p->id(), p->visible);
                c.prefs.save();
-               ImGui::SaveIniSettingsToDisk(ImGui::GetIO().IniFilename);
+               ImGui::SaveIniSettingsToDisk((Preferences::configDir() / "imgui.ini").string().c_str());
            }});
     r.add({"file.close-project", "Close Project", "File", ImGuiKey_None, "The levels return to the game data's own placement.",
            [](EditorContext& c) -> std::string {
@@ -70,7 +72,7 @@ void EditorApp::registerCommands() {
            },
            [](EditorContext& c) { c.confirmDiscard("closing it", [](EditorContext& x) { x.closeProject(); }); }});
     r.add({"file.exit", "Exit", "File", ImGuiKey_None, "Quits the editor (asks first when the project has unsaved changes).", {},
-           [](EditorContext& c) { c.confirmDiscard("exiting", [](EditorContext& x) { x.host->quit(); }); }});
+           [](EditorContext& c) { c.confirmExit(); }});
     // Edit
     r.add({"edit.clear-selection", "Clear Selection", "Edit", ImGuiKey_None, "Deselects every instance.",
            [](EditorContext& c) { return c.selection.empty() ? "Nothing is selected." : ""; }, [](EditorContext& c) { c.selection.clear(); }});

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "name": "window close with unsaved changes: Save / Don't Save / Cancel; Cancel keeps the editor running",
+  "maxFrames": 1500,
+  "steps": [
+    {"do": "open-level", "unit": "l2_cliffclimb"},
+    {"do": "wait-frames", "frames": 20},
+    {"do": "new-project", "path": "proj", "name": "Close"},
+    {"do": "wait-frames", "frames": 10},
+    {"do": "select-key", "key": "l2_cliffclimb/intro:3829"},
+    {"do": "set-transform", "offset": [500, 0, 0]},
+    {"do": "wait-frames", "frames": 5},
+    {"expect": "project.dirty", "eq": true},
+    {"expect": "close.requests", "eq": 0},
+
+    {"do": "quit-event"},
+    {"do": "wait-frames", "frames": 3},
+    {"expect": "close.requests", "eq": 1},
+    {"expect": "close.allowed", "eq": false},
+    {"expect": "prompt.title", "eq": "Unsaved Changes"},
+    {"expect": "prompt.buttons", "eq": ["Save", "Don't Save", "Cancel"]},
+    {"do": "screenshot", "path": "close_prompt.ppm"},
+    {"do": "prompt", "button": "Cancel"},
+    {"do": "wait-frames", "frames": 30},
+    {"expect": "prompt.title", "eq": null},
+    {"expect": "mode", "eq": "edit"},
+    {"expect": "project.dirty", "eq": true},
+    {"expect": "instance.l2_cliffclimb/intro:3829.x", "min": -23355.4},
+    {"expect": "instance.l2_cliffclimb/intro:3829.x", "max": -23355.3},
+
+    {"do": "quit-event"},
+    {"do": "wait-frames", "frames": 3},
+    {"expect": "close.requests", "eq": 2},
+    {"expect": "prompt.title", "eq": "Unsaved Changes"},
+    {"do": "prompt", "button": "Don't Save"}
+  ]
+}
