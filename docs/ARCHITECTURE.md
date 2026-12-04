@@ -218,6 +218,16 @@ engine state, project files and rendered frames (`expect` probes like the game s
 run with absolute scratch `XDG_DATA_HOME` / `XDG_CONFIG_HOME` and a scratch project directory, never the user's dirs or
 the game directory. `ou_edit` has GTest unit tests (overrides round-trip, undo/redo, migration, uid allocation, picking).
 
+`ou-editor --self-test` is the editor scenario (alias `--editor-test`; `ou-game --editor --self-test` forwards to it), not
+ou-game's gameplay self-test. `tests/editor/full_workflow.json` runs the brief's whole sequence in one session (project,
+level, outliner counts, select / transform / property / duplicate / create / delete / undo / redo, save, saved JSON,
+reload, content preview, viewport pixels, Play / Pause / Step / Stop restore, Simulate physics, water debug view, AO off /
+CORTAO / RT, the other renderer); an expectation with `"if": "<probe>"` is checked only where that probe is true
+(`rt.supported`). Protected-system checks from the editor side: `editor_play_determinism` runs the engine's ballcourt
+lever input script through `ou-game` and through `ou-editor`'s Play with `OU_STATE_HASH_LOG` (engine
+docs/EDITOR_HOOKS.md) and requires the same `World::stateHash` for each of the first 360 ticks;
+`editor_game_links_no_editor` checks `ou-game` holds no Dear ImGui / `ou::editor` / `ou::edit` symbol.
+
 ## 10. Rules
 
 The absolute development rules of the editor brief apply: no engine replacement, protected systems untouched (SDL3,

@@ -32,7 +32,7 @@ if(OU_EDITOR_TESTS)
         [ -n "$OU_GAME_DIR" ] && [ -n "$DISPLAY$WAYLAND_DISPLAY" ] || exit 77
         case "$2" in /*) ;; *) exit 1 ;; esac
         rm -rf "$2" && mkdir -p "$2/data" "$2/config" && cd "$2" || exit 1
-        XDG_DATA_HOME="$2/data" XDG_CONFIG_HOME="$2/config" "$0" --game-dir "$OU_GAME_DIR" --renderer "$3" --editor-test "$1" \
+        XDG_DATA_HOME="$2/data" XDG_CONFIG_HOME="$2/config" "$0" --game-dir "$OU_GAME_DIR" --renderer "$3" --self-test "$1" \
           --no-audio --no-movies --no-cinematics --sync-loads --width 1280 --height 720 >"$2/report.txt" 2>"$2/log.txt"
         code=$?
         cat "$2/report.txt"
@@ -43,4 +43,43 @@ if(OU_EDITOR_TESTS)
   endforeach()
   # The Profiler's GPU pass times exist only with OU_VK_PRESENT_STATS (read at renderer start).
   set_tests_properties(editor_selftest_profiler_gpu_vulkan PROPERTIES ENVIRONMENT OU_VK_PRESENT_STATS=1)
+  # `ou-game --editor --self-test FILE` reaches ou-editor's scenario runner (entry.cpp forwards the arguments; on PATH
+  # here): a missing scenario is ou-editor's "editor test" error, exit 2, before any window.
+  add_test(NAME editor_game_launch_self_test COMMAND sh -c [=[
+    out=$(PATH="$1:$PATH" "$0" --editor --self-test /nonexistent/editor-test.json 2>&1); code=$?
+    echo "$out"
+    [ $code = 2 ] && echo "$out" | grep -q 'ou-editor: editor test /nonexistent/editor-test.json']=] $<TARGET_FILE:ou-game> $<TARGET_FILE_DIR:ou-editor>)
+  # The game carries no editor: no Dear ImGui / ImGuizmo and no ou::editor / ou::edit symbol in ou-game, none of them
+  # in its shared libraries (ou-editor must show ImGui, else the check proves nothing).
+  add_test(NAME editor_game_links_no_editor COMMAND sh -c [=[
+    nm -C "$1" | grep -q 'ImGui::' || { echo "no ImGui symbols in ou-editor: the check would prove nothing"; exit 1; }
+    [ "$(nm "$0" | head -c 1)" ] || { echo "no symbols in ou-game"; exit 1; }
+    bad=$(nm -C "$0" | grep -E 'ImGui|ImGuizmo|ou::editor::|ou::edit::' | head -n 5)
+    [ -z "$bad" ] || { echo "ou-game links editor code:"; echo "$bad"; exit 1; }
+    ! ldd "$0" | grep -Ei 'imgui|ou-editor']=] $<TARGET_FILE:ou-game> $<TARGET_FILE:ou-editor>)
+  # Protected-system regression from the editor side: the engine's ballcourt lever input script through ou-game, then
+  # through ou-editor's Play (tests/determinism/play_determinism.json), with OU_STATE_HASH_LOG: the first 360 ticks'
+  # World::stateHash must be the same sequence (the attached editor leaves the simulation as the game runs it).
+  set(dir ${CMAKE_CURRENT_BINARY_DIR}/editor_selftest/play_determinism)
+  add_test(NAME editor_play_determinism COMMAND sh -c [=[
+    [ -n "$OU_GAME_DIR" ] && [ -n "$DISPLAY$WAYLAND_DISPLAY" ] || exit 77
+    game=$0 editor=$1 scenario=$2 script=$3 dir=$4 n=360
+    case "$dir" in /*) ;; *) exit 1 ;; esac
+    rm -rf "$dir" && mkdir -p "$dir/data" "$dir/config" && cd "$dir" || exit 1
+    run() {
+      tag=$1 bin=$2; shift 2
+      XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" OU_STATE_HASH_LOG="$dir/$tag.hashes" "$bin" --game-dir "$OU_GAME_DIR" \
+        --renderer opengl --level 'pc-w\l4_ballcourt.drm' --spawn -20066,14150,3540,0 --input-script "$script" --no-audio \
+        --no-movies --no-cinematics --sync-loads --width 1280 --height 720 "$@" >"$dir/$tag.out" 2>"$dir/$tag.log"
+    }
+    run game "$game" --frames 420 || { echo "ou-game failed"; tail -n 20 "$dir/game.log"; exit 1; }
+    run editor "$editor" --self-test "$scenario" || { echo "ou-editor failed"; cat "$dir/editor.out"; exit 1; }
+    head -n $n "$dir/game.hashes" >"$dir/game.first" && head -n $n "$dir/editor.hashes" >"$dir/editor.first"
+    [ "$(wc -l <"$dir/game.first")" = $n ] && [ "$(wc -l <"$dir/editor.first")" = $n ] || { echo "fewer than $n ticks logged"; exit 1; }
+    echo "game:   $(sed -n "${n}p" "$dir/game.first")"; echo "editor: $(sed -n "${n}p" "$dir/editor.first")"
+    diff "$dir/game.first" "$dir/editor.first" | head -n 6
+    cmp -s "$dir/game.first" "$dir/editor.first"]=]
+    $<TARGET_FILE:ou-game> $<TARGET_FILE:ou-editor> ${PROJECT_SOURCE_DIR}/tests/determinism/play_determinism.json
+    ${OU_ENGINE_DIR}/tests/replays/ballcourt_door_lever.txt ${dir})
+  set_tests_properties(editor_play_determinism PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
 endif()

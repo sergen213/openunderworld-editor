@@ -30,8 +30,10 @@ middle button and orbits with Alt + left button. Play (Alt+P) runs the game in t
 Shift+F1 releases the mouse, Esc stops); Simulate (Alt+S) runs physics, scripts and AI without input. Stop puts the
 world back as it was at Play. Layout and preferences live in `$XDG_CONFIG_HOME/openunderworld-editor/`.
 
-`ou-editor --editor-test tests/editor/smoke.json ...` runs a scripted editor session with checks (exit 0 pass, 1 fail,
-2 malformed, 77 no display); ctest runs it as `editor_selftest_*`.
+`ou-editor --self-test tests/editor/smoke.json ...` (alias `--editor-test`; `ou-game --editor --self-test ...` too) runs
+a scripted editor session with checks (exit 0 pass, 1 fail, 2 malformed, 77 no display); ctest runs every
+`tests/editor/*.json` as `editor_selftest_*` on OpenGL and Vulkan. `tests/editor/full_workflow.json` is the whole
+editing workflow in one run.
 
 ## Documentation
 
