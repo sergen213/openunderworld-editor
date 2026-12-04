@@ -32,6 +32,9 @@ public:
     std::optional<int> testResult() const;
     // --spawn as given (unit frame): the Edit world's spawn, which Stop's fresh World loads with again.
     void setStartSpawn(std::optional<game::Spawn> spawn) { ctx_.editSpawn = spawn; }
+    // --project DIR: opened when the editor starts (as File > Open Project).
+    void setStartProject(std::filesystem::path dir) { startProject_ = std::move(dir); }
+    const CommandRegistry& commands() const { return ctx_.commands; } // --list-commands
 
     // ---- app::EditorHooks ----
     bool start(app::HostContext& host) override;
@@ -83,6 +86,8 @@ private:
     std::vector<render::DebugLine> lines_[2];
     std::vector<render::MeshOpacity> opacity_[2]; // editor-hidden instances' meshes (alternate frames' storage)
     uint64_t markScene_ = 0;              // HostContext::sceneVersion at the editor test's last mark
+    uint64_t markFrames_ = 0;             // EditorContext::frames at the last mark (frameMs.sinceMark)
+    std::optional<std::filesystem::path> startProject_;
     std::optional<glm::vec2> testMouse_; // where the editor test's last mouse move put the pointer
     size_t overlayLines_ = 0;
     size_t hiddenMeshes_ = 0;                      // of them, the last frame's

@@ -62,4 +62,8 @@ private:
     int paletteIndex_ = 0;
 };
 
+// The keyboard shortcut reference (docs/shortcuts.md, `ou-editor --list-commands`): one table per category in
+// registration order, each command's label, shortcut(s), id and tooltip.
+std::string commandsMarkdown(const CommandRegistry& r);
+
 } // namespace ou::editor
