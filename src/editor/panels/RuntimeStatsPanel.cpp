@@ -69,6 +69,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeRuntimeStatsPanel() { return std::make_unique<RuntimeStatsPanel>(); }
+OU_EDITOR_PANEL(RuntimeStatsPanel, 1400);
 
 } // namespace ou::editor

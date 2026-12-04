@@ -17,6 +17,7 @@
 #include "editor/LevelTools.hpp"
 #include "editor/Levels.hpp"
 #include "editor/Organize.hpp"
+#include "editor/TestModule.hpp"
 
 namespace ou::editor {
 namespace {
@@ -55,41 +56,18 @@ std::string pushKey(SDL_WindowID window, const std::string& chord) {
     return "";
 }
 
+std::optional<std::string> runModuleStep(EditorContext& c, const std::string& d, const nlohmann::json& s) {
+    for (const auto& m : testModules())
+        if (m.step)
+            if (auto r = m.step(c, d, s)) return r;
+    return std::nullopt;
+}
+
 } // namespace
 
 EditorApp::EditorApp(LogCapture* log, std::optional<EditorTest> test, std::filesystem::path gameDir) : test_(std::move(test)) {
     ctx_.log = log, ctx_.gameDir = std::move(gameDir);
-    ctx_.panels.push_back(makeViewportPanel());
-    ctx_.panels.push_back(makeOutlinerPanel());
-    ctx_.panels.push_back(makeDetailsPanel());
-    ctx_.panels.push_back(makeContentBrowserPanel());
-    ctx_.panels.push_back(makeLogPanel());
-    ctx_.panels.push_back(makeWorldSettingsPanel());
-    ctx_.panels.push_back(makeHistoryPanel());
-    ctx_.panels.push_back(makeAssetInspectorPanel());
-    ctx_.panels.push_back(makeImportExportPanel());
-    ctx_.panels.push_back(makePlayerPanel());
-    ctx_.panels.push_back(makeCameraPanel());
-    ctx_.panels.push_back(makeTriggersPanel());
-    ctx_.panels.push_back(makeEnemiesPanel());
-    ctx_.panels.push_back(makeRuntimeStatsPanel());
-    ctx_.panels.push_back(makeConsolePanel());
-    ctx_.panels.push_back(makeProfilerPanel());
-    ctx_.panels.push_back(makeValidationPanel());
-    ctx_.panels.push_back(makeRenderingPanel());
-    ctx_.panels.push_back(makeLightingPanel());
-    ctx_.panels.push_back(makeEnvironmentPanel());
-    ctx_.panels.push_back(makeWaterPanel());
-    ctx_.panels.push_back(makePlacementPanel());
-    ctx_.panels.push_back(makeOrganizePanel());
-    ctx_.panels.push_back(makeLevelsPanel());
-    ctx_.panels.push_back(makeMaterialsPanel());
-    ctx_.panels.push_back(makeInteractionPanel());
-    ctx_.panels.push_back(makeEventGraphPanel());
-    ctx_.panels.push_back(makeAnimationPanel());
-    ctx_.panels.push_back(makeAudioPanel());
-    ctx_.panels.push_back(makeEffectsPanel());
-    ctx_.panels.push_back(makePhysicsPanel());
+    ctx_.panels = makePanels();
     registerCommands();
     registerRenderCommands(ctx_.commands);
     registerOrganizeCommands(ctx_.commands);
@@ -430,15 +408,9 @@ std::optional<nlohmann::json> EditorApp::probe(const std::string& name) {
     if (name == "camera.speed") return ctx_.camera.speed;
     if (name == "viewport.width") return ctx_.sceneRect ? ctx_.sceneRect->width : 0;
     if (name == "viewport.height") return ctx_.sceneRect ? ctx_.sceneRect->height : 0;
-    if (auto v = editProbe(name)) return v;
-    if (auto v = contentProbe(name)) return v;
-    if (auto v = pieProbe(name)) return v;
-    if (auto v = renderTestProbe(ctx_, name)) return v;
-    if (auto v = gameplayProbe(name)) return v;
-    if (auto v = physicsTestProbe(ctx_, name)) return v;
-    if (auto v = levelTestProbe(ctx_, name)) return v;
-    if (auto v = organizeTestProbe(ctx_, name)) return v;
-    if (auto v = levelsTestProbe(ctx_, name)) return v;
+    for (const auto& m : testModules())
+        if (m.probe)
+            if (auto v = m.probe(ctx_, name)) return v;
     if (name.starts_with("panel."))
         if (const Panel* p = ctx_.panel(name.substr(6))) return p->visible;
     if (name.starts_with("front.")) { // the panel's tab is the one its dock node shows
@@ -468,23 +440,7 @@ std::string EditorApp::run(const nlohmann::json& s) {
         Panel* p = ctx_.panel(s["panel"].get<std::string>());
         if (!p || !p->closable()) return "no panel " + s["panel"].get<std::string>();
         p->visible = s.contains("open") ? s["open"].get<bool>() : !p->visible;
-    } else if (auto r = pieStep(d, s)) {
-        return *r;
-    } else if (auto r = editStep(d, s)) {
-        return *r;
-    } else if (auto r = contentStep(d, s)) {
-        return *r;
-    } else if (auto r = renderTestStep(ctx_, d, s)) {
-        return *r;
-    } else if (auto r = gameplayStep(d, s)) {
-        return *r;
-    } else if (auto r = physicsTestStep(ctx_, d, s)) {
-        return *r;
-    } else if (auto r = levelTestStep(ctx_, d, s)) {
-        return *r;
-    } else if (auto r = organizeTestStep(ctx_, d, s)) {
-        return *r;
-    } else if (auto r = levelsTestStep(ctx_, d, s)) {
+    } else if (auto r = runModuleStep(ctx_, d, s)) {
         return *r;
     } else if (d == "command") { // a registered command, as a menu / shortcut / the palette runs it
         return ctx_.commands.execute(s["id"], ctx_);
@@ -500,7 +456,7 @@ std::string EditorApp::run(const nlohmann::json& s) {
         if (ctx_.mode == Mode::Edit) return "not playing";
         ctx_.stop();
     } else if (d == "mark") {
-        ctx_.markTicks = ctx_.host->world->ticks(), markScene_ = ctx_.host->sceneVersion, markNs_ = SDL_GetTicksNS();
+        ctx_.markTicks = ctx_.host->world->ticks(), markScene_ = ctx_.host->sceneVersion, ctx_.markNs = SDL_GetTicksNS();
     } else if (d == "mouse") { // real SDL events into the queue: the next frame's poll takes them through event()
         SDL_Event e{};
         const SDL_WindowID id = SDL_GetWindowID(ctx_.host->window);

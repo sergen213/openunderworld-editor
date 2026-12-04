@@ -131,6 +131,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makePlacementPanel() { return std::make_unique<PlacementPanel>(); }
+OU_EDITOR_PANEL(PlacementPanel, 2200);
 
 } // namespace ou::editor

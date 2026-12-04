@@ -161,6 +161,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeWaterPanel() { return std::make_unique<WaterPanel>(); }
+OU_EDITOR_PANEL(WaterPanel, 2100);
 
 } // namespace ou::editor

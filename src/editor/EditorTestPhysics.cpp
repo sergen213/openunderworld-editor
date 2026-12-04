@@ -11,6 +11,7 @@
 #include "editor/RenderSettings.hpp"
 #include "formats/Overrides.hpp"
 #include "game/Game.hpp"
+#include "editor/TestModule.hpp"
 
 namespace ou::editor {
 namespace {
@@ -27,7 +28,7 @@ std::optional<BodyRow> inspected(EditorContext& ctx) {
 
 } // namespace
 
-std::optional<std::string> physicsTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s) {
+static std::optional<std::string> physicsTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s) {
     auto& st = ctx.render.physics;
     if (d == "physics-overlays") { // Show menu > Physics flags by preference key
         for (const auto& [k, v] : s.items()) {
@@ -119,7 +120,7 @@ std::optional<std::string> physicsTestStep(EditorContext& ctx, const std::string
     return std::nullopt;
 }
 
-std::optional<nlohmann::json> physicsTestProbe(EditorContext& ctx, const std::string& n) {
+static std::optional<nlohmann::json> physicsTestProbe(EditorContext& ctx, const std::string& n) {
     const auto& st = ctx.render.physics;
     const auto& w = *ctx.host->world;
     const auto& scene = w.physics();
@@ -212,5 +213,11 @@ std::optional<nlohmann::json> physicsTestProbe(EditorContext& ctx, const std::st
     }
     return std::nullopt;
 }
+
+const TestModuleRegistration kPhysicsTests{{.name = "physics",
+                                            .order = 600,
+                                            .steps = {"physics-overlays", "physics-query", "select-body", "terrain-group"},
+                                            .step = physicsTestStep,
+                                            .probe = physicsTestProbe}};
 
 } // namespace ou::editor

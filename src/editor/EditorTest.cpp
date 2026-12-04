@@ -1,6 +1,9 @@
 #include "editor/EditorTest.hpp"
+#include "editor/TestModule.hpp"
 
+#include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <set>
 #include <stdexcept>
@@ -8,40 +11,43 @@
 namespace ou::editor {
 namespace {
 
+// The core steps (EditorApp::run); the rest come from the test modules (TestModule.hpp).
 const std::set<std::string> kCommands{"open-level", "wait-frames", "set-camera", "select-uid", "toggle-panel", "play",
-                                      "simulate",   "pause",       "step",       "stop",       "mark",         "screenshot", "mouse",
-                                      "command",    "key",         "new-project", "open-project", "close-project", "save-project",
-                                      "reload",     "select-key",  "set-transform", "set-property", "set-meta",  "create",
-                                      "duplicate",  "delete",      "undo",       "redo",
-                                      "tool",       "click",       "box",        "gizmo",      "surface",   "bookmark",
-                                      "set-view",   "frame-all",   "drop-to-surface", "focus", "clear-selection",
-                                      "content-wait", "content-browse", "content-select", "content-thumbnail", "content-place",
-                                      "content-open", "content-favourite", "content-rename", "content-delete", "content-write",
-                                      "content-refresh", "content-inspect", "content-view", "content-import", "content-reimport", "content-place-model", "content-set-mesh",
-    "content-export",
-                                      "restart",    "time-scale", "runtime-select", "trace", "focus-panel", "console", "validate", "log-line", "open-log", "validation-select",
-                                      "graphics",   "revert-graphics", "brightness", "view-mode", "time-of-day", "show-overlays",
-                                      "select-light", "light-preview", "set-light", "set-environment", "environment-preview", "light-shapes",
-                                      "select-water", "set-water", "water-shapes", "water-debug", "select-material", "validate-shader",
-                                      "graph-add-node", "graph-link", "graph-set-param", "graph-move-node", "graph-remove-node", "graph-tab", "anim-subject", "anim-clip", "anim-time", "anim-play", "anim-set", "anim-mark", "audio-source", "audio-play", "audio-stop", "audio-select-marker", "audio-marker-set", "audio-marker-reset", "fx-select", "fx-preview", "fx-tweak",
-                                      "place-lara",
-                                      "physics-overlays", "physics-query", "select-body", "terrain-group",
-                                      "palette-wait", "palette-place", "palette-arm", "set-trigger", "trigger-handle", // LevelTools.cpp
-                                      "copy", "paste", "clipboard-text", "replace", "arrange", "layer", "tag", "selection-set",
-                                      "outliner-filter", "section-open", // Organize.cpp
-                                      "measure", "bounds", "level-preview", "level-select", "level-variant", "level-export",
-                                      "level-import", "level-notes"}; // Levels.cpp
+                                      "simulate",   "pause",       "step",       "stop",       "mark",         "screenshot",
+                                      "mouse",      "command",     "key"};
 const std::set<std::string> kOps{"eq", "ne", "min", "max"};
 
 [[noreturn]] void bad(size_t i, const std::string& why) { throw std::runtime_error("step " + std::to_string(i + 1) + ": " + why); }
 
 void requireVec3(const nlohmann::json& s, const char* key, size_t i) {
-    if (!s.contains(key) || !s[key].is_array() || s[key].size() != 3) bad(i, std::string(key) + " must be [x, y, z]");
-    for (const auto& v : s[key])
-        if (!v.is_number()) bad(i, std::string(key) + " must be numbers");
+    if (auto why = vec3Problem(s, key); !why.empty()) bad(i, why);
+}
+
+std::vector<TestModule>& registry() {
+    static std::vector<TestModule> modules;
+    return modules;
 }
 
 } // namespace
+
+TestModuleRegistration::TestModuleRegistration(TestModule m) {
+    auto& r = registry();
+    const auto at = std::ranges::lower_bound(r, m.order, {}, &TestModule::order);
+    if (at != r.end() && at->order == m.order) { // dispatch order between the two would be arbitrary
+        std::fprintf(stderr, "ou-editor: test modules %s and %s share order %d\n", at->name.c_str(), m.name.c_str(), m.order);
+        std::abort();
+    }
+    r.insert(at, std::move(m));
+}
+
+const std::vector<TestModule>& testModules() { return registry(); }
+
+std::string vec3Problem(const nlohmann::json& s, const char* key) {
+    if (!s.contains(key) || !s[key].is_array() || s[key].size() != 3) return std::string(key) + " must be [x, y, z]";
+    for (const auto& v : s[key])
+        if (!v.is_number()) return std::string(key) + " must be numbers";
+    return "";
+}
 
 EditorTest EditorTest::load(const std::filesystem::path& file) {
     std::ifstream in(file);
@@ -74,7 +80,10 @@ EditorTest EditorTest::parse(const nlohmann::json& j) {
             if ((s.contains("min") && !s["min"].is_number()) || (s.contains("max") && !s["max"].is_number())) bad(i, "min / max take numbers");
         } else {
             const std::string d = s.value("do", "");
-            if (!kCommands.contains(d)) bad(i, "unknown command \"" + d + "\"");
+            const TestModule* module = nullptr;
+            for (const auto& m : testModules())
+                if (std::ranges::find(m.steps, d) != m.steps.end()) module = &m;
+            if (!module && !kCommands.contains(d)) bad(i, "unknown command \"" + d + "\"");
             if (d == "open-level" && !s.value("unit", std::string()).size()) bad(i, "open-level needs \"unit\"");
             if (d == "open-level" && s.contains("spawn") && (!s["spawn"].is_array() || s["spawn"].size() != 4)) bad(i, "spawn is [x, y, z, yawDeg]");
             if (d == "wait-frames" && !(s.contains("frames") && s["frames"].is_number_integer() && s["frames"].get<int>() >= 0))
@@ -84,51 +93,12 @@ EditorTest EditorTest::parse(const nlohmann::json& j) {
             if (d == "toggle-panel" && !s.value("panel", std::string()).size()) bad(i, "toggle-panel needs \"panel\"");
             if (d == "screenshot" && !s.value("path", std::string()).size()) bad(i, "screenshot needs \"path\"");
             if (d == "command" && !s.value("id", std::string()).size()) bad(i, "command needs \"id\"");
-            if ((d == "new-project" || d == "open-project") && !s.value("path", std::string()).size()) bad(i, d + " needs \"path\"");
-            if (d == "select-key" && !s.value("key", std::string()).size()) bad(i, "select-key needs \"key\" (unit/kind:id)");
-            if (d == "set-transform") {
-                if (!s.contains("position") && !s.contains("offset") && !s.contains("rotation") && !s.contains("scale"))
-                    bad(i, "set-transform needs position / offset / rotation / scale");
-                for (const char* k : {"position", "offset", "rotation", "scale"})
-                    if (s.contains(k)) requireVec3(s, k, i);
-            }
-            if ((d == "set-property" || d == "set-meta") && (!s.value("field", std::string()).size() || !s.contains("value")))
-                bad(i, d + " needs \"field\" and \"value\"");
-            if (d == "create" && !(s.contains("objectId") && s["objectId"].is_number_integer())) bad(i, "create needs \"objectId\"");
-            if (d == "create") requireVec3(s, "position", i);
-            const auto frac = [&](const char* k) {
-                if (!(s.contains(k) && s[k].is_array() && s[k].size() == 2 && s[k][0].is_number() && s[k][1].is_number()))
-                    bad(i, d + " needs \"" + k + "\": [fx, fy]");
-            };
-            if (d == "click" && !s.contains("key")) frac("at");
-            if (d == "box") frac("from"), frac("to");
-            if (d == "surface") frac("at");
-            if (d == "gizmo") {
-                if (!s.contains("translate") && !s.contains("rotate") && !s.contains("scale")) bad(i, "gizmo needs translate / rotate / scale");
-                for (const char* k : {"translate", "rotate", "scale"})
-                    if (s.contains(k)) requireVec3(s, k, i);
-            }
-            if (d == "bookmark" && !s.contains("store") && !s.contains("recall")) bad(i, "bookmark needs \"store\" or \"recall\": 1..9");
             if (d == "key" && !s.value("key", std::string()).size()) bad(i, "key needs \"key\" (e.g. \"Ctrl+Shift+P\")");
-            if ((d == "console" || d == "log-line") && !s.value(d == "console" ? "line" : "text", std::string()).size()) bad(i, d + " needs text");
-            if (d == "runtime-select" && !(s.contains("uid") && s["uid"].is_number_integer())) bad(i, "runtime-select needs \"uid\"");
-            if (d == "time-scale" && !(s.contains("scale") && s["scale"].is_number())) bad(i, "time-scale needs \"scale\" (0.1 .. 4)");
             if ((d == "play" || d == "simulate") && s.contains("from") &&
                 !(s["from"] == "start" || s["from"] == "selection" || s["from"] == "camera"))
                 bad(i, "\"from\" is start | selection | camera");
-            if (d == "graphics" && !(s.contains("set") && s["set"].is_object()) && !(s.contains("renderer") && s["renderer"].is_string()))
-                bad(i, "graphics needs \"set\": {flag: value} and / or \"renderer\"");
-            if (d == "brightness" && !(s.contains("value") && s["value"].is_number())) bad(i, "brightness needs \"value\"");
-            if (d == "view-mode" && !(s.contains("mode") && s["mode"].is_string())) bad(i, "view-mode needs \"mode\" (lit, wireframe, ...)");
-            if (d == "time-of-day" && !(s.contains("hours") && s["hours"].is_number())) bad(i, "time-of-day needs \"hours\"");
-            if ((d == "set-light" || (d == "set-environment" && !s.value("reset", false)) || (d == "environment-preview" && !s.value("clear", false))) &&
-                !(s.contains("field") && s["field"].is_string() && s.contains("value")))
-                bad(i, d + " needs \"field\" and \"value\"");
-            if (d == "set-water" && !s.value("reset", false) && !s.contains("surface") && !(s.contains("field") && s["field"].is_string() && s.contains("value")))
-                bad(i, "set-water needs \"field\" and \"value\" (or \"reset\": true)");
-            if (d == "water-shapes" && !(s.contains("mode") && s["mode"].is_string())) bad(i, "water-shapes needs \"mode\": off | selected | all");
-            if (d == "water-debug" && !(s.contains("view") && s["view"].is_number_integer())) bad(i, "water-debug needs \"view\": 0..6");
-            if (d == "light-shapes" && !(s.contains("mode") && s["mode"].is_string())) bad(i, "light-shapes needs \"mode\": off | selected | all");
+            if (module && module->check)
+                if (auto why = module->check(d, s); !why.empty()) bad(i, why);
         }
         t.steps_.push_back(s);
     }

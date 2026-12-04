@@ -367,6 +367,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeAnimationPanel() { return std::make_unique<AnimationPanel>(); }
+OU_EDITOR_PANEL(AnimationPanel, 2800);
 
 } // namespace ou::editor

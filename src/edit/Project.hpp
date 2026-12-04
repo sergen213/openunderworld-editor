@@ -35,6 +35,15 @@ using Migrations = std::map<int, std::function<void(json&)>>;
 // `target` or a missing step.
 void migrate(json& doc, const char* field, int target, const Migrations& steps);
 
+// A Document section (docs/ARCHITECTURE.md §5 "Adding a project section"). In memory every section is an object keyed
+// by string; a UidArray section is written as a uid-ordered array of records carrying "uid". Engine sections form the
+// engine part (formats::overridesFromJson reads them); the others are the editor's own, beside it in the file.
+struct DocumentSection {
+    const char* name;
+    enum class Kind : uint8_t { Keyed, UidArray } kind = Kind::Keyed;
+    bool engine = true;
+};
+
 // One unit's overrides as the editor edits them. Sections hold one JSON record per key, in the engine schema:
 //   "intros"  uid -> {position, rotation, scale, objectId, flags, deleted}   (retail intros)
 //   "added"   uid -> {uid, copyOf, objectId, position, rotation, scale, flags, marker} (editor intros)
@@ -48,7 +57,11 @@ void migrate(json& doc, const char* field, int target, const Migrations& steps);
 class Document {
 public:
     static constexpr int kVersion = 1; // "editorVersion" (the engine part has its own "version")
-    static inline const char* const kSections[] = {"intros", "added", "imfs", "lights", "environment", "water", "meshes", "sfxMarkers", "terrainGroups", "triggers", "editor"};
+    using Section = DocumentSection;
+    static constexpr Section kSections[] = {
+        {"intros"}, {"added", Section::Kind::UidArray}, {"imfs"}, {"lights"}, {"environment"}, {"water"},
+        {"meshes", Section::Kind::UidArray}, {"sfxMarkers"}, {"terrainGroups"}, {"triggers"},
+        {"editor", Section::Kind::Keyed, false}};
 
     explicit Document(std::string unit = {});
     const std::string& unit() const { return unit_; }

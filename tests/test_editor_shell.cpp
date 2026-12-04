@@ -1,11 +1,15 @@
 // The editor shell's logic without a window: camera controls, the editor test runner, log capture lines.
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <set>
 
 #include "editor/EditorCamera.hpp"
 #include "editor/EditorTest.hpp"
 #include "editor/LogCapture.hpp"
+#include "editor/Panel.hpp"
+#include "editor/TestModule.hpp"
 
 using namespace ou::editor;
 
@@ -100,6 +104,47 @@ TEST(EditorTest, Expectations) {
     EXPECT_NE(checkExpectation({{"ne", 3}}, 3), "");
     EXPECT_EQ(checkExpectation({{"min", 2}}, 2.5), "");
     EXPECT_NE(checkExpectation({{"max", 2}}, "x"), "");
+}
+
+// `expected` appears in `all` in that order (other entries may sit between: a new registration needs no edit here).
+bool inOrder(const std::vector<std::string>& all, const std::vector<std::string>& expected) {
+    auto it = all.begin();
+    for (const auto& e : expected)
+        if ((it = std::find(it, all.end(), e)) == all.end()) return false;
+    return true;
+}
+
+// The self-registered panels (Panel.hpp), in Window menu order: a registrar the link dropped, or a changed order key,
+// shows here.
+TEST(Registries, PanelsInWindowMenuOrder) {
+    std::vector<std::string> ids;
+    for (const auto& p : makePanels()) ids.push_back(p->id());
+    EXPECT_EQ(std::set<std::string>(ids.begin(), ids.end()).size(), ids.size());
+    EXPECT_TRUE(inOrder(ids, {"Viewport", "Outliner", "Details", "Content Browser", "Log", "World Settings", "History",
+                              "Asset Inspector", "Import / Export", "Player", "Camera", "Triggers & Events", "Enemies",
+                              "Runtime Stats", "Console", "Profiler", "Validation", "Rendering", "Lighting", "Environment",
+                              "Water", "Placement", "Organize", "Levels", "Materials", "Interaction", "Event Graph",
+                              "Animation", "Audio", "Effects", "Physics"}))
+        << testing::PrintToString(ids);
+}
+
+// The self-registered editor-test modules (TestModule.hpp) in dispatch order; each step name belongs to one module.
+TEST(Registries, TestModulesInDispatchOrder) {
+    std::vector<std::string> names;
+    std::set<std::string> steps;
+    for (const auto& m : testModules()) {
+        names.push_back(m.name);
+        EXPECT_TRUE(m.step || m.probe) << m.name;
+        for (const auto& s : m.steps) EXPECT_TRUE(steps.insert(s).second) << s << " in two modules";
+    }
+    EXPECT_TRUE(inOrder(names, {"pie", "edit", "content", "render", "water", "anim", "audio", "fx", "gameplay", "physics",
+                                "level-tools", "organize", "levels"}))
+        << testing::PrintToString(names);
+    EXPECT_GE(steps.size(), 120u); // + the 15 core steps (EditorTest.cpp)
+    // A module's step parses; its own check refuses bad arguments.
+    EXPECT_NO_THROW(scenario(R"({"version": 1, "steps": [{"do": "graphics", "renderer": "vulkan"}]})"));
+    EXPECT_THROW(scenario(R"({"version": 1, "steps": [{"do": "graphics"}]})"), std::runtime_error);
+    EXPECT_THROW(scenario(R"({"version": 1, "steps": [{"do": "create", "objectId": 1}]})"), std::runtime_error);
 }
 
 TEST(LogCapture, KeepsTheNewestLinesWithStableNumbers) {

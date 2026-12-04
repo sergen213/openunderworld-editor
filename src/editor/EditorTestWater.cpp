@@ -8,6 +8,7 @@
 #include "editor/RenderSettings.hpp"
 #include "render/Water.hpp"
 #include "scene/Assets.hpp"
+#include "editor/TestModule.hpp"
 
 namespace ou::editor {
 namespace {
@@ -27,7 +28,7 @@ nlohmann::json pointer(const nlohmann::json& j, const std::string& p) {
 
 } // namespace
 
-std::optional<std::string> waterTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s) {
+static std::optional<std::string> waterTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s) {
     if (d == "select-water") { // {"index": n} in the Water panel's order; "focus": false keeps the camera
         const auto rows = loadedWater(ctx);
         const size_t i = s.value("index", size_t(0));
@@ -87,7 +88,7 @@ std::optional<std::string> waterTestStep(EditorContext& ctx, const std::string& 
     return std::nullopt;
 }
 
-std::optional<nlohmann::json> waterTestProbe(EditorContext& ctx, const std::string& n) {
+static std::optional<nlohmann::json> waterTestProbe(EditorContext& ctx, const std::string& n) {
     if (n == "water.count") return loadedWater(ctx).size();
     if (n == "water.shapeLines") return ctx.render.water.shapeLines;
     if (n == "water.debug") return ctx.render.water.debug;
@@ -144,5 +145,21 @@ std::optional<nlohmann::json> waterTestProbe(EditorContext& ctx, const std::stri
     }
     return std::nullopt;
 }
+
+static std::string waterCheck(const std::string& d, const nlohmann::json& s) {
+    if (d == "set-water" && !s.value("reset", false) && !s.contains("surface") && !(s.contains("field") && s["field"].is_string() && s.contains("value")))
+        return "set-water needs \"field\" and \"value\" (or \"reset\": true)";
+    if (d == "water-shapes" && !(s.contains("mode") && s["mode"].is_string())) return "water-shapes needs \"mode\": off | selected | all";
+    if (d == "water-debug" && !(s.contains("view") && s["view"].is_number_integer())) return "water-debug needs \"view\": 0..6";
+    return "";
+}
+
+const TestModuleRegistration kWaterTests{{.name = "water",
+                                          .order = 410,
+                                          .steps = {"select-water", "set-water", "water-shapes", "water-debug", "select-material",
+                                                    "validate-shader"},
+                                          .step = waterTestStep,
+                                          .probe = waterTestProbe,
+                                          .check = waterCheck}};
 
 } // namespace ou::editor

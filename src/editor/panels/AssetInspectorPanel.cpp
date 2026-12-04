@@ -373,6 +373,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeAssetInspectorPanel() { return std::make_unique<AssetInspectorPanel>(); }
+OU_EDITOR_PANEL(AssetInspectorPanel, 800);
 
 } // namespace ou::editor

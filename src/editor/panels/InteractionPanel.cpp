@@ -197,6 +197,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeInteractionPanel() { return std::make_unique<InteractionPanel>(); }
+OU_EDITOR_PANEL(InteractionPanel, 2600);
 
 } // namespace ou::editor

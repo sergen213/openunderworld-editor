@@ -3,22 +3,12 @@
 include(${PROJECT_SOURCE_DIR}/cmake/ImGui.cmake)
 include(${PROJECT_SOURCE_DIR}/cmake/ImGuizmo.cmake)
 
-add_library(ou_editor STATIC
-  EditorApp.cpp EditorCommands.cpp EditorContext.cpp Workspace.cpp CommandRegistry.cpp Selection.cpp Notifications.cpp
-  Preferences.cpp EditorCamera.cpp LogCapture.cpp EditorTest.cpp EditorTestEdit.cpp EditorTestContent.cpp Content.cpp Inspector.cpp ImportExport.cpp ProjectUi.cpp ViewportTools.cpp
-  panels/ViewportPanel.cpp panels/OutlinerPanel.cpp panels/DetailsPanel.cpp panels/ContentBrowserPanel.cpp
-  panels/LogPanel.cpp panels/WorldSettingsPanel.cpp panels/HistoryPanel.cpp panels/AssetInspectorPanel.cpp panels/ImportExportPanel.cpp
-  EditorTestPie.cpp RuntimeLog.cpp panels/PlayerPanel.cpp panels/CameraPanel.cpp panels/TriggersPanel.cpp
-  panels/EnemiesPanel.cpp panels/RuntimeStatsPanel.cpp Console.cpp LevelValidation.cpp panels/ConsolePanel.cpp
-  panels/ProfilerPanel.cpp panels/ValidationPanel.cpp
-  RenderSettings.cpp EditorTestRender.cpp panels/RenderingPanel.cpp
-  Lighting.cpp panels/LightingPanel.cpp panels/EnvironmentPanel.cpp
-  Water.cpp Materials.cpp EditorTestWater.cpp panels/WaterPanel.cpp panels/MaterialsPanel.cpp
-  Gameplay.cpp ScriptWiring.cpp EditorTestGameplay.cpp panels/NodeCanvas.cpp panels/InteractionPanel.cpp panels/EventGraphPanel.cpp
-  AnimWorkbench.cpp UiImage.cpp EditorTestAnim.cpp panels/AnimationPanel.cpp
-  AudioWorkbench.cpp FxWorkbench.cpp EditorTestAudio.cpp panels/AudioPanel.cpp panels/EffectsPanel.cpp
-  Physics.cpp EditorTestPhysics.cpp panels/PhysicsPanel.cpp
-  LevelTools.cpp panels/PlacementPanel.cpp Organize.cpp panels/OrganizePanel.cpp Levels.cpp panels/LevelsPanel.cpp)
+# Every .cpp here and in panels/ (but main.cpp): new files join without touching a shared list. An OBJECT library, so
+# every object reaches the executables: panels and test modules register from static initialisers in TUs nothing
+# references (Panel.hpp, TestModule.hpp), which a static archive's link would drop.
+file(GLOB OU_EDITOR_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/panels/*.cpp)
+list(REMOVE_ITEM OU_EDITOR_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
+add_library(ou_editor OBJECT ${OU_EDITOR_SOURCES})
 target_include_directories(ou_editor PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ou_editor PUBLIC ou_game_app ou_edit ou_imgui ou_imguizmo)
 add_executable(ou-editor main.cpp)
@@ -26,8 +16,8 @@ target_link_libraries(ou-editor PRIVATE ou_editor)
 install(TARGETS ou-editor RUNTIME DESTINATION bin)
 
 if(OU_EDITOR_TESTS)
-  add_executable(ou_editor_shell_tests ${PROJECT_SOURCE_DIR}/tests/test_editor_shell.cpp ${PROJECT_SOURCE_DIR}/tests/test_editor_core.cpp
-    ${PROJECT_SOURCE_DIR}/tests/test_editor_render.cpp)
+  file(GLOB OU_EDITOR_SHELL_TESTS CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/tests/test_editor_*.cpp)
+  add_executable(ou_editor_shell_tests ${OU_EDITOR_SHELL_TESTS})
   target_link_libraries(ou_editor_shell_tests PRIVATE ou_editor GTest::gtest_main)
   gtest_discover_tests(ou_editor_shell_tests DISCOVERY_TIMEOUT 30)
   # Editor scenarios (EditorTest.hpp) against the real game data in a window: OU_GAME_DIR and a display, else 77. The

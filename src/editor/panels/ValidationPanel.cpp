@@ -58,6 +58,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeValidationPanel() { return std::make_unique<ValidationPanel>(); }
+OU_EDITOR_PANEL(ValidationPanel, 1700);
 
 } // namespace ou::editor

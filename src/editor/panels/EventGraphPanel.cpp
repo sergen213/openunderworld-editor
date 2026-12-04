@@ -541,6 +541,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeEventGraphPanel() { return std::make_unique<EventGraphPanel>(); }
+OU_EDITOR_PANEL(EventGraphPanel, 2700);
 
 } // namespace ou::editor

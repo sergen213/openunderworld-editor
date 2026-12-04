@@ -80,8 +80,4 @@ void renderShowItems(EditorContext& ctx);
 // view.mode-<name>, view.show-collision, view.show-markup.
 void registerRenderCommands(CommandRegistry& r);
 
-// ---- editor test (EditorTest.hpp lists them) ----
-std::optional<std::string> renderTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s);
-std::optional<nlohmann::json> renderTestProbe(EditorContext& ctx, const std::string& name);
-
 } // namespace ou::editor

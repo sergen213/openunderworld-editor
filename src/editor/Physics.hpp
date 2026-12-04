@@ -105,8 +105,4 @@ void loadPhysicsView(EditorContext& ctx);
 void savePhysicsView(EditorContext& ctx);
 bool* physicsToggle(EditorContext& ctx, std::string_view key); // a Show menu flag by its preference key; null: none
 
-// ---- editor test (EditorTest.hpp lists them) ----
-std::optional<std::string> physicsTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s);
-std::optional<nlohmann::json> physicsTestProbe(EditorContext& ctx, const std::string& name);
-
 } // namespace ou::editor

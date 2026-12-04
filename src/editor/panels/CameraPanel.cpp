@@ -69,6 +69,6 @@ public:
 
 } // namespace
 
-std::unique_ptr<Panel> makeCameraPanel() { return std::make_unique<CameraPanel>(); }
+OU_EDITOR_PANEL(CameraPanel, 1100);
 
 } // namespace ou::editor

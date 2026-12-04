@@ -28,6 +28,6 @@ public:
 
 } // namespace
 
-std::unique_ptr<Panel> makeLevelsPanel() { return std::make_unique<LevelsPanel>(); }
+OU_EDITOR_PANEL(LevelsPanel, 2400);
 
 } // namespace ou::editor

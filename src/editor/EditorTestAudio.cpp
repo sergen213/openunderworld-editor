@@ -21,6 +21,7 @@
 #include "app/game/EditorHooks.hpp"
 #include "audio/Mixer.hpp"
 #include "editor/EditorContext.hpp"
+#include "editor/TestModule.hpp"
 
 namespace ou::editor {
 
@@ -45,7 +46,7 @@ glm::vec3 vec(const nlohmann::json& j) { return {j[0].get<float>(), j[1].get<flo
 
 } // namespace
 
-std::optional<std::string> audioStep(EditorContext& c, const std::string& d, const nlohmann::json& s) {
+static std::optional<std::string> audioStep(EditorContext& c, const std::string& d, const nlohmann::json& s) {
     AudioWorkbench& a = c.audio;
     if (d.rfind("audio-", 0) == 0) a.focus = true, a.tab = s.value("tab", d == "audio-source" || d == "audio-play" ? "Sounds" : "Emitters");
     if (d == "audio-source") return a.selectSource(c, s.value("name", std::string()));
@@ -77,7 +78,7 @@ std::optional<std::string> audioStep(EditorContext& c, const std::string& d, con
     return std::nullopt;
 }
 
-std::optional<nlohmann::json> audioProbe(EditorContext& c, const std::string& name) {
+static std::optional<nlohmann::json> audioProbe(EditorContext& c, const std::string& name) {
     AudioWorkbench& a = c.audio;
     if (name.rfind("audio.", 0) != 0) return std::nullopt;
     if (name == "audio.source") return a.source();
@@ -118,7 +119,7 @@ std::optional<nlohmann::json> audioProbe(EditorContext& c, const std::string& na
     return nlohmann::json();
 }
 
-std::optional<std::string> fxStep(EditorContext& c, const std::string& d, const nlohmann::json& s) {
+static std::optional<std::string> fxStep(EditorContext& c, const std::string& d, const nlohmann::json& s) {
     FxWorkbench& f = c.effects;
     if (d.rfind("fx-", 0) == 0) f.focus = true;
     if (d == "fx-select") return s.value("selection", false) ? f.fromSelection(c) : f.select(c, s.value("object", std::string()));
@@ -144,7 +145,7 @@ std::optional<std::string> fxStep(EditorContext& c, const std::string& d, const 
     return std::nullopt;
 }
 
-std::optional<nlohmann::json> fxProbe(EditorContext& c, const std::string& name) {
+static std::optional<nlohmann::json> fxProbe(EditorContext& c, const std::string& name) {
     const FxWorkbench& f = c.effects;
     if (name.rfind("fx.", 0) != 0) return std::nullopt;
     if (name == "fx.object") return f.object;
@@ -168,5 +169,17 @@ std::optional<nlohmann::json> fxProbe(EditorContext& c, const std::string& name)
     if (name == "fx.count.bolts") return sys->boltCount();
     return std::nullopt;
 }
+
+const TestModuleRegistration kAudioTests{{.name = "audio",
+                                          .order = 510,
+                                          .steps = {"audio-source", "audio-play", "audio-stop", "audio-select-marker",
+                                                    "audio-marker-set", "audio-marker-reset"},
+                                          .step = audioStep,
+                                          .probe = audioProbe}};
+const TestModuleRegistration kFxTests{{.name = "fx",
+                                       .order = 520,
+                                       .steps = {"fx-select", "fx-preview", "fx-tweak"},
+                                       .step = fxStep,
+                                       .probe = fxProbe}};
 
 } // namespace ou::editor

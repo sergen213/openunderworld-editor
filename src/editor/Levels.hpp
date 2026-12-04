@@ -27,7 +27,4 @@ std::string importLevelFile(EditorContext& ctx, const std::string& path);
 void levelsPanel(EditorContext& ctx);
 void registerLevelCommands(CommandRegistry& r);
 
-std::optional<std::string> levelsTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s);
-std::optional<nlohmann::json> levelsTestProbe(EditorContext& ctx, const std::string& n);
-
 } // namespace ou::editor

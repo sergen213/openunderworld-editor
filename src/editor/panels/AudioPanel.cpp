@@ -243,6 +243,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeAudioPanel() { return std::make_unique<AudioPanel>(); }
+OU_EDITOR_PANEL(AudioPanel, 2900);
 
 } // namespace ou::editor

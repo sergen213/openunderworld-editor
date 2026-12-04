@@ -84,6 +84,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeLogPanel() { return std::make_unique<LogPanel>(); }
+OU_EDITOR_PANEL(LogPanel, 500);
 
 } // namespace ou::editor

@@ -13,6 +13,7 @@
 #include <nlohmann/json.hpp>
 
 #include "editor/EditorContext.hpp"
+#include "editor/TestModule.hpp"
 
 namespace ou::editor {
 
@@ -20,7 +21,7 @@ namespace {
 uint64_t g_mark = 0;
 }
 
-std::optional<std::string> animStep(EditorContext& c, const std::string& d, const nlohmann::json& s) {
+static std::optional<std::string> animStep(EditorContext& c, const std::string& d, const nlohmann::json& s) {
     AnimWorkbench& a = c.anim;
     if (d == "anim-subject") {
         const auto subjects = a.subjects(c);
@@ -46,7 +47,7 @@ std::optional<std::string> animStep(EditorContext& c, const std::string& d, cons
     return std::nullopt;
 }
 
-std::optional<nlohmann::json> animProbe(EditorContext& c, const std::string& n) {
+static std::optional<nlohmann::json> animProbe(EditorContext& c, const std::string& n) {
     if (!n.starts_with("anim.")) return std::nullopt;
     const AnimWorkbench& a = c.anim;
     const game::World& w = *c.host->world;
@@ -77,5 +78,11 @@ std::optional<nlohmann::json> animProbe(EditorContext& c, const std::string& n) 
     }
     return nullptr;
 }
+
+const TestModuleRegistration kAnimTests{{.name = "anim",
+                                         .order = 500,
+                                         .steps = {"anim-subject", "anim-clip", "anim-time", "anim-play", "anim-set", "anim-mark"},
+                                         .step = animStep,
+                                         .probe = animProbe}};
 
 } // namespace ou::editor

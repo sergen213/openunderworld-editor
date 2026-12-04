@@ -338,6 +338,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeDetailsPanel() { return std::make_unique<DetailsPanel>(); }
+OU_EDITOR_PANEL(DetailsPanel, 300);
 
 } // namespace ou::editor

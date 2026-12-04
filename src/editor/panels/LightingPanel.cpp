@@ -166,6 +166,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeLightingPanel() { return std::make_unique<LightingPanel>(); }
+OU_EDITOR_PANEL(LightingPanel, 1900);
 
 } // namespace ou::editor

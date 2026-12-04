@@ -394,6 +394,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeContentBrowserPanel() { return std::make_unique<ContentBrowserPanel>(); }
+OU_EDITOR_PANEL(ContentBrowserPanel, 400);
 
 } // namespace ou::editor

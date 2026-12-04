@@ -108,7 +108,4 @@ private:
     const game::World* varsWorld_ = nullptr;
 };
 
-std::optional<std::string> audioStep(EditorContext& c, const std::string& d, const nlohmann::json& s);
-std::optional<nlohmann::json> audioProbe(EditorContext& c, const std::string& name);
-
 } // namespace ou::editor

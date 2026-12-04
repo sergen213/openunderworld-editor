@@ -440,4 +440,9 @@ Panel* EditorContext::panel(std::string_view id) const {
     return nullptr;
 }
 
+void EditorContext::openLog(Severity s) {
+    if (Panel* p = panel("Log")) p->visible = true, ImGui::SetWindowFocus(p->id().c_str());
+    logFocus = s;
+}
+
 } // namespace ou::editor

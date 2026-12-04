@@ -133,6 +133,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeEnvironmentPanel() { return std::make_unique<EnvironmentPanel>(); }
+OU_EDITOR_PANEL(EnvironmentPanel, 2000);
 
 } // namespace ou::editor

@@ -112,8 +112,4 @@ private:
     const game::World* logWorld_ = nullptr;
 };
 
-// Editor-test steps / probes (EditorTestAnim.cpp); nullopt: not an animation step / probe.
-std::optional<std::string> animStep(EditorContext& c, const std::string& d, const nlohmann::json& s);
-std::optional<nlohmann::json> animProbe(EditorContext& c, const std::string& name);
-
 } // namespace ou::editor

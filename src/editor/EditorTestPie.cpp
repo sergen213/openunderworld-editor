@@ -9,6 +9,7 @@
 #include "editor/EditorApp.hpp"
 #include "editor/LevelValidation.hpp"
 #include "scene/Assets.hpp"
+#include "editor/TestModule.hpp"
 
 namespace ou::editor {
 namespace {
@@ -21,8 +22,8 @@ std::string hex(uint64_t v) {
 
 } // namespace
 
-std::optional<std::string> EditorApp::pieStep(const std::string& d, const nlohmann::json& s) {
-    EditorContext& c = ctx_;
+static std::optional<std::string> pieStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s) {
+    EditorContext& c = ctx;
     if ((d == "play" || d == "simulate") && s.contains("from")) {
         const std::string f = s["from"];
         const auto from = f == "selection" ? EditorContext::PlayFrom::Selection : f == "camera" ? EditorContext::PlayFrom::Camera : EditorContext::PlayFrom::Start;
@@ -55,7 +56,7 @@ std::optional<std::string> EditorApp::pieStep(const std::string& d, const nlohma
         c.log->add(s["text"].get<std::string>());
         return "";
     }
-    if (d == "open-log") return openLog(s.value("severity", std::string("error")) == "warning" ? Severity::Warning : Severity::Error), std::string();
+    if (d == "open-log") return ctx.openLog(s.value("severity", std::string("error")) == "warning" ? Severity::Warning : Severity::Error), std::string();
     if (d == "trace") return c.runtime.setTracing(*c.host->world, s.value("on", true)), std::string();
     if (d == "time-scale") {
         const double t = s["scale"].get<double>();
@@ -66,8 +67,8 @@ std::optional<std::string> EditorApp::pieStep(const std::string& d, const nlohma
     return std::nullopt;
 }
 
-std::optional<nlohmann::json> EditorApp::pieProbe(const std::string& name) {
-    const EditorContext& c = ctx_;
+static std::optional<nlohmann::json> pieProbe(EditorContext& ctx, const std::string& name) {
+    const EditorContext& c = ctx;
     const game::World& w = *c.host->world;
     if (name == "world.stateHash") return hex(w.stateHash());
     if (name == "pie.editHash") return c.lastEditHash ? nlohmann::json(hex(*c.lastEditHash)) : nlohmann::json();
@@ -75,7 +76,7 @@ std::optional<nlohmann::json> EditorApp::pieProbe(const std::string& name) {
     if (name == "pie.session") return c.session.has_value();
     if (name == "timeScale") return c.timeScale;
     if (name == "pie.tickRate") { // ticks per second of wall time since the last mark
-        const double seconds = double(SDL_GetTicksNS() - markNs_) * 1e-9;
+        const double seconds = double(SDL_GetTicksNS() - ctx.markNs) * 1e-9;
         return seconds > 0 ? double(w.ticks() - c.markTicks) / seconds : 0.0;
     }
     if (name.starts_with("player.") && name.size() == 8 && name[7] >= 'x' && name[7] <= 'z') return w.player().state().pos[name[7] - 'x'];
@@ -168,5 +169,21 @@ std::optional<nlohmann::json> EditorApp::pieProbe(const std::string& name) {
         return c.project && c.lastScreenshot.parent_path() == c.project->dir() / "screenshots";
     return std::nullopt;
 }
+
+static std::string pieCheck(const std::string& d, const nlohmann::json& s) {
+    if ((d == "console" || d == "log-line") && !s.value(d == "console" ? "line" : "text", std::string()).size()) return d + " needs text";
+    if (d == "runtime-select" && !(s.contains("uid") && s["uid"].is_number_integer())) return "runtime-select needs \"uid\"";
+    if (d == "time-scale" && !(s.contains("scale") && s["scale"].is_number())) return "time-scale needs \"scale\" (0.1 .. 4)";
+    return "";
+}
+
+// First module: play / simulate with "from" are its, tried before the core's plain ones (EditorApp::run).
+const TestModuleRegistration kPieTests{{.name = "pie",
+                                        .order = 100,
+                                        .steps = {"restart", "time-scale", "runtime-select", "trace", "focus-panel", "console",
+                                                  "validate", "log-line", "open-log", "validation-select"},
+                                        .step = pieStep,
+                                        .probe = pieProbe,
+                                        .check = pieCheck}};
 
 } // namespace ou::editor
