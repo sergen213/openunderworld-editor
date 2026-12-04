@@ -358,17 +358,9 @@ void ContentServices::setFavourite(EditorContext& ctx, const std::string& id, bo
     ctx.prefs.set("/content/favourites", f);
 }
 
-std::vector<std::string> ContentServices::recent(EditorContext& ctx) const {
-    return ctx.prefs.get("/content/recent", std::vector<std::string>{});
-}
+std::vector<std::string> ContentServices::recent(EditorContext& ctx) const { return ctx.prefs.recent("/content/recent"); }
 
-void ContentServices::touch(EditorContext& ctx, const std::string& id) {
-    auto r = recent(ctx);
-    std::erase(r, id);
-    r.insert(r.begin(), id);
-    if (r.size() > 20) r.resize(20);
-    ctx.prefs.set("/content/recent", r);
-}
+void ContentServices::touch(EditorContext& ctx, const std::string& id) { ctx.prefs.touchRecent("/content/recent", id); }
 
 std::vector<edit::Key> ContentServices::references(EditorContext& ctx, const Asset& a) {
     std::vector<edit::Key> out;

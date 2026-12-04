@@ -39,4 +39,12 @@ void Preferences::save() const {
     if (!out || ec) std::fprintf(stderr, "ou-editor: warning: cannot write %s\n", path_.c_str());
 }
 
+void Preferences::touchRecent(const std::string& pointer, const std::string& id, size_t keep) {
+    auto r = recent(pointer);
+    std::erase(r, id);
+    r.insert(r.begin(), id);
+    if (r.size() > keep) r.resize(keep);
+    set(pointer, r);
+}
+
 } // namespace ou::editor

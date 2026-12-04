@@ -29,6 +29,11 @@ public:
     }
     void set(const std::string& pointer, nlohmann::json value) { data_[nlohmann::json::json_pointer(pointer)] = std::move(value); }
 
+    // A most-recent-first list of ids at `pointer` ("/recent/levels", "/content/recent"); touchRecent moves `id` to the
+    // front, keeping `keep`.
+    std::vector<std::string> recent(const std::string& pointer) const { return get(pointer, std::vector<std::string>{}); }
+    void touchRecent(const std::string& pointer, const std::string& id, size_t keep = 20);
+
 private:
     std::filesystem::path path_;
     nlohmann::json data_ = nlohmann::json::object();

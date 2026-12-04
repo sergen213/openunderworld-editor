@@ -90,6 +90,9 @@
 //     Levels (Levels.cpp): {"do": "measure", "on"?, "clear"?, "point"? [world]}, {"do": "bounds", "on"}, {"do": "level-preview"},
 //      {"do": "level-select", "unit"}, {"do": "level-variant", "save" (+ "unit") | "load" | "remove": name},
 //      {"do": "level-export", "path", "unit"?}, {"do": "level-import", "path"}, {"do": "level-notes", "unit", "text"},
+//     Workflow (EditorTestWorkflow.cpp): {"do": "layout", "preset": "debugging" | "save": name | "load": name | "delete": name},
+//      {"do": "search", "query": "text", "kind"?: "Command|Panel|Level|Instance|Asset|Preference", "act"?: n} (Search
+//      Everywhere's results; act: the n-th result (of that kind) as Enter does); themes are the "view.theme-<id>" commands.
 //     A step with "fails": true must be refused.
 //     {"expect": "mode", "eq": "edit"},                                               eq / ne / min / max
 //   ]}
@@ -127,6 +130,9 @@
 // preview.busy, preview.texture, preview.<unit>.<exists|width|height|lit>, variants.count,
 // levelfile:<path>:<json pointer>[:size] (project-relative), measure.<on|points|distance|height|horizontal|slope|angle>,
 // bounds.lines, bounds.size.<axis> (the primary's).
+// Workflow: layout.current ("default", a preset id, "user:<name>"), layout.docked:<panel>, layouts.saved, theme,
+// search.open, search.results, search.first[.<Kind>], search.kinds, recent.levels, recent.assets, progress.tasks,
+// progress.seen:<label prefix> (shown since start), ui.mean:<ppm> (luminance 0..255 outside the viewport: the UI).
 // Any step with "fails": true must be refused (its error is the pass). Each step takes one frame; wait-frames N takes N.
 // Rendering probes: graphics.<flag without "--"> (the config value: "full", "default", ...), gfx.rt|ao|water|msaa|fsr|
 // timeOfDay|brightness (resolved), renderer, renderer.initial, rt.supported, rt.activeAsSupported, rt.ao, fsr.supported,

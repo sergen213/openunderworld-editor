@@ -326,6 +326,7 @@ void EditorContext::openLevel(const std::string& unit, std::optional<game::Spawn
     selection.clear(), pendingSelection.clear(), pendingKeep.clear();
     editUnit = unit, editSpawn = spawn;
     reloadWorld(unit, spawn, host->world->chapter); // a fresh World: what Stop brings back exactly
+    prefs.touchRecent("/recent/levels", unit); // File > Recent Levels
     std::fprintf(stderr, "ou-editor: open level %s\n", unit.c_str());
 }
 

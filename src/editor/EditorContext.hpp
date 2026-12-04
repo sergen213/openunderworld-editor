@@ -239,6 +239,7 @@ struct EditorContext {
     // The meta field of a key in the open project's document (null: none / no project).
     nlohmann::json meta(const edit::Key& k) const;
     std::vector<std::string> recentProjects() const;
+    bool levelLoading() const { return reloadAsked_.has_value(); } // a reloadWorld was asked and no new World came yet
 
     // ---- operations ----
     // Play / Simulate (autosaves first). `from`: the level start, the primary selection's position or the ground below

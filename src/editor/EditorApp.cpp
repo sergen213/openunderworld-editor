@@ -14,9 +14,13 @@
 
 #include "formats/Formats.hpp"
 #include "formats/Overrides.hpp"
+#include "editor/Layouts.hpp"
 #include "editor/LevelTools.hpp"
 #include "editor/Levels.hpp"
 #include "editor/Organize.hpp"
+#include "editor/Progress.hpp"
+#include "editor/SearchEverywhere.hpp"
+#include "editor/Themes.hpp"
 #include "editor/TestModule.hpp"
 
 namespace ou::editor {
@@ -72,6 +76,9 @@ EditorApp::EditorApp(LogCapture* log, std::optional<EditorTest> test, std::files
     registerRenderCommands(ctx_.commands);
     registerOrganizeCommands(ctx_.commands);
     registerLevelCommands(ctx_.commands);
+    registerLayoutCommands(ctx_.commands);
+    registerThemeCommands(ctx_.commands);
+    registerSearchCommands(ctx_.commands);
 }
 EditorApp::~EditorApp() { shutdown(); }
 
@@ -300,6 +307,7 @@ void EditorApp::frame(render::FrameOptions& fo, bool loading) {
         std::fflush(stdout);
         ctx_.host->quit();
     }
+    applyPendingLayout(ctx_); // a saved layout's docking, between frames (Layouts.hpp)
     if (backend_ == Backend::Vulkan) ImGui_ImplVulkan_NewFrame();
     else if (backend_ == Backend::OpenGL) ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
@@ -308,7 +316,8 @@ void EditorApp::frame(render::FrameOptions& fo, bool loading) {
         const ImGuiViewport* vp = ImGui::GetMainViewport();
         ImGui::SetNextWindowPos({vp->Pos.x + vp->Size.x / 2, vp->Pos.y + vp->Size.y / 2}, ImGuiCond_Always, {0.5f, 0.5f});
         ImGui::Begin("##loading", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs);
-        ImGui::TextUnformatted("Loading level...");
+        if (progressTasks(ctx_).empty()) ImGui::TextUnformatted("Loading level...");
+        else drawProgress(ctx_); // "Loading level <unit>" with a bar (Progress.hpp)
         ImGui::End();
     } else {
         ctx_.panelLines.clear();

@@ -61,6 +61,7 @@ public:
     std::filesystem::path cacheFile(EditorContext& ctx, const edit::Asset& a) const;
 
     size_t rendered = 0, cacheHits = 0, failures = 0; // since start
+    size_t pending() const { return requested_.size(); } // requested, not made yet
 
 private:
     struct Job {

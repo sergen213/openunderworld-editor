@@ -269,6 +269,11 @@ bool AssetCatalog::scanning() const {
     return !headerJobs_.empty() || !magicJobs_.empty() || busy_ || !done_.empty();
 }
 
+size_t AssetCatalog::scanPending() const {
+    std::scoped_lock l(m_);
+    return headerJobs_.size() + magicJobs_.size() + busy_;
+}
+
 void AssetCatalog::waitScan() {
     while (scanning()) {
         poll();

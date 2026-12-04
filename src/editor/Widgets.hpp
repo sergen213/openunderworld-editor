@@ -8,6 +8,8 @@
 #include <glm/glm.hpp>
 #include <imgui.h>
 
+#include "editor/Themes.hpp"
+
 namespace ou::editor {
 
 // Case-insensitive substring filter; an empty filter matches everything.
@@ -32,12 +34,10 @@ template <class... A> void textRow(const char* label, const char* fmt, A... a) {
     ImGui::TableNextColumn(), ImGui::Text(fmt, a...);
 }
 
-// The session's colour (viewport border, status bar): grey Edit (the authored level), green Play / blue Simulate (the
-// runtime, discarded at Stop), amber while paused.
+// The session's colour (viewport border, status bar): text colour Edit (the authored level), green Play / blue Simulate
+// (the runtime, discarded at Stop), amber while paused; shades readable on the current theme.
 inline ImVec4 modeColour(bool editing, bool play, bool paused) {
-    if (editing) return {0.7f, 0.7f, 0.7f, 1};
-    if (paused) return {0.95f, 0.7f, 0.2f, 1};
-    return play ? ImVec4(0.35f, 0.85f, 0.35f, 1) : ImVec4(0.35f, 0.65f, 1.0f, 1);
+    return themeColour(editing ? Tone::Edit : paused ? Tone::Paused : play ? Tone::Play : Tone::Simulate);
 }
 
 } // namespace ou::editor

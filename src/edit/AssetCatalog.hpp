@@ -94,6 +94,7 @@ public:
     // Blocks until the scan has finished (tests), merging as it goes.
     void waitScan();
     bool scanning() const;
+    size_t scanPending() const; // header / magic reads still queued or running
     // Reads this DRM's header next (the selection in the browser). False: not a DRM record of the install.
     bool request(std::string_view drmId);
     size_t headersRead() const { return summaries_.size(); }

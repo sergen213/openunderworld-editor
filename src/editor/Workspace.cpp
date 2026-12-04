@@ -7,7 +7,12 @@
 #include <imgui.h>
 #include <imgui_internal.h> // DockBuilder*, BeginViewportSideBar
 
+#include "editor/Content.hpp"
 #include "editor/EditorApp.hpp"
+#include "editor/Layouts.hpp"
+#include "editor/Progress.hpp"
+#include "editor/SearchEverywhere.hpp"
+#include "editor/Themes.hpp"
 #include "editor/Widgets.hpp"
 
 namespace ou::editor {
@@ -18,26 +23,11 @@ void EditorApp::applyStyle() {
     for (const char* f : {"/usr/share/fonts/noto/NotoSans-Regular.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf",
                           "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"})
         if (std::filesystem::exists(f) && io.Fonts->AddFontFromFileTTF(f, 16.0f)) break;
-    ImGui::StyleColorsDark();
     ImGuiStyle& s = ImGui::GetStyle();
     s.WindowRounding = 2, s.FrameRounding = 2, s.TabRounding = 2, s.GrabRounding = 2, s.ScrollbarRounding = 2;
     s.WindowBorderSize = 1, s.FrameBorderSize = 0, s.TabBorderSize = 0;
     s.FramePadding = {6, 4}, s.ItemSpacing = {8, 5}, s.WindowPadding = {8, 8};
-    ImVec4* c = s.Colors; // the neutral greys of an engine editor, one blue accent
-    const ImVec4 bg{0.09f, 0.09f, 0.10f, 1}, panel{0.13f, 0.13f, 0.14f, 1}, frame{0.18f, 0.18f, 0.19f, 1};
-    const ImVec4 hover{0.26f, 0.26f, 0.28f, 1}, accent{0.16f, 0.45f, 0.82f, 1}, accentHi{0.24f, 0.55f, 0.92f, 1};
-    c[ImGuiCol_WindowBg] = panel, c[ImGuiCol_ChildBg] = panel, c[ImGuiCol_PopupBg] = {0.11f, 0.11f, 0.12f, 0.98f};
-    c[ImGuiCol_MenuBarBg] = bg, c[ImGuiCol_TitleBg] = bg, c[ImGuiCol_TitleBgActive] = bg, c[ImGuiCol_TitleBgCollapsed] = bg;
-    c[ImGuiCol_Border] = {0.05f, 0.05f, 0.05f, 1};
-    c[ImGuiCol_FrameBg] = frame, c[ImGuiCol_FrameBgHovered] = hover, c[ImGuiCol_FrameBgActive] = hover;
-    c[ImGuiCol_Button] = frame, c[ImGuiCol_ButtonHovered] = hover, c[ImGuiCol_ButtonActive] = accent;
-    c[ImGuiCol_Header] = {0.20f, 0.20f, 0.22f, 1}, c[ImGuiCol_HeaderHovered] = hover, c[ImGuiCol_HeaderActive] = accent;
-    c[ImGuiCol_Tab] = bg, c[ImGuiCol_TabHovered] = hover, c[ImGuiCol_TabSelected] = panel, c[ImGuiCol_TabSelectedOverline] = accent;
-    c[ImGuiCol_TabDimmed] = bg, c[ImGuiCol_TabDimmedSelected] = panel;
-    c[ImGuiCol_CheckMark] = accentHi, c[ImGuiCol_SliderGrab] = accent, c[ImGuiCol_SliderGrabActive] = accentHi;
-    c[ImGuiCol_DockingPreview] = {accent.x, accent.y, accent.z, 0.5f}, c[ImGuiCol_DockingEmptyBg] = {0, 0, 0, 0};
-    c[ImGuiCol_SeparatorHovered] = accent, c[ImGuiCol_SeparatorActive] = accentHi, c[ImGuiCol_ResizeGripHovered] = accent;
-    c[ImGuiCol_TextSelectedBg] = {accent.x, accent.y, accent.z, 0.45f}, c[ImGuiCol_NavCursor] = accentHi;
+    applyTheme(parseTheme(ctx_.prefs.get("/theme", std::string())).value_or(Theme::Dark)); // colours (Themes.cpp)
 }
 
 void EditorApp::drawUi() {
@@ -80,6 +70,7 @@ void EditorApp::drawUi() {
     if (ctx_.showAbout) drawAbout();
     if (ctx_.showMetrics) ImGui::ShowMetricsWindow(&ctx_.showMetrics);
     ctx_.commands.drawPalette(ctx_);
+    drawSearch(ctx_);
     drawProjectUi();
     ctx_.settle();
 }
@@ -93,8 +84,9 @@ void EditorApp::buildDefaultLayout(unsigned dock) {
     ImGuiID right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.24f, nullptr, &centre);
     ImGuiID rightBottom = ImGui::DockBuilderSplitNode(right, ImGuiDir_Down, 0.55f, nullptr, &right);
     ImGuiID bottom = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Down, 0.28f, nullptr, &centre);
-    // Open by default: the core workspace. The other panels are docked in their slot but start closed (Window menu).
-    static const std::set<std::string> kCore{"Viewport", "Outliner", "Details", "Content Browser", "Log", "History", "World Settings"};
+    // Open: the panels of the layout preset asked for (Layouts.cpp), else the core workspace. The other panels are docked
+    // in their slot but start closed (Window menu).
+    const std::set<std::string> open = takeLayoutPanels(ctx_);
     focusTabs_.clear();
     std::set<ImGuiID> nodes;
     for (const auto& p : ctx_.panels) {
@@ -106,7 +98,7 @@ void EditorApp::buildDefaultLayout(unsigned dock) {
                              : p->slot() == Panel::Slot::Bottom                                         ? bottom
                                                                                                         : centre;
         ImGui::DockBuilderDockWindow(p->id().c_str(), node);
-        p->visible = kCore.contains(p->id());
+        p->visible = open.contains(p->id());
         if (p->visible && nodes.insert(node).second && p->id() != "Viewport") focusTabs_.push_back(p->id());
     }
     ImGui::DockBuilderFinish(dock);
@@ -124,7 +116,8 @@ void EditorApp::drawMenuBar() {
     };
     if (menu("File", {"file.new-project", "file.open-project"})) {
         const auto recent = ctx_.recentProjects();
-        if (ImGui::BeginMenu("Recent Projects", !recent.empty() && ctx_.mode == Mode::Edit)) {
+        const bool editing = ctx_.mode == Mode::Edit;
+        if (ImGui::BeginMenu("Recent Projects", !recent.empty() && editing)) {
             for (const auto& dir : recent)
                 if (ImGui::MenuItem(dir.c_str()))
                     ctx_.confirmDiscard("opening another project", [dir](EditorContext& x) {
@@ -132,8 +125,26 @@ void EditorApp::drawMenuBar() {
                     });
             ImGui::EndMenu();
         }
-        for (const char* id : std::initializer_list<const char*>{"file.save", "file.save-all", "file.close-project", nullptr, "file.open-level", "file.reload-level", nullptr,
-                               "file.screenshot", nullptr, "file.exit"})
+        if (recent.empty() || !editing) ImGui::SetItemTooltip("%s", !editing ? "Stop Play / Simulate first." : "No project opened yet.");
+        for (const char* id : std::initializer_list<const char*>{"file.save", "file.save-all", "file.close-project", nullptr, "file.open-level"})
+            id ? c.menuItem(id, ctx_) : ImGui::Separator();
+        // Recent levels and assets act as Search Everywhere's results do (one implementation).
+        const auto recentMenu = [&](const char* name, SearchResult::Kind kind, const std::vector<std::string>& ids, const char* none) {
+            const bool can = !ids.empty() && (kind != SearchResult::Kind::Level || editing);
+            if (ImGui::BeginMenu(name, can)) {
+                for (const auto& id : ids) {
+                    const edit::Asset* a = kind == SearchResult::Kind::Asset && ctx_.content ? ctx_.content->catalog.find(id) : nullptr;
+                    if (ImGui::MenuItem((std::string(a ? a->name : id) + "##" + id).c_str()))
+                        if (const auto why = activate(ctx_, {kind, id, "", id}); !why.empty()) ctx_.notify.error(why);
+                    if (a) ImGui::SetItemTooltip("%s", a->id.c_str());
+                }
+                ImGui::EndMenu();
+            }
+            if (!can) ImGui::SetItemTooltip("%s", ids.empty() ? none : "Stop Play / Simulate first.");
+        };
+        recentMenu("Recent Levels", SearchResult::Kind::Level, ctx_.prefs.recent("/recent/levels"), "No level opened yet.");
+        recentMenu("Recent Assets", SearchResult::Kind::Asset, ctx_.prefs.recent("/content/recent"), "No asset placed, opened or found yet.");
+        for (const char* id : std::initializer_list<const char*>{"file.reload-level", nullptr, "file.screenshot", nullptr, "file.exit"})
             id ? c.menuItem(id, ctx_) : ImGui::Separator();
         ImGui::EndMenu();
     }
@@ -156,13 +167,18 @@ void EditorApp::drawMenuBar() {
         for (const auto& p : ctx_.panels)
             if (p->closable()) c.menuItem("window." + p->id(), ctx_);
         ImGui::Separator();
+        layoutMenu(ctx_);
+        if (ImGui::BeginMenu("Theme")) {
+            for (const auto& t : themes()) c.menuItem(std::string("view.theme-") + t.id, ctx_);
+            ImGui::EndMenu();
+        }
         c.menuItem("window.reset-layout", ctx_);
         ImGui::EndMenu();
     }
     if (menu("Play", {"play.play", "play.from-selection", "play.from-camera", "play.simulate", nullptr, "play.pause", "play.step", "play.restart",
                       nullptr, "play.stop", "play.stop-keep"}))
         ImGui::EndMenu();
-    if (menu("Tools", {"tools.validate", "tools.palette", "tools.metrics"})) ImGui::EndMenu();
+    if (menu("Tools", {"tools.search", "tools.palette", nullptr, "tools.validate", "tools.metrics"})) ImGui::EndMenu();
     if (menu("Help", {"help.about"})) ImGui::EndMenu();
     ImGui::EndMainMenuBar();
 }
@@ -245,12 +261,13 @@ void EditorApp::drawStatusBar() {
             ImGui::Separator();
             for (const Severity s : {Severity::Error, Severity::Warning}) {
                 const size_t k = n[size_t(s)];
-                const ImVec4 c = !k ? ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled) : s == Severity::Error ? ImVec4(1, 0.42f, 0.4f, 1) : ImVec4(1, 0.8f, 0.35f, 1);
+                const ImVec4 c = !k ? ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled) : themeColour(s == Severity::Error ? Tone::Error : Tone::Warning);
                 ImGui::TextColored(c, "%zu %s", k, s == Severity::Error ? (k == 1 ? "error" : "errors") : (k == 1 ? "warning" : "warnings"));
                 if (ImGui::IsItemClicked()) ctx_.openLog(s);
                 ImGui::SetItemTooltip("Log lines of this severity since start or the Log's Clear. Click: the Log panel, showing only them.");
             }
         }
+        drawProgress(ctx_); // long operations (Progress.hpp)
         const auto& w = *ctx_.host->world;
         const app::HostContext& h = *ctx_.host;
         ImGui::Separator();

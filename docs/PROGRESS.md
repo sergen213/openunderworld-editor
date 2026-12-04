@@ -86,3 +86,15 @@ Open items when work resumes:
 5. Non-move edits reload the unit (~0.5 s each); moves needing a reload defer it to the end of a drag.
 6. Milestones 3–8 (content management, level tools, rendering / physics / gameplay / animation / audio / effects
    editors, profiling, packaging).
+
+### 2026-12-03 — Milestone 8, phase 15: workflow and quality
+
+* Workspace layouts (presets Level Design, Lighting & Rendering, Gameplay, Debugging / Profiling, Animation & Audio;
+  named saved layouts with docking and open panels; Window > Layouts), Search Everywhere (Ctrl+T / Shift twice:
+  commands, panels, levels, instances, assets, preferences, Enter acts), themes (Dark, Light, High Contrast, Slate;
+  status colours per theme), File > Recent Levels / Recent Assets, status-bar progress for the catalog header scan,
+  palette scan, thumbnails, level previews and the level load (user docs: [workflow.md](workflow.md)).
+* UI audit: every disabled control's tooltip now gives its reason; commands without a tooltip got one; hard-coded
+  status text colours replaced by theme colours.
+* Checks: `editor_selftest_workflow_{opengl,vulkan}` (theme pixels, layout switching and docking restore, search finds
+  and acts, recent lists, progress); full editor ctest 118/118 in a private compositor.
