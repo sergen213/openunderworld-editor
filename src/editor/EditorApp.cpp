@@ -103,6 +103,9 @@ bool EditorApp::start(app::HostContext& host) {
     // the panels' visibility (prefs) are from the same moment, so no default-visible panel comes back floating.
     io.IniFilename = nullptr;
     ImGui::LoadIniSettingsFromDisk(iniPath_.c_str());
+    if (startTheme_) ctx_.prefs.set("/theme", *startTheme_); // main.cpp checked it (parseTheme); kept as the preference
+    if (startLayout_)
+        if (const std::string why = applyPreset(ctx_, *startLayout_); !why.empty()) std::fprintf(stderr, "ou-editor: --layout: %s\n", why.c_str());
     applyStyle();
     for (const auto& p : ctx_.panels)
         if (p->closable()) p->visible = ctx_.prefs.get("/panels/" + p->id(), p->visible);

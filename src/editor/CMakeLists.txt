@@ -12,7 +12,7 @@ add_library(ou_editor OBJECT ${OU_EDITOR_SOURCES})
 target_include_directories(ou_editor PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(ou_editor PUBLIC ou_game_app ou_edit ou_imgui ou_imguizmo)
 add_executable(ou-editor main.cpp)
-target_link_libraries(ou-editor PRIVATE ou_editor)
+target_link_libraries(ou-editor PRIVATE ou_editor ou_config) # ou_config: the configured game directory (main.cpp)
 target_compile_definitions(ou-editor PRIVATE OU_EDITOR_VERSION="${PROJECT_VERSION}")
 install(TARGETS ou-editor RUNTIME DESTINATION bin)
 
@@ -142,4 +142,14 @@ if(OU_EDITOR_TESTS)
   add_test(NAME editor_shortcuts_doc COMMAND sh -c [=["$0" --list-commands | diff -u "$1" -]=] $<TARGET_FILE:ou-editor>
     ${PROJECT_SOURCE_DIR}/docs/shortcuts.md)
   add_test(NAME editor_version COMMAND sh -c [=[v=$("$0" --version) && echo "$v" && [ "$v" = "ou-editor $1" ]]=] $<TARGET_FILE:ou-editor> ${PROJECT_VERSION})
+  # Without --game-dir and with no configured one (scratch XDG dirs: no launcher or game config), ou-editor says how to
+  # set it (the launcher) and exits 2 before any window; --list-layouts / --list-themes feed the launcher's choices.
+  set(dir ${CMAKE_CURRENT_BINARY_DIR}/editor_selftest/no_game_dir)
+  add_test(NAME editor_no_game_dir COMMAND sh -c [=[
+    case "$1" in /*) ;; *) exit 1 ;; esac
+    rm -rf "$1" && mkdir -p "$1/data" "$1/config" || exit 1
+    out=$(XDG_DATA_HOME="$1/data" XDG_CONFIG_HOME="$1/config" "$0" 2>&1); code=$?
+    echo "$out"
+    [ $code = 2 ] && echo "$out" | grep -q 'ou-editor-launcher' || exit 1
+    "$0" --list-layouts | grep -q '^level-design	Level Design$' && "$0" --list-themes | grep -q '^dark	Dark$']=] $<TARGET_FILE:ou-editor> ${dir})
 endif()

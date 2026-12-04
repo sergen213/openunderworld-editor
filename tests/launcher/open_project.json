@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "started as the launcher starts it: no --game-dir (the launcher's config), the project's start level, layout and theme",
+  "maxFrames": 600,
+  "steps": [
+    {"do": "wait-frames", "frames": 20},
+    {"expect": "mode", "eq": "edit"},
+    {"expect": "project.name", "eq": "Launched"},
+    {"expect": "unit", "eq": "l4_trailstart"},
+    {"expect": "layout.current", "eq": "lighting"},
+    {"expect": "theme", "eq": "slate"},
+    {"expect": "panel.Lighting", "eq": true}
+  ]
+}

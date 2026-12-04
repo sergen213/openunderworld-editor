@@ -24,7 +24,7 @@ namespace ou::editor {
 
 class EditorApp final : public app::EditorHooks, public EditorTest::Host {
 public:
-    // `gameDir`: --game-dir as given (projects may not live inside it); empty when the config supplied it.
+    // `gameDir`: the game directory (main.cpp: --game-dir, else the configured one); projects may not live inside it.
     EditorApp(LogCapture* log, std::optional<EditorTest> test, std::filesystem::path gameDir = {});
     ~EditorApp() override;
 
@@ -34,6 +34,9 @@ public:
     void setStartSpawn(std::optional<game::Spawn> spawn) { ctx_.editSpawn = spawn; }
     // --project DIR: opened when the editor starts (as File > Open Project).
     void setStartProject(std::filesystem::path dir) { startProject_ = std::move(dir); }
+    // --layout PRESET / --theme ID (the launcher's Editor settings): applied when the editor starts.
+    void setStartLayout(std::string preset) { startLayout_ = std::move(preset); }
+    void setStartTheme(std::string id) { startTheme_ = std::move(id); }
     const CommandRegistry& commands() const { return ctx_.commands; } // --list-commands
 
     // ---- app::EditorHooks ----
@@ -90,6 +93,7 @@ private:
     uint64_t markScene_ = 0;              // HostContext::sceneVersion at the editor test's last mark
     uint64_t markFrames_ = 0;             // EditorContext::frames at the last mark (frameMs.sinceMark)
     std::optional<std::filesystem::path> startProject_;
+    std::optional<std::string> startLayout_, startTheme_;
     std::optional<glm::vec2> testMouse_; // where the editor test's last mouse move put the pointer
     size_t overlayLines_ = 0;
     size_t hiddenMeshes_ = 0;                      // of them, the last frame's
