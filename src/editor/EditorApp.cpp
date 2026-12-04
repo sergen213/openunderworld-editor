@@ -228,6 +228,7 @@ void EditorApp::shutdown() {
     ImGui::SaveIniSettingsToDisk(iniPath_.c_str());
     shutdownBackends();
     ctx_.content.reset(); // its threads end; the thumbnail atlas leaves the ImGui context (its GPU copy went above)
+    ctx_.levelTools.reset(); // the palette scan's workers read the host's bigfile: joined before the host frees it
     ImGui::DestroyContext();
     std::fflush(stdout);
 }
