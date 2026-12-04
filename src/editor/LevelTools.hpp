@@ -94,8 +94,4 @@ bool viewportLevelInput(EditorContext& ctx, glm::vec2 at, glm::vec2 size);
 // The Details panel's Trigger shape section (nothing for an intro that is not a trigger volume / plane).
 void triggerDetails(EditorContext& ctx, const edit::Instance& in, const std::string& blocked);
 
-// Editor-test steps and probes (EditorTest.hpp lists them).
-std::optional<std::string> levelTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s);
-std::optional<nlohmann::json> levelTestProbe(EditorContext& ctx, const std::string& n);
-
 } // namespace ou::editor

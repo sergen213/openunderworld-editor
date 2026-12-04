@@ -93,6 +93,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeProfilerPanel() { return std::make_unique<ProfilerPanel>(); }
+OU_EDITOR_PANEL(ProfilerPanel, 1600);
 
 } // namespace ou::editor

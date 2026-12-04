@@ -171,6 +171,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeEffectsPanel() { return std::make_unique<EffectsPanel>(); }
+OU_EDITOR_PANEL(EffectsPanel, 3000);
 
 } // namespace ou::editor

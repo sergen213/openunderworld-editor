@@ -81,6 +81,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeConsolePanel() { return std::make_unique<ConsolePanel>(); }
+OU_EDITOR_PANEL(ConsolePanel, 1500);
 
 } // namespace ou::editor

@@ -16,6 +16,7 @@
 #include "edit/Graphs.hpp"
 #include "editor/EditorApp.hpp"
 #include "editor/ScriptWiring.hpp"
+#include "editor/TestModule.hpp"
 
 namespace ou::editor {
 namespace {
@@ -32,11 +33,8 @@ std::string after(const std::string& name, const std::string& prefix) { return n
 
 } // namespace
 
-std::optional<std::string> EditorApp::gameplayStep(const std::string& d, const nlohmann::json& s) {
-    EditorContext& c = ctx_;
-    if (auto r = animStep(c, d, s)) return r;
-    if (auto r = audioStep(c, d, s)) return r;
-    if (auto r = fxStep(c, d, s)) return r;
+static std::optional<std::string> gameplayStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s) {
+    EditorContext& c = ctx;
     if (d == "place-lara") {
         if (c.mode == Mode::Edit) return std::string("place-lara needs Play or Simulate");
         if (!s.contains("position") || !s["position"].is_array() || s["position"].size() != 3) return std::string("place-lara needs \"position\": [x, y, z]");
@@ -98,11 +96,8 @@ std::optional<std::string> EditorApp::gameplayStep(const std::string& d, const n
     return r.ok ? "" : r.error;
 }
 
-std::optional<nlohmann::json> EditorApp::gameplayProbe(const std::string& name) {
-    if (auto r = animProbe(ctx_, name)) return r;
-    if (auto r = audioProbe(ctx_, name)) return r;
-    if (auto r = fxProbe(ctx_, name)) return r;
-    EditorContext& c = ctx_;
+static std::optional<nlohmann::json> gameplayProbe(EditorContext& ctx, const std::string& name) {
+    EditorContext& c = ctx;
     const game::World& w = *c.host->world;
     const auto& rt = c.graphRuntime;
     if (name == "graph.session") return rt.sessionTicks();
@@ -161,5 +156,12 @@ std::optional<nlohmann::json> EditorApp::gameplayProbe(const std::string& name) 
     }
     return std::nullopt;
 }
+
+const TestModuleRegistration kGameplayTests{{.name = "gameplay",
+                                             .order = 530,
+                                             .steps = {"graph-add-node", "graph-link", "graph-set-param", "graph-move-node",
+                                                       "graph-remove-node", "graph-tab", "place-lara"},
+                                             .step = gameplayStep,
+                                             .probe = gameplayProbe}};
 
 } // namespace ou::editor

@@ -34,7 +34,4 @@ bool hiddenByLayer(const EditorContext& ctx, const nlohmann::json& meta);
 void organizePanel(EditorContext& ctx); // the Organize panel's body
 void registerOrganizeCommands(CommandRegistry& r);
 
-std::optional<std::string> organizeTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s);
-std::optional<nlohmann::json> organizeTestProbe(EditorContext& ctx, const std::string& n);
-
 } // namespace ou::editor

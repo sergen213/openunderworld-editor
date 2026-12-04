@@ -7,6 +7,7 @@
 
 #include "editor/EditorApp.hpp"
 #include "formats/Overrides.hpp"
+#include "editor/TestModule.hpp"
 
 namespace ou::editor {
 namespace {
@@ -39,8 +40,8 @@ nlohmann::json axis(glm::vec3 v, const std::string& a) {
 
 } // namespace
 
-std::optional<std::string> EditorApp::editStep(const std::string& d, const nlohmann::json& s) {
-    EditorContext& c = ctx_;
+static std::optional<std::string> editStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s) {
+    EditorContext& c = ctx;
     const auto needEdits = [&]() -> std::string { return c.editBlocked(); };
     if (d == "new-project") return c.newProject(fs::absolute(s["path"].get<std::string>()), s.value("name", ""));
     if (d == "open-project") {
@@ -184,8 +185,8 @@ std::optional<std::string> EditorApp::editStep(const std::string& d, const nlohm
     return std::nullopt;
 }
 
-std::optional<nlohmann::json> EditorApp::editProbe(const std::string& name) {
-    EditorContext& c = ctx_;
+static std::optional<nlohmann::json> editProbe(EditorContext& ctx, const std::string& name) {
+    EditorContext& c = ctx;
     if (name == "project.open") return c.project.has_value();
     if (name == "pick") { // what a click at the viewport's centre meets: "unit/kind:id", "surface" (no instance), "none"
         const auto& r = c.viewportRect;
@@ -272,5 +273,51 @@ std::optional<nlohmann::json> EditorApp::editProbe(const std::string& name) {
     }
     return std::nullopt;
 }
+
+static std::string editCheck(const std::string& d, const nlohmann::json& s) {
+    if ((d == "new-project" || d == "open-project") && !s.value("path", std::string()).size()) return d + " needs \"path\"";
+    if (d == "select-key" && !s.value("key", std::string()).size()) return "select-key needs \"key\" (unit/kind:id)";
+    if (d == "set-transform") {
+        if (!s.contains("position") && !s.contains("offset") && !s.contains("rotation") && !s.contains("scale"))
+            return "set-transform needs position / offset / rotation / scale";
+        for (const char* k : {"position", "offset", "rotation", "scale"})
+            if (s.contains(k))
+                if (auto why = vec3Problem(s, k); !why.empty()) return why;
+    }
+    if ((d == "set-property" || d == "set-meta") && (!s.value("field", std::string()).size() || !s.contains("value")))
+        return d + " needs \"field\" and \"value\"";
+    if (d == "create" && !(s.contains("objectId") && s["objectId"].is_number_integer())) return "create needs \"objectId\"";
+    if (d == "create") return vec3Problem(s, "position");
+    const auto frac = [&](const char* k) -> std::string {
+        if (!(s.contains(k) && s[k].is_array() && s[k].size() == 2 && s[k][0].is_number() && s[k][1].is_number()))
+            return d + " needs \"" + k + "\": [fx, fy]";
+        return "";
+    };
+    if (d == "click" && !s.contains("key")) return frac("at");
+    if (d == "box") {
+        if (auto why = frac("from"); !why.empty()) return why;
+        return frac("to");
+    }
+    if (d == "surface") return frac("at");
+    if (d == "gizmo") {
+        if (!s.contains("translate") && !s.contains("rotate") && !s.contains("scale")) return "gizmo needs translate / rotate / scale";
+        for (const char* k : {"translate", "rotate", "scale"})
+            if (s.contains(k))
+                if (auto why = vec3Problem(s, k); !why.empty()) return why;
+    }
+    if (d == "bookmark" && !s.contains("store") && !s.contains("recall")) return "bookmark needs \"store\" or \"recall\": 1..9";
+    return "";
+}
+
+const TestModuleRegistration kEditTests{{.name = "edit",
+                                         .order = 200,
+                                         .steps = {"new-project", "open-project", "close-project", "save-project", "reload",
+                                                   "select-key", "set-transform", "set-property", "set-meta", "create",
+                                                   "duplicate", "delete", "undo", "redo", "tool", "click", "box", "gizmo",
+                                                   "surface", "bookmark", "set-view", "frame-all", "drop-to-surface", "focus",
+                                                   "clear-selection"},
+                                         .step = editStep,
+                                         .probe = editProbe,
+                                         .check = editCheck}};
 
 } // namespace ou::editor

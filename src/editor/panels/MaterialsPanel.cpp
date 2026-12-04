@@ -138,6 +138,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeMaterialsPanel() { return std::make_unique<MaterialsPanel>(); }
+OU_EDITOR_PANEL(MaterialsPanel, 2500);
 
 } // namespace ou::editor

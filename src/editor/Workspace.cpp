@@ -227,11 +227,6 @@ void EditorApp::drawToolbar() {
     ImGui::End();
 }
 
-void EditorApp::openLog(Severity s) {
-    if (Panel* p = ctx_.panel("Log")) p->visible = true, ImGui::SetWindowFocus(p->id().c_str());
-    ctx_.logFocus = s;
-}
-
 void EditorApp::drawStatusBar() {
     if (!ImGui::BeginViewportSideBar("##status", ImGui::GetMainViewport(), ImGuiDir_Down, ImGui::GetFrameHeight(),
                                      ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_MenuBar)) {
@@ -252,7 +247,7 @@ void EditorApp::drawStatusBar() {
                 const size_t k = n[size_t(s)];
                 const ImVec4 c = !k ? ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled) : s == Severity::Error ? ImVec4(1, 0.42f, 0.4f, 1) : ImVec4(1, 0.8f, 0.35f, 1);
                 ImGui::TextColored(c, "%zu %s", k, s == Severity::Error ? (k == 1 ? "error" : "errors") : (k == 1 ? "warning" : "warnings"));
-                if (ImGui::IsItemClicked()) openLog(s);
+                if (ImGui::IsItemClicked()) ctx_.openLog(s);
                 ImGui::SetItemTooltip("Log lines of this severity since start or the Log's Clear. Click: the Log panel, showing only them.");
             }
         }

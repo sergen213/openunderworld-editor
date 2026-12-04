@@ -13,6 +13,7 @@
 #include "editor/EditorContext.hpp"
 #include "formats/Overrides.hpp"
 #include "script/Script.hpp"
+#include "editor/TestModule.hpp"
 
 namespace ou::editor {
 
@@ -356,7 +357,7 @@ std::string pushMouse(EditorContext& ctx, glm::vec2 to, int button) { // button:
 }
 } // namespace
 
-std::optional<std::string> levelTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s) {
+static std::optional<std::string> levelTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s) {
     if (d == "palette-wait") {
         level(ctx).palette.wait();
         return std::string();
@@ -405,7 +406,7 @@ std::optional<std::string> levelTestStep(EditorContext& ctx, const std::string& 
     return std::nullopt;
 }
 
-std::optional<nlohmann::json> levelTestProbe(EditorContext& ctx, const std::string& n) {
+static std::optional<nlohmann::json> levelTestProbe(EditorContext& ctx, const std::string& n) {
     if (n.starts_with("palette.")) {
         auto& L = level(ctx);
         L.palette.poll();
@@ -510,5 +511,11 @@ std::optional<nlohmann::json> levelTestProbe(EditorContext& ctx, const std::stri
     }
     return std::nullopt;
 }
+
+const TestModuleRegistration kLevelToolTests{{.name = "level-tools",
+                                              .order = 700,
+                                              .steps = {"palette-wait", "palette-place", "palette-arm", "set-trigger", "trigger-handle"},
+                                              .step = levelTestStep,
+                                              .probe = levelTestProbe}};
 
 } // namespace ou::editor

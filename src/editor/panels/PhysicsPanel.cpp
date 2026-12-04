@@ -280,6 +280,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makePhysicsPanel() { return std::make_unique<PhysicsPanel>(); }
+OU_EDITOR_PANEL(PhysicsPanel, 3100);
 
 } // namespace ou::editor

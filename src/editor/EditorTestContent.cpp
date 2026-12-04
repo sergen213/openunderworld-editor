@@ -12,6 +12,7 @@
 #include "edit/Commands.hpp"
 #include <cstdio>
 #include "editor/EditorApp.hpp"
+#include "editor/TestModule.hpp"
 
 namespace ou::editor {
 namespace {
@@ -40,32 +41,32 @@ std::string resolve(const ContentServices& cs, const std::string& id) {
 
 } // namespace
 
-std::optional<std::string> EditorApp::contentStep(const std::string& d, const nlohmann::json& s) {
+static std::optional<std::string> contentStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s) {
     if (!d.starts_with("content-")) return std::nullopt;
-    ContentServices& cs = content(ctx_);
-    cs.update(ctx_);
+    ContentServices& cs = content(ctx);
+    cs.update(ctx);
     const std::string name = resolve(cs, s.value("asset", ""));
     const auto asset = [&]() -> const Asset* { return cs.catalog.find(name); };
     // ---- import / export (ImportExport.hpp) ----
     if (d == "content-import") {
         edit::ImportFrame f;
         f.scale = s.value("scale", f.scale), f.yUp = s.value("yUp", f.yUp);
-        if (Panel* p = ctx_.panel("Import / Export")) p->visible = true, cs.imports.focus = true;
-        return importFile(ctx_, std::filesystem::absolute(s.at("file").get<std::string>()), f, s.value("name", ""));
+        if (Panel* p = ctx.panel("Import / Export")) p->visible = true, cs.imports.focus = true;
+        return importFile(ctx, std::filesystem::absolute(s.at("file").get<std::string>()), f, s.value("name", ""));
     }
-    if (d == "content-reimport") return reimportAsset(ctx_, s.at("key").get<std::string>());
+    if (d == "content-reimport") return reimportAsset(ctx, s.at("key").get<std::string>());
     if (d == "content-place-model") {
         std::optional<glm::vec3> at;
         if (s.contains("position")) at = glm::vec3(s["position"][0].get<float>(), s["position"][1].get<float>(), s["position"][2].get<float>());
         glm::vec3 scale(s.value("scale", 1.0f));
-        return placeModel(ctx_, s.at("key").get<std::string>(), at, s.value("collide", false), scale);
+        return placeModel(ctx, s.at("key").get<std::string>(), at, s.value("collide", false), scale);
     }
     if (d == "content-set-mesh") {
-        if (!ctx_.edits) return std::string("no project");
-        const auto r = ctx_.edits->setMesh(ctx_.host->world->currentUnit().data.name, s.at("uid").get<int32_t>(), s.value("record", nlohmann::json()));
+        if (!ctx.edits) return std::string("no project");
+        const auto r = ctx.edits->setMesh(ctx.host->world->currentUnit().data.name, s.at("uid").get<int32_t>(), s.value("record", nlohmann::json()));
         return r.ok ? "" : r.error;
     }
-    if (d == "content-export") return exportInspected(ctx_, s.value("texture", -1), s.value("mip", size_t(0)));
+    if (d == "content-export") return exportInspected(ctx, s.value("texture", -1), s.value("mip", size_t(0)));
     if (d == "content-wait") { // the whole scan, or one DRM's header (read next), at most 120 s
         if (name.empty()) return cs.catalog.waitScan(), "";
         if (!cs.catalog.request(name)) return "no DRM record " + name;
@@ -97,10 +98,10 @@ std::optional<std::string> EditorApp::contentStep(const std::string& d, const nl
         if (s.contains("tile")) cs.tile = s["tile"];
         return "";
     }
-    if (d == "content-refresh") return cs.catalog.setProject(ctx_.project ? ctx_.project->dir() : fs::path()), "";
+    if (d == "content-refresh") return cs.catalog.setProject(ctx.project ? ctx.project->dir() : fs::path()), "";
     if (d == "content-write") { // a project file (paths relative to the open project)
-        if (!ctx_.project) return std::string("no project open");
-        const fs::path p = ctx_.project->dir() / s["path"].get<std::string>();
+        if (!ctx.project) return std::string("no project open");
+        const fs::path p = ctx.project->dir() / s["path"].get<std::string>();
         fs::create_directories(p.parent_path());
         std::ofstream(p, std::ios::binary) << s.value("text", "");
         return "";
@@ -132,7 +133,7 @@ std::optional<std::string> EditorApp::contentStep(const std::string& d, const nl
     }
     const Asset* a = asset();
     if (!a) return "no asset " + name;
-    if (d == "content-inspect") return cs.inspect(ctx_, *a);
+    if (d == "content-inspect") return cs.inspect(ctx, *a);
     if (d == "content-select") {
         cs.selected = a->id;
         cs.catalog.request(a->parent != SIZE_MAX ? cs.catalog.assets()[a->parent].id : a->id);
@@ -140,24 +141,24 @@ std::optional<std::string> EditorApp::contentStep(const std::string& d, const nl
     }
     if (d == "content-thumbnail") { // made now (blocking), from the project cache when there
         std::string why;
-        const auto px = cs.thumbnails.make(ctx_, *a, why);
+        const auto px = cs.thumbnails.make(ctx, *a, why);
         if (px.empty()) return "no thumbnail for " + name + ": " + why;
         size_t lit = 0;
         for (size_t i = 0; i < px.size(); i += 4) lit += std::memcmp(&px[i], px.data(), 4) != 0;
         thumbLit[a->id] = lit;
         return "";
     }
-    if (d == "content-place") return ContentServices::place(ctx_, *a);
-    if (d == "content-open") return ContentServices::open(ctx_, *a);
-    if (d == "content-favourite") return cs.setFavourite(ctx_, a->id, s.value("on", true)), "";
+    if (d == "content-place") return ContentServices::place(ctx, *a);
+    if (d == "content-open") return ContentServices::open(ctx, *a);
+    if (d == "content-favourite") return cs.setFavourite(ctx, a->id, s.value("on", true)), "";
     if (d == "content-rename") return cs.catalog.rename(a->id, s["name"].get<std::string>(), s.value("force", false));
     if (d == "content-delete") return cs.catalog.remove(a->id, s.value("force", false));
     return "unknown content step " + d;
 }
 
-std::optional<nlohmann::json> EditorApp::contentProbe(const std::string& name) {
+static std::optional<nlohmann::json> contentProbe(EditorContext& ctx, const std::string& name) {
     if (!name.starts_with("content.") && !name.starts_with("asset|")) return std::nullopt;
-    ContentServices& cs = content(ctx_);
+    ContentServices& cs = content(ctx);
     const Inspector& in = cs.inspector;
     if (name.starts_with("content.import.") || name.starts_with("content.export.") || name.starts_with("content.registry.")) {
         const ImportState& st = cs.imports;
@@ -179,7 +180,7 @@ std::optional<nlohmann::json> EditorApp::contentProbe(const std::string& name) {
             if (f == "textures") return st.lastExport->textures;
             if (f == "joints") return st.lastExport->joints;
         } else {
-            edit::AssetRegistry* r = registry(ctx_);
+            edit::AssetRegistry* r = registry(ctx);
             if (!r) return nullptr;
             if (f == "count") return r->entries.size();
             // content.registry.<key>|history|kind|sha256|products (the key holds slashes: '|' separates the field)
@@ -201,13 +202,13 @@ std::optional<nlohmann::json> EditorApp::contentProbe(const std::string& name) {
         return nullptr;
     }
     if (name == "content.projectMeshes") { // scene meshes of project meshes (formats::loadLevelScene " @project <uid>")
-        if (!ctx_.host->scene) return 0;
-        return size_t(std::ranges::count_if(ctx_.host->scene->meshes, [](const scene::MeshData& m) { return m.origin.find(" @project ") != std::string::npos; }));
+        if (!ctx.host->scene) return 0;
+        return size_t(std::ranges::count_if(ctx.host->scene->meshes, [](const scene::MeshData& m) { return m.origin.find(" @project ") != std::string::npos; }));
     }
     if (name == "content.placedMeshes") { // placements of the current unit in the project
-        if (!ctx_.project || !ctx_.host->world) return 0;
-        const auto& docs = ctx_.project->documents();
-        const auto it = docs.find(ctx_.host->world->currentUnit().data.name);
+        if (!ctx.project || !ctx.host->world) return 0;
+        const auto& docs = ctx.project->documents();
+        const auto it = docs.find(ctx.host->world->currentUnit().data.name);
         return it == docs.end() ? 0 : it->second.section("meshes").size();
     }
     if (name.starts_with("content.ground|")) { // world collision under x|y|z (ray 3000 units down): the hit's z, null none
@@ -217,8 +218,8 @@ std::optional<nlohmann::json> EditorApp::contentProbe(const std::string& name) {
             v.push_back(std::stof(name.substr(at, bar - at)));
             at = bar + 1;
         }
-        if (v.size() != 3 || !ctx_.host->world) return nullptr;
-        const auto hit = ctx_.host->world->collision().raycast({v[0], v[1], v[2]}, {0, 0, -1}, 3000);
+        if (v.size() != 3 || !ctx.host->world) return nullptr;
+        const auto hit = ctx.host->world->collision().raycast({v[0], v[1], v[2]}, {0, 0, -1}, 3000);
         return hit ? nlohmann::json(hit->point.z) : nlohmann::json(nullptr);
     }
     if (name.starts_with("content.ppm|")) { // pixels of a PPM (P6, 8 bit) within `tol` of r,g,b: content.ppm|file|r,g,b|tol
@@ -266,7 +267,7 @@ std::optional<nlohmann::json> EditorApp::contentProbe(const std::string& name) {
             const auto& t = in.scene.textures[size_t(in.texture)];
             return f == "texture.mips" ? t.mips.size() : f == "texture.width" ? t.mips[0].width : t.mips[0].height;
         }
-        if (f == "texture.gpu") return in.gpuUnavailable(ctx_).empty();
+        if (f == "texture.gpu") return in.gpuUnavailable(ctx).empty();
         if (f == "texture.distinct") { // distinct RGBA values in the selected mip (a real decode is not flat)
             uint32_t w, h;
             const auto& px = cs.inspector.texturePixels(w, h);
@@ -278,11 +279,11 @@ std::optional<nlohmann::json> EditorApp::contentProbe(const std::string& name) {
     }
     if (name == "content.headers") return cs.catalog.headersRead();
     if (name == "content.scanning") return cs.catalog.scanning();
-    if (name == "content.shown") return cs.query(ctx_, cs.browse).size(); // what the browser lists
+    if (name == "content.shown") return cs.query(ctx, cs.browse).size(); // what the browser lists
     if (name == "content.thumbnails.rendered") return cs.thumbnails.rendered;
     if (name == "content.thumbnails.cacheHits") return cs.thumbnails.cacheHits;
-    if (name == "content.favourites") return cs.favourites(ctx_).size();
-    if (name == "content.recent.first") return cs.recent(ctx_).empty() ? "" : cs.recent(ctx_).front();
+    if (name == "content.favourites") return cs.favourites(ctx).size();
+    if (name == "content.recent.first") return cs.recent(ctx).empty() ? "" : cs.recent(ctx).front();
     if (name.starts_with("content.count.")) { // assets of a kind
         const auto k = kindByName(name.substr(14));
         return k ? nlohmann::json(cs.catalog.count(*k)) : nlohmann::json(nullptr);
@@ -304,16 +305,26 @@ std::optional<nlohmann::json> EditorApp::contentProbe(const std::string& name) {
     if (field == "sections") return sum ? nlohmann::json(sum->sections.size()) : nlohmann::json(nullptr);
     if (field.starts_with("dep.")) return sum && std::ranges::find(sum->dependencies, field.substr(4)) != sum->dependencies.end();
     if (field == "dependents") return cs.catalog.dependents(id).size();
-    if (field == "references") return ContentServices::references(ctx_, *a).size(); // instances in the loaded units
+    if (field == "references") return ContentServices::references(ctx, *a).size(); // instances in the loaded units
     if (field == "projectRefs") return cs.catalog.references(*a).size();
-    if (field == "favourite") return cs.favourite(ctx_, id);
+    if (field == "favourite") return cs.favourite(ctx, id);
     if (field == "thumbnail.lit") return thumbLit.contains(id) ? nlohmann::json(thumbLit[id]) : nlohmann::json(nullptr);
     if (field == "thumbnail.cached") {
-        const fs::path p = cs.thumbnails.cacheFile(ctx_, *a);
+        const fs::path p = cs.thumbnails.cacheFile(ctx, *a);
         return !p.empty() && fs::exists(p);
     }
     if (field == "selected") return cs.selected == id;
     return nullptr;
 }
+
+const TestModuleRegistration kContentTests{{.name = "content",
+                                            .order = 300,
+                                            .steps = {"content-wait", "content-browse", "content-select", "content-thumbnail",
+                                                      "content-place", "content-open", "content-favourite", "content-rename",
+                                                      "content-delete", "content-write", "content-refresh", "content-inspect",
+                                                      "content-view", "content-import", "content-reimport",
+                                                      "content-place-model", "content-set-mesh", "content-export"},
+                                            .step = contentStep,
+                                            .probe = contentProbe}};
 
 } // namespace ou::editor

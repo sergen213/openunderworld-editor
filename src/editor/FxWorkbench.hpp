@@ -47,7 +47,4 @@ private:
     double acc_ = 0, tail_ = 0;
 };
 
-std::optional<std::string> fxStep(EditorContext& c, const std::string& d, const nlohmann::json& s);
-std::optional<nlohmann::json> fxProbe(EditorContext& c, const std::string& name);
-
 } // namespace ou::editor

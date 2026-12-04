@@ -58,6 +58,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeWorldSettingsPanel() { return std::make_unique<WorldSettingsPanel>(); }
+OU_EDITOR_PANEL(WorldSettingsPanel, 600);
 
 } // namespace ou::editor

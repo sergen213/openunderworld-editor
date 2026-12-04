@@ -16,6 +16,7 @@
 #include "editor/LevelTools.hpp"
 #include "editor/Widgets.hpp"
 #include "script/Script.hpp"
+#include "editor/TestModule.hpp"
 
 namespace ou::editor {
 namespace {
@@ -444,7 +445,7 @@ void registerOrganizeCommands(CommandRegistry& r) {
            }});
 }
 
-std::optional<std::string> organizeTestStep(EditorContext& ctx, const std::string& d, const json& s) {
+static std::optional<std::string> organizeTestStep(EditorContext& ctx, const std::string& d, const json& s) {
     const auto res = [](const std::string& why) { return std::optional(why); };
     if (d == "copy") return res(copySelection(ctx));
     if (d == "paste") {
@@ -546,7 +547,7 @@ std::optional<std::string> organizeTestStep(EditorContext& ctx, const std::strin
     return std::nullopt;
 }
 
-std::optional<json> organizeTestProbe(EditorContext& ctx, const std::string& n) {
+static std::optional<json> organizeTestProbe(EditorContext& ctx, const std::string& n) {
     const auto keyAt = [&](std::string_view rest, size_t& used) -> const edit::Key* {
         const size_t i = std::stoul(std::string(rest), &used);
         return i < ctx.selection.keys().size() ? &ctx.selection.keys()[i] : nullptr;
@@ -621,5 +622,12 @@ std::optional<json> organizeTestProbe(EditorContext& ctx, const std::string& n) 
     }
     return std::nullopt;
 }
+
+const TestModuleRegistration kOrganizeTests{{.name = "organize",
+                                             .order = 800,
+                                             .steps = {"copy", "paste", "clipboard-text", "replace", "arrange", "layer", "tag",
+                                                       "selection-set", "outliner-filter", "section-open"},
+                                             .step = organizeTestStep,
+                                             .probe = organizeTestProbe}};
 
 } // namespace ou::editor

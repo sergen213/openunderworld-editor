@@ -200,6 +200,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeOutlinerPanel() { return std::make_unique<OutlinerPanel>(); }
+OU_EDITOR_PANEL(OutlinerPanel, 200);
 
 } // namespace ou::editor

@@ -242,6 +242,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeImportExportPanel() { return std::make_unique<ImportExportPanel>(); }
+OU_EDITOR_PANEL(ImportExportPanel, 900);
 
 } // namespace ou::editor

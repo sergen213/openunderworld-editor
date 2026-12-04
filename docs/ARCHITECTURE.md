@@ -156,6 +156,29 @@ resolvable, finite numbers, no retail-id collisions). Versioned with migration f
   (translate / rotate / scale, axis and plane constraints, local / world, grid / angle / scale snapping), selection by CPU
   ray cast against collision + render-mesh triangles, bounds / volumes / lights / markers drawn as `debugLines`.
 
+### Adding a panel / test module / project section
+
+No central list to edit: each lives in its own file and registers itself. CMake globs `src/edit/*.cpp`,
+`src/editor/*.cpp`, `src/editor/panels/*.cpp`, `tests/edit/*.cpp`, `tests/test_editor_*.cpp` and `tests/editor/*.json`
+(re-run CMake, or let `CONFIGURE_DEPENDS` do it, after adding a file). `ou_editor` is an OBJECT library so the
+registrars in otherwise unreferenced files reach the executables.
+
+* **Panel**: a `Panel` subclass in `src/editor/panels/XPanel.cpp` ending with `OU_EDITOR_PANEL(XPanel, order);`
+  (Panel.hpp). `order` places it in the Window menu: the existing panels use 100, 200, … 3100; pick an unused value
+  between or after them. `Registries.PanelsInWindowMenuOrder` (tests/test_editor_shell.cpp) checks the existing ones
+  stay registered and in order.
+* **Editor-test module** (TestModule.hpp): in the area's `EditorTest<Area>.cpp`, static `step` / `probe` functions
+  (nullopt: not one of mine), an optional `check` of step arguments for `EditorTest::parse`, and
+  `const TestModuleRegistration kXTests{{.name, .order, .steps = {"do" names}, .step, .probe, .check}};`. EditorApp
+  tries its core steps / probes, then the modules by ascending order (first answer wins). Document the steps and probes
+  in EditorTest.hpp; `Registries.TestModulesInDispatchOrder` checks no step name is claimed twice. Registering a panel or
+  a module with an order already taken aborts at startup.
+* **Project section**: one row in `Document::kSections` (src/edit/Project.hpp): `{"name"}` for an object keyed by string,
+  `Kind::UidArray` for records written as a uid-ordered array, `engine = false` for editor-only data (written beside
+  the engine part, never given to `formats::overridesFromJson`). Construction, `empty()`, the engine part, the file and
+  `fromJson`, and `Commands::replaceDocument` all iterate the table. An engine section also needs the engine's
+  `formats::overridesFromJson` to read it.
+
 ## 6. Play in Editor
 
 The Edit world is a fresh load (opening a level makes a new World through `HostContext::reloadWorld`; Edit never

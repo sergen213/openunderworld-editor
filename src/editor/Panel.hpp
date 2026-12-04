@@ -33,40 +33,18 @@ private:
     bool closable_;
 };
 
-// The workspace's panels, in Window menu order (panels/*.cpp).
-std::unique_ptr<Panel> makeViewportPanel();
-std::unique_ptr<Panel> makeOutlinerPanel();
-std::unique_ptr<Panel> makeDetailsPanel();
-std::unique_ptr<Panel> makeContentBrowserPanel();
-std::unique_ptr<Panel> makeLogPanel();
-std::unique_ptr<Panel> makeWorldSettingsPanel();
-std::unique_ptr<Panel> makeHistoryPanel();
-std::unique_ptr<Panel> makeAssetInspectorPanel();
-std::unique_ptr<Panel> makeImportExportPanel();
-// Runtime inspection (docs/runtime-panels.md)
-std::unique_ptr<Panel> makePlayerPanel();
-std::unique_ptr<Panel> makeCameraPanel();
-std::unique_ptr<Panel> makeTriggersPanel();
-std::unique_ptr<Panel> makeEnemiesPanel();
-std::unique_ptr<Panel> makeRuntimeStatsPanel();
-// Debugging and profiling (docs/debugging.md)
-std::unique_ptr<Panel> makeConsolePanel();
-std::unique_ptr<Panel> makeProfilerPanel();
-std::unique_ptr<Panel> makeValidationPanel();
-std::unique_ptr<Panel> makeRenderingPanel();
-std::unique_ptr<Panel> makeLightingPanel();
-std::unique_ptr<Panel> makeEnvironmentPanel();
-std::unique_ptr<Panel> makeWaterPanel();
-std::unique_ptr<Panel> makeMaterialsPanel();
-std::unique_ptr<Panel> makeInteractionPanel(); // gameplay (InteractionPanel.cpp)
-std::unique_ptr<Panel> makeEventGraphPanel();  // gameplay (EventGraphPanel.cpp)
-std::unique_ptr<Panel> makeAnimationPanel();   // animation (AnimationPanel.cpp)
-std::unique_ptr<Panel> makeAudioPanel();       // sounds, emitters, play log (AudioPanel.cpp)
-std::unique_ptr<Panel> makeEffectsPanel();     // object effects + preview (EffectsPanel.cpp)
-std::unique_ptr<Panel> makePhysicsPanel();
-// Level tools (docs/level-tools.md)
-std::unique_ptr<Panel> makePlacementPanel();
-std::unique_ptr<Panel> makeOrganizePanel();
-std::unique_ptr<Panel> makeLevelsPanel();
+// The workspace's panels register themselves from their own .cpp (docs/ARCHITECTURE.md §5 "Adding a panel"):
+//   OU_EDITOR_PANEL(LogPanel, 500);
+// `order` places it in the Window menu (and the panel list): ascending, unique.
+struct PanelRegistration {
+    PanelRegistration(int order, std::unique_ptr<Panel> (*make)());
+};
+// Every registered panel, made fresh, by order.
+std::vector<std::unique_ptr<Panel>> makePanels();
+
+#define OU_EDITOR_PANEL(Class, order)                                                                                   \
+    const ::ou::editor::PanelRegistration kRegister##Class {                                                            \
+        order, []() -> std::unique_ptr<::ou::editor::Panel> { return std::make_unique<Class>(); }                       \
+    }
 
 } // namespace ou::editor

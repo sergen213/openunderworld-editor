@@ -54,6 +54,6 @@ public:
 
 } // namespace
 
-std::unique_ptr<Panel> makeEnemiesPanel() { return std::make_unique<EnemiesPanel>(); }
+OU_EDITOR_PANEL(EnemiesPanel, 1300);
 
 } // namespace ou::editor

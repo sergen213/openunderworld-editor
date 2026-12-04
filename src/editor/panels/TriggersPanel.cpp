@@ -135,6 +135,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeTriggersPanel() { return std::make_unique<TriggersPanel>(); }
+OU_EDITOR_PANEL(TriggersPanel, 1200);
 
 } // namespace ou::editor

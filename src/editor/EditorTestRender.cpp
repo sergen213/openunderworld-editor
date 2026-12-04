@@ -8,6 +8,7 @@
 #include "editor/EditorContext.hpp"
 #include "editor/RenderSettings.hpp"
 #include "formats/Overrides.hpp"
+#include "editor/TestModule.hpp"
 
 namespace ou::editor {
 namespace {
@@ -39,8 +40,6 @@ Rect sceneRect(const EditorContext& ctx, const Ppm& p) {
 
 } // namespace
 
-std::optional<std::string> waterTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s); // EditorTestWater.cpp
-std::optional<nlohmann::json> waterTestProbe(EditorContext& ctx, const std::string& n);
 // The Lighting / Environment panels' functions (Lighting.hpp).
 static std::optional<std::string> lightingTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s) {
     const edit::Key* p = ctx.selection.primary();
@@ -103,7 +102,7 @@ static std::optional<std::string> lightingTestStep(EditorContext& ctx, const std
         else return "unknown light-shapes mode " + m;
         return std::string();
     }
-    return waterTestStep(ctx, d, s);
+    return std::nullopt;
 }
 
 static std::optional<nlohmann::json> lightingTestProbe(EditorContext& ctx, const std::string& n) {
@@ -142,10 +141,10 @@ static std::optional<nlohmann::json> lightingTestProbe(EditorContext& ctx, const
         if (u == all.end() || !u->second.environment) return nlohmann::json();
         return pointer(environmentJson(u->second.environment->values), n.substr(colon + 1));
     }
-    return waterTestProbe(ctx, n);
+    return std::nullopt;
 }
 
-std::optional<std::string> renderTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s) {
+static std::optional<std::string> renderTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s) {
     if (d == "graphics") { // {"set": {"--rt": "full", ...}, "renderer": "opengl" | "vulkan" | "other"}
         config::GraphicsConfig g = currentGraphics(ctx);
         if (s.contains("set"))
@@ -186,7 +185,7 @@ std::optional<std::string> renderTestStep(EditorContext& ctx, const std::string&
     return lightingTestStep(ctx, d, s);
 }
 
-std::optional<nlohmann::json> renderTestProbe(EditorContext& ctx, const std::string& n) {
+static std::optional<nlohmann::json> renderTestProbe(EditorContext& ctx, const std::string& n) {
     const auto& h = *ctx.host;
     if (n.starts_with("graphics.")) return graphicsFlagValue(*h.graphics, "--" + n.substr(9));
     if (n == "gfx.rt") return h.gfx->rt;
@@ -250,5 +249,28 @@ std::optional<nlohmann::json> renderTestProbe(EditorContext& ctx, const std::str
     }
     return lightingTestProbe(ctx, n);
 }
+
+static std::string renderCheck(const std::string& d, const nlohmann::json& s) {
+    if (d == "graphics" && !(s.contains("set") && s["set"].is_object()) && !(s.contains("renderer") && s["renderer"].is_string()))
+        return "graphics needs \"set\": {flag: value} and / or \"renderer\"";
+    if (d == "brightness" && !(s.contains("value") && s["value"].is_number())) return "brightness needs \"value\"";
+    if (d == "view-mode" && !(s.contains("mode") && s["mode"].is_string())) return "view-mode needs \"mode\" (lit, wireframe, ...)";
+    if (d == "time-of-day" && !(s.contains("hours") && s["hours"].is_number())) return "time-of-day needs \"hours\"";
+    if ((d == "set-light" || (d == "set-environment" && !s.value("reset", false)) || (d == "environment-preview" && !s.value("clear", false))) &&
+        !(s.contains("field") && s["field"].is_string() && s.contains("value")))
+        return d + " needs \"field\" and \"value\"";
+    if (d == "light-shapes" && !(s.contains("mode") && s["mode"].is_string())) return "light-shapes needs \"mode\": off | selected | all";
+    return "";
+}
+
+// Rendering, then lighting (renderTestStep falls through to lightingTestStep).
+const TestModuleRegistration kRenderTests{{.name = "render",
+                                           .order = 400,
+                                           .steps = {"graphics", "revert-graphics", "brightness", "view-mode", "time-of-day",
+                                                     "show-overlays", "select-light", "light-preview", "set-light",
+                                                     "set-environment", "environment-preview", "light-shapes"},
+                                           .step = renderTestStep,
+                                           .probe = renderTestProbe,
+                                           .check = renderCheck}};
 
 } // namespace ou::editor

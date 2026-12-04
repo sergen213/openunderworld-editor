@@ -47,6 +47,6 @@ public:
 
 } // namespace
 
-std::unique_ptr<Panel> makeHistoryPanel() { return std::make_unique<HistoryPanel>(); }
+OU_EDITOR_PANEL(HistoryPanel, 700);
 
 } // namespace ou::editor

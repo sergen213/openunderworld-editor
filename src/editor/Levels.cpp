@@ -16,6 +16,7 @@
 #include "editor/LevelTools.hpp"
 #include "editor/RenderSettings.hpp"
 #include "editor/Widgets.hpp"
+#include "editor/TestModule.hpp"
 
 namespace ou::editor {
 namespace {
@@ -404,7 +405,7 @@ void registerLevelCommands(CommandRegistry& r) {
            [](EditorContext& c) { level(c).showBounds = !level(c).showBounds; }, [](EditorContext& c) { return level(c).showBounds; }});
 }
 
-std::optional<std::string> levelsTestStep(EditorContext& ctx, const std::string& d, const json& s) {
+static std::optional<std::string> levelsTestStep(EditorContext& ctx, const std::string& d, const json& s) {
     const auto res = [](const std::string& why) { return std::optional(why); };
     auto& L = level(ctx);
     if (d == "measure") { // {"on"?, "clear"?, "point"? [world]}
@@ -432,7 +433,7 @@ std::optional<std::string> levelsTestStep(EditorContext& ctx, const std::string&
     return std::nullopt;
 }
 
-std::optional<json> levelsTestProbe(EditorContext& ctx, const std::string& n) {
+static std::optional<json> levelsTestProbe(EditorContext& ctx, const std::string& n) {
     auto& L = level(ctx);
     if (n == "measure.points") return L.measurePoints.size();
     if (n == "measure.on") return L.measuring;
@@ -510,5 +511,12 @@ std::optional<json> levelsTestProbe(EditorContext& ctx, const std::string& n) {
     }
     return std::nullopt;
 }
+
+const TestModuleRegistration kLevelsTests{{.name = "levels",
+                                           .order = 900,
+                                           .steps = {"measure", "bounds", "level-preview", "level-select", "level-variant",
+                                                     "level-export", "level-import", "level-notes"},
+                                           .step = levelsTestStep,
+                                           .probe = levelsTestProbe}};
 
 } // namespace ou::editor

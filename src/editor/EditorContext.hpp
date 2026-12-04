@@ -87,6 +87,7 @@ struct EditorContext {
     static constexpr double kMinTimeScale = 0.1, kMaxTimeScale = 4;
     uint64_t frames = 0;     // editor frames drawn (not loading ones)
     uint64_t markTicks = 0;  // World::ticks() at the editor test's last mark
+    uint64_t markNs = 0;     // SDL_GetTicksNS() at the editor test's last mark (pie.tickRate)
     uint64_t playTicks = 0;  // World::ticks() at the last Play / Simulate / Restart
 
     // ---- Play in Editor (docs/pie.md) ----
@@ -271,6 +272,7 @@ struct EditorContext {
     void focusSelection();
 
     Panel* panel(std::string_view id) const;
+    void openLog(Severity s); // the Log panel shown and focused on that severity (the status bar counters)
 
     // The history listener (once, from the constructor on): edits mark the index and scene stale.
     EditorContext();

@@ -21,6 +21,6 @@ public:
 
 } // namespace
 
-std::unique_ptr<Panel> makeOrganizePanel() { return std::make_unique<OrganizePanel>(); }
+OU_EDITOR_PANEL(OrganizePanel, 2300);
 
 } // namespace ou::editor

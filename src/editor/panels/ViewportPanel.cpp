@@ -169,6 +169,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Panel> makeViewportPanel() { return std::make_unique<ViewportPanel>(); }
+OU_EDITOR_PANEL(ViewportPanel, 100);
 
 } // namespace ou::editor
