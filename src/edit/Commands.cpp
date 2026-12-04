@@ -117,7 +117,7 @@ bool Commands::locked(const Key& key) const {
 Result Commands::replaceDocument(const std::string& unit, const Document& doc, std::string label) {
     Builder b{project_, {}};
     const Document& now = project_.document(unit);
-    for (const char* s : Document::kSections) {
+    for (const auto& [s, kind, engine] : Document::kSections) {
         std::set<std::string> keys;
         for (const auto& [k, v] : now.section(s).items()) keys.insert(k);
         for (const auto& [k, v] : doc.section(s).items()) keys.insert(k);

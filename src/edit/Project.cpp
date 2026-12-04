@@ -60,7 +60,7 @@ void migrate(json& doc, const char* field, int target, const Migrations& steps) 
 // ---- document ------------------------------------------------------------------------------------------------------
 
 Document::Document(std::string unit) : unit_(std::move(unit)), data_(json::object()) {
-    for (const char* s : kSections) data_[s] = json::object();
+    for (const auto& s : kSections) data_[s.name] = json::object();
 }
 
 json Document::get(std::string_view section, std::string_view key) const {
@@ -78,21 +78,23 @@ void Document::set(std::string_view section, std::string_view key, json value) {
 const json& Document::section(std::string_view s) const { return data_.at(std::string(s)); }
 
 bool Document::empty() const {
-    return std::ranges::all_of(kSections, [&](const char* s) { return data_.at(s).empty(); });
+    return std::ranges::all_of(kSections, [&](const Section& s) { return data_.at(s.name).empty(); });
 }
 
 json Document::enginePart() const {
     json j = {{"schema", "ou-unit-overrides"}, {"version", formats::kOverridesVersion}, {"unit", unit_}};
-    for (const char* s : {"intros", "imfs", "lights", "environment", "water", "sfxMarkers", "terrainGroups", "triggers"})
-        if (!data_.at(s).empty()) j[s] = data_.at(s);
-    for (const char* s : {"added", "meshes"})
-        if (!data_.at(s).empty()) { // uid order (the keys are decimal strings: sort numerically)
-            std::vector<const json*> added;
-            for (const auto& [k, v] : data_.at(s).items()) added.push_back(&v);
-            std::ranges::sort(added, {}, [](const json* r) { return r->value("uid", 0); });
-            json& a = j[s] = json::array();
-            for (const json* r : added) a.push_back(*r);
+    for (const auto& [s, kind, engine] : kSections) {
+        if (!engine || data_.at(s).empty()) continue;
+        if (kind == Section::Kind::Keyed) {
+            j[s] = data_.at(s);
+            continue;
         }
+        std::vector<const json*> records; // uid order (the keys are decimal strings: sort numerically)
+        for (const auto& [k, v] : data_.at(s).items()) records.push_back(&v);
+        std::ranges::sort(records, {}, [](const json* r) { return r->value("uid", 0); });
+        json& a = j[s] = json::array();
+        for (const json* r : records) a.push_back(*r);
+    }
     return j;
 }
 
@@ -101,7 +103,8 @@ formats::UnitOverrides Document::overrides() const { return formats::overridesFr
 std::string Document::toJson() const {
     json j = enginePart();
     j["editorVersion"] = kVersion;
-    if (!data_.at("editor").empty()) j["editor"] = data_.at("editor");
+    for (const auto& s : kSections)
+        if (!s.engine && !data_.at(s.name).empty()) j[s.name] = data_.at(s.name);
     return j.dump(2) + "\n";
 }
 
@@ -121,11 +124,12 @@ Document Document::fromJson(std::string_view text, const Migrations& steps) {
         throw ProjectError(std::string("document: ") + e.what());
     }
     Document d(unit);
-    for (const char* s : {"intros", "imfs", "lights", "environment", "water", "sfxMarkers", "terrainGroups", "triggers", "editor"})
-        if (j.contains(s) && j[s].is_object()) d.data_[s] = j[s];
-    for (const char* s : {"added", "meshes"})
-        if (j.contains(s))
+    for (const auto& [s, kind, engine] : kSections)
+        if (kind == Section::Kind::Keyed) {
+            if (j.contains(s) && j[s].is_object()) d.data_[s] = j[s];
+        } else if (j.contains(s)) {
             for (const auto& r : j[s]) d.data_[s][std::to_string(r.at("uid").get<int32_t>())] = r;
+        }
     return d;
 }
 
