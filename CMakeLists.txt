@@ -23,15 +23,17 @@ if(OU_EDITOR_TESTS)
   include(GoogleTest)
 endif()
 
-# src/edit: editor data model (no UI). src/editor: the editor application (Dear ImGui). Each owns its CMakeLists.txt.
-foreach(dir src/edit src/editor)
+# src/edit: editor data model (no UI). src/editor: the editor application (Dear ImGui). src/launcher: ou-editor-launcher
+# (Qt). Each owns its CMakeLists.txt.
+foreach(dir src/edit src/editor src/launcher)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${dir}/CMakeLists.txt")
     add_subdirectory(${dir})
   endif()
 endforeach()
 
-# `cmake --install`: ou-editor (src/editor), the engine's ou-game and tools (its own install rules), and the manual
-# (docs/README.md is its index) under share/doc/OpenUnderworldEditor. tools/package.sh makes the tarball from it.
+# `cmake --install`: ou-editor (src/editor), ou-editor-launcher (src/launcher, with Qt), the engine's ou-game and tools
+# (its own install rules), and the manual (docs/README.md is its index) under share/doc/OpenUnderworldEditor.
+# tools/package.sh makes the tarball from it.
 include(GNUInstallDirs)
 install(FILES README.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
 install(DIRECTORY docs/ DESTINATION ${CMAKE_INSTALL_DOCDIR}/manual FILES_MATCHING PATTERN "*.md" PATTERN audit EXCLUDE)
@@ -39,15 +41,22 @@ install(FILES packaging/ou-editor.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/a
 install(FILES ${OU_ENGINE_DIR}/packaging/openunderworld.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
   RENAME ou-editor.svg)
 if(OU_EDITOR_TESTS)
-  # The installed tree works: both programs and the manual are there, the installed ou-editor starts (--version) and
-  # the installed ou-game knows --project. Stripped, into the build tree (nothing outside it is touched).
+  # The installed tree works: the programs and the manual are there, the installed ou-editor starts (--version), the
+  # launcher (when built) too, and the installed ou-game knows --project. Stripped, into the build tree (nothing outside
+  # it is touched).
+  set(_launcher "")
+  if(TARGET ou-editor-launcher)
+    set(_launcher bin/ou-editor-launcher)
+  endif()
   add_test(NAME editor_install_smoke COMMAND sh -c [=[
     rm -rf "$1" && cmake --install "$0" --prefix "$1" --strip >/dev/null || exit 1
     for f in bin/ou-editor bin/ou-game share/doc/OpenUnderworldEditor/README.md share/doc/OpenUnderworldEditor/manual/README.md \
-             share/doc/OpenUnderworldEditor/manual/shortcuts.md; do
+             share/doc/OpenUnderworldEditor/manual/shortcuts.md share/doc/OpenUnderworldEditor/manual/launcher.md $2; do
       [ -e "$1/$f" ] || { echo "not installed: $f"; exit 1; }
     done
     [ ! -e "$1/share/doc/OpenUnderworldEditor/manual/audit" ] || { echo "internal audit notes installed"; exit 1; }
-    "$1/bin/ou-editor" --version && "$1/bin/ou-game" --help 2>&1 | grep -q -- '--project DIR']=] ${CMAKE_BINARY_DIR} ${CMAKE_BINARY_DIR}/install-smoke)
+    [ -z "$2" ] || QT_QPA_PLATFORM=offscreen "$1/$2" --version || exit 1
+    "$1/bin/ou-editor" --version && "$1/bin/ou-game" --help 2>&1 | grep -q -- '--project DIR']=] ${CMAKE_BINARY_DIR} ${CMAKE_BINARY_DIR}/install-smoke
+    "${_launcher}")
   set_tests_properties(editor_install_smoke PROPERTIES TIMEOUT 300)
 endif()
