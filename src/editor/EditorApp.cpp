@@ -21,6 +21,7 @@
 #include "editor/Progress.hpp"
 #include "editor/SearchEverywhere.hpp"
 #include "editor/Themes.hpp"
+#include "editor/UiImage.hpp"
 #include "editor/TestModule.hpp"
 
 namespace ou::editor {
@@ -134,6 +135,7 @@ bool EditorApp::start(app::HostContext& host) {
 
 bool EditorApp::initBackends() {
     const render::NativeUi ui = ctx_.host->renderer->nativeUi();
+    UiImage::backendStarted(); // preview images of the old backend (and their sets) are gone
     if (ui.api == render::NativeUi::Api::Vulkan) {
         backend_ = Backend::Vulkan;
         ImGui_ImplSDL3_InitForVulkan(ctx_.host->window);

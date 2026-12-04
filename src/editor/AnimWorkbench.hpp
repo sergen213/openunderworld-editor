@@ -1,5 +1,6 @@
 // The Animation panel's model (docs/animation.md): the subject (Lara, an enemy, a script object with an anim set), its
-// clips (edit::AnimSubject), the timeline, the off-screen preview (Renderer::renderPreview of the CPU-skinned model)
+// clips (edit::AnimSubject), the timeline, the off-screen preview (Renderer::renderPreviewUi of the CPU-skinned model,
+// shown from the GPU)
 // or the pose on the selected script object's own meshes in the viewport (Edit mode; restored after), and Lara's live
 // animation state with a per-tick transition log while the world ticks. Inspection only: clips are not editable (the
 // engine has no override path for animation data). Test steps drive it (EditorTestAnim.cpp).
@@ -73,7 +74,8 @@ public:
     static constexpr uint64_t kPreviewSlot = 0xA41; // Renderer::renderPreviewKept slot of the preview
     std::vector<glm::mat4> bones; // the current pose's model-space bone matrices
     uint64_t renders = 0;         // previews rendered (tests)
-    uint64_t lastPreviewHash = 0; // FNV-1a of the last preview's pixels (tests)
+    // FNV-1a of the preview's current pixels (tests; reads the image back, waiting for the GPU); 0 = none
+    uint64_t previewHash(EditorContext& ctx) const;
     size_t posedMeshes = 0;       // viewport meshes posed now (tests)
     uint64_t instancePoses = 0;   // viewport pose uploads (tests)
 
@@ -102,7 +104,6 @@ private:
     UiImage image_;
     std::string previewKey_, instanceKey_;
     double sincePreview_ = 0; // seconds since the last preview while playing
-    bool pipelined_ = false;  // the last preview was pipelined (Renderer::renderPreviewKept): its image is one call behind
     // The viewport pose in force: scene version, uid and the meshes it changed.
     uint64_t instanceScene_ = 0;
     int32_t instanceUid_ = 0;

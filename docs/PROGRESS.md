@@ -34,15 +34,13 @@ Persistent log of the editor work (brief rule 26). Newest first within each sect
 
 ## Open items (2026-12-03, after Milestone 8)
 
-1. Vulkan: the Animation panel preview runs at ~20 fps because Dear ImGui's Vulkan backend waits for the queue on every
-   texture update; fix by showing the preview's GPU image directly instead of uploading a copy.
-2. Memory: one editor running a scenario peaks at 2.5-2.9 GB (the game: 1.63 GB) because scenarios reload Worlds
+1. Memory: one editor running a scenario peaks at 2.5-2.9 GB (the game: 1.63 GB) because scenarios reload Worlds
    (open-level, Play / Stop); the editor's GUI ctest therefore runs with `-j1` on a 30 GB machine.
-3. `tools/package.sh` has not been run end to end (only the install smoke test).
-4. Event graph state is not part of game saves; Keep Simulation Changes covers placements only (not joint states).
-5. Inspection-only areas: animation, sound data and object collision are inspection only (the
+2. `tools/package.sh` has not been run end to end (only the install smoke test).
+3. Event graph state is not part of game saves; Keep Simulation Changes covers placements only (not joint states).
+4. Inspection-only areas: animation, sound data and object collision are inspection only (the
    engine has no override path for them); per-unit load / unload is not offered (the World streams around Lara).
-6. Paste lands at the camera pivot; align / distribute use object origins, not bounds.
+5. Paste lands at the camera pivot; align / distribute use object origins, not bounds.
 
 ## Log
 
@@ -143,3 +141,10 @@ Open items when work resumes:
 * Shipping: `cmake --install` (ou-editor, ou-game, the manual), `tools/package.sh` (tarball + sha256),
   `ou-editor --version`, `--project`, `--list-commands` → docs/shortcuts.md (checked by ctest), docs/README.md manual.
 
+### Animation preview from the GPU (open item 1 closed)
+
+* The Animation panel and the Asset Inspector show the renderer's own preview image (engine `renderPreviewUi`: drawn on
+  the GPU and sampled by the UI pass, no readback, no Dear ImGui texture upload; `readPreview` for the tests).
+  `anim_preview_perf` (Lara's clip playing, 1920x1080 private KWin, vsync): Vulkan 52.7 ms → 16.9 ms (19.1 → 60.0 fps),
+  OpenGL 16.7 ms before and after; its budget is now 25 ms, and it checks the image follows the clip, also after two
+  renderer swaps with the preview open. Thumbnails and level previews still read back (they update rarely).

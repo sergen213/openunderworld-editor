@@ -18,6 +18,7 @@
 #include "physics/Physics.hpp"
 #include "render/Camera.hpp"
 #include "scene/Assets.hpp"
+#include "editor/UiImage.hpp"
 
 namespace ou::render {
 class Renderer;
@@ -30,6 +31,7 @@ struct EditorContext;
 class Inspector {
 public:
     static constexpr int kPreviewMax = 768, kTextureMax = 2048;
+    static constexpr uint64_t kPreviewSlot = 0x15EC7; // Renderer::renderPreviewUi slot of the preview
     Inspector();
     ~Inspector(); // the Dear ImGui context must still exist
     Inspector(const Inspector&) = delete;
@@ -71,7 +73,7 @@ public:
         ImU32 color;
     };
     std::vector<Line> overlayLines() const;
-    size_t previewLit = 0;     // pixels of the last preview unlike its corner pixel
+    size_t previewLit(EditorContext& ctx) const; // pixels of the preview unlike its corner pixel (tests; reads it back)
     size_t lastOverlayLines = 0;
     uint64_t previews = 0;     // renderPreview calls
     size_t uvTriangles = 0;    // triangles the UVs tab drew last
@@ -102,7 +104,7 @@ private:
 
     scene::SceneData part_; // what the preview draws (the shown meshes)
     int partMesh_ = -2;
-    ImTextureData* preview_ = nullptr;
+    UiImage preview_;
     ImTextureData* texView_ = nullptr;
     struct Rendered {
         float yaw, pitch, distance;
@@ -113,7 +115,6 @@ private:
     };
     std::optional<Rendered> rendered_;
     double lastRender_ = 0;
-    int previewSize_ = 0;
     std::vector<uint8_t> pixels_; // decoded mip
     int pixelsTexture_ = -1, pixelsMip_ = -1, uploadedChannels_ = -1;
     uint32_t pixelsW_ = 0, pixelsH_ = 0;

@@ -70,11 +70,15 @@ const char* formatName(scene::PixelFormat f) {
 
 } // namespace
 
-Inspector::Inspector() : preview_(makeTexture(kPreviewMax, kPreviewMax)), texView_(makeTexture(kTextureMax, kTextureMax)) {}
+Inspector::Inspector() : texView_(makeTexture(kTextureMax, kTextureMax)) {}
 
-Inspector::~Inspector() {
-    dropTexture(preview_);
-    dropTexture(texView_);
+Inspector::~Inspector() { dropTexture(texView_); }
+
+size_t Inspector::previewLit(EditorContext& ctx) const {
+    const render::Image img = ctx.host->renderer->readPreview(kPreviewSlot);
+    size_t lit = 0;
+    for (size_t i = 0; i + 2 < img.rgb.size(); i += 3) lit += std::memcmp(&img.rgb[i], img.rgb.data(), 3) != 0;
+    return lit;
 }
 
 std::string Inspector::open(EditorContext& ctx, const Asset& a) {
@@ -279,36 +283,21 @@ void Inspector::drawPreview(EditorContext& ctx, ImVec2 size) {
     if (ImGui::IsItemHovered() && io.MouseWheel != 0) view.distance *= std::pow(0.9f, io.MouseWheel);
     const Rendered want{view.yaw, view.pitch, view.distance, view.target, view.albedo, view.mesh, side};
     const double now = ImGui::GetTime();
-    if ((!rendered_ || *rendered_ != want) && (!active || now - lastRender_ > 0.05) && !part->meshes.empty()) {
+    if ((!rendered_ || *rendered_ != want || preview_.empty()) && (!active || now - lastRender_ > 0.05) && !part->meshes.empty()) {
         render::FrameOptions look;
         if (view.albedo) look.debugView = render::DebugView::Albedo;
-        // kept on the GPU between orbits (Renderer::renderPreviewKept; another asset's layout replaces it)
-        const render::Image img = ctx.host->renderer->renderPreviewKept(0x15EC7, *part, camera(), side, side, look);
+        // kept on the GPU between orbits and shown from there (another asset's layout replaces it)
+        preview_.render(*ctx.host->renderer, kPreviewSlot, *part, camera(), side, side, look);
         rendered_ = want, lastRender_ = now, ++previews;
-        if (img.width == side && img.height == side) {
-            previewLit = 0;
-            for (int y = 0; y < side; ++y)
-                for (int x = 0; x < side; ++x) {
-                    const uint8_t* s = &img.rgb[(size_t(y) * size_t(side) + size_t(x)) * 3];
-                    uint8_t* d = static_cast<uint8_t*>(preview_->GetPixelsAt(x, y));
-                    d[0] = s[0], d[1] = s[1], d[2] = s[2], d[3] = 255;
-                    previewLit += std::memcmp(s, img.rgb.data(), 3) != 0;
-                }
-            upload(preview_, side, side);
-            previewSize_ = side;
-        } else {
-            previewSize_ = 0;
-        }
     }
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 p1(p0.x + float(side), p0.y + float(side));
-    if (previewSize_) {
-        const float u = float(previewSize_) / kPreviewMax;
-        dl->AddImage(preview_->GetTexRef(), p0, p1, ImVec2(0, 0), ImVec2(u, u));
+    if (!preview_.empty()) {
+        dl->AddImage(preview_.ref(), p0, p1);
     } else {
         dl->AddRectFilled(p0, p1, IM_COL32(30, 30, 30, 255));
         dl->AddText(ImVec2(p0.x + 8, p0.y + 8), IM_COL32(200, 200, 200, 255),
-                    part->meshes.empty() ? "nothing to draw" : "the renderer made no preview (Renderer::renderPreview unsupported)");
+                    part->meshes.empty() ? "nothing to draw" : "the renderer made no preview (Renderer::renderPreviewUi unsupported)");
     }
     const render::Camera c = camera();
     const glm::mat4 vp = c.projection(1.0f) * c.view();

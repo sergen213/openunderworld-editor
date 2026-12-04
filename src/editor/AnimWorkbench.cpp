@@ -54,9 +54,9 @@ std::string AnimWorkbench::select(EditorContext& ctx, const Subject& s) {
     subject_ = s;
     data_ = std::move(d);
     posed_ = data_->model;
-    // renderPreviewKept keeps the part's textures on the GPU: only those a submesh draws (Lara's outfit DRM holds 100,
+    // The preview slot keeps the part's textures on the GPU: only those a submesh draws (Lara's outfit DRM holds 100,
     // her body uses a third of them). A new subject sends its meshes and textures once; a pose only its vertices.
-    ctx.host->renderer->releasePreview(kPreviewSlot);
+    image_.release(*ctx.host->renderer, kPreviewSlot);
     std::set<uint32_t> used;
     for (const auto& m : posed_.meshes)
         for (const auto& sm : m.submeshes) used.insert(sm.textureId);
@@ -138,11 +138,9 @@ void AnimWorkbench::renderPreview(EditorContext& ctx, const std::vector<anim::Lo
     char key[256];
     std::snprintf(key, sizeof key, "%s|%d|%.5f|%d|%.3f|%.3f|%.3f|%s|%llu", subject_->label.c_str(), clipIndex, time, int(inPlace), orbitYaw,
                   orbitPitch, zoom, ctx.host->rendererName.c_str(), (unsigned long long)ctx.host->sceneVersion);
-    // Stopped after pipelined previews: one waiting render more, so the image shows the pose it stopped at.
-    if ((key == previewKey_ && !(pipelined_ && !playing)) || posed_.meshes.empty()) return;
-    // Playing: at most the clips' own 30 Hz, pipelined (the renderer returns the previous call's image, no GPU wait).
+    if ((key == previewKey_ && !image_.empty()) || posed_.meshes.empty()) return;
+    // Playing: at most the clips' own 30 Hz.
     if (playing && (sincePreview_ += ImGui::GetIO().DeltaTime) < 1.0 / 30) return;
-    pipelined_ = playing;
     sincePreview_ = 0;
     previewKey_ = key;
     if (!local.empty()) edit::skinModel(*data_, local, posed_);
@@ -152,11 +150,14 @@ void AnimWorkbench::renderPreview(EditorContext& ctx, const std::vector<anim::Lo
     const float d = radius_ / std::sin(glm::radians(camera_.verticalFovDeg) * 0.5f) * 1.05f / std::max(zoom, 0.05f);
     camera_.position = centre_ - camera_.forward() * d;
     camera_.nearZ = std::max(1.0f, d * 0.01f), camera_.farZ = d + 4 * radius_; // root motion off: room for the swing
-    const render::Image img = ctx.host->renderer->renderPreviewKept(kPreviewSlot, posed_, camera_, kPreviewSize, kPreviewSize, render::FrameOptions{}, pipelined_);
-    if (img.width <= 0) return;
-    image_.set(img);
-    lastPreviewHash = fnv(img.rgb);
+    // drawn on the GPU and shown from there (Renderer::renderPreviewUi): no readback, no texture upload
+    if (!image_.render(*ctx.host->renderer, kPreviewSlot, posed_, camera_, kPreviewSize, kPreviewSize, render::FrameOptions{})) return;
     ++renders;
+}
+
+uint64_t AnimWorkbench::previewHash(EditorContext& ctx) const {
+    const render::Image img = ctx.host->renderer->readPreview(kPreviewSlot);
+    return img.rgb.empty() ? 0 : fnv(img.rgb);
 }
 
 void AnimWorkbench::poseInstance(EditorContext& ctx, const std::vector<anim::LocalTransform>&) {

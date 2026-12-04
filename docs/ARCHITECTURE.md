@@ -236,7 +236,8 @@ has `tests/project_play/make_project.json` author and save a ballcourt project (
 object), then runs the same lever script through `ou-game` without it, `ou-game --project` and `ou-editor --project`'s
 Play: the project must change the stateHash and the standalone game must match the editor tick for tick. Budgets:
 `idle_budget` (core panels open, frame time and the frustum-culled collision overlay) and `anim_preview_perf` (a clip
-playing in the Animation preview) assert `frameMs.sinceMark`. Packaging: `editor_install_smoke` installs the build into
+playing in the Animation preview, which the UI pass samples from the GPU: `UiImage`, engine `renderPreviewUi`) assert
+`frameMs.sinceMark`. Packaging: `editor_install_smoke` installs the build into
 the build tree and runs the installed `ou-editor --version`; `editor_version`; `editor_shortcuts_doc` requires
 docs/shortcuts.md to equal `ou-editor --list-commands`.
 

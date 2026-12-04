@@ -34,7 +34,7 @@ static std::optional<std::string> animStep(EditorContext& c, const std::string& 
     if (d == "anim-clip") return a.selectClip(s.value("name", ""));
     if (d == "anim-time") return a.playing = false, a.setTime(s.value("seconds", 0.0)), std::string();
     if (d == "anim-play") return a.playing = s.value("on", true), std::string();
-    if (d == "anim-mark") return g_mark = a.lastPreviewHash, std::string();
+    if (d == "anim-mark") return g_mark = a.previewHash(c), std::string();
     if (d == "anim-set") {
         a.loop = s.value("loop", a.loop), a.inPlace = s.value("inPlace", a.inPlace), a.onInstance = s.value("onInstance", a.onInstance);
         a.speed = s.value("speed", a.speed), a.orbitYaw = s.value("orbitYaw", a.orbitYaw), a.zoom = s.value("zoom", a.zoom);
@@ -57,7 +57,7 @@ static std::optional<nlohmann::json> animProbe(EditorContext& c, const std::stri
     if (n == "anim.live.layers") return w.laraAnim().layers();
     if (n == "anim.live.clip") return w.player().state().clip;
     if (n == "anim.renders") return a.renders;
-    if (n == "anim.previewChanged") return a.lastPreviewHash != g_mark;
+    if (n == "anim.previewChanged") return a.previewHash(c) != g_mark;
     if (n == "anim.posedMeshes") return a.posedMeshes;
     if (n == "anim.instancePoses") return a.instancePoses;
     if (n == "anim.whyNot") return a.instanceWhyNot(c);

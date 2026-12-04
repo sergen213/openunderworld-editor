@@ -258,7 +258,7 @@ static std::optional<nlohmann::json> contentProbe(EditorContext& ctx, const std:
         if (f == "issues.unused") return in.totalIssues.unused;
         if (f == "issues.badIndices") return in.totalIssues.badIndices;
         if (f == "previews") return in.previews;
-        if (f == "preview.lit") return in.previewLit;
+        if (f == "preview.lit") return in.previewLit(ctx);
         if (f == "overlayLines") return in.lastOverlayLines;
         if (f == "uvTriangles") return in.uvTriangles;
         if (f == "texture.id") return in.texture < 0 ? nlohmann::json(nullptr) : nlohmann::json(in.scene.textures[size_t(in.texture)].id);
