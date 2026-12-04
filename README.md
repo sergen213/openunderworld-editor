@@ -1,7 +1,7 @@
 # OpenUnderworld Editor
 
 An Unreal-inspired level and game editor for Tomb Raider: Underworld, built on the
-[OpenUnderworld](../openunderworld) engine: the same World, renderer (OpenGL / Vulkan with ray tracing), Jolt physics,
+[OpenUnderworld](https://github.com/sergen213/openunderworld) engine: the same World, renderer (OpenGL / Vulkan with ray tracing), Jolt physics,
 water and ambient-occlusion systems the game uses, with Dear ImGui (docking) on top through the engine's own SDL3 window
 and graphics API.
 
@@ -10,7 +10,7 @@ The engine is the `engine` submodule (pinned commit). The game and the editor ar
 ## Build
 
 ```sh
-git clone --recurse-submodules <url> openunderworld-editor
+git clone --recurse-submodules https://github.com/sergen213/openunderworld-editor.git openunderworld-editor
 cmake -S openunderworld-editor -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 ninja -C build ou-editor
 ```
@@ -34,11 +34,22 @@ world back as it was at Play. Layout and preferences live in `$XDG_CONFIG_HOME/o
 overrides and event graphs; saves record it). `ou-editor --version` prints the version, `ou-editor --list-commands` the
 keyboard shortcut reference (docs/shortcuts.md).
 
+## Download
+
+[Releases](https://github.com/sergen213/openunderworld-editor/releases) carry an AppImage and a tarball of the same
+bundle (`ou-editor`, the engine's `ou-game` / `ou-launcher` and tools), each with a `.sha256`. They need x86_64 Linux
+with glibc 2.39 or newer (Ubuntu 24.04, Debian 13, Fedora 40 or newer), an OpenGL 4.6 / Vulkan 1.3 driver and your
+own copy of Tomb Raider: Underworld. `./OpenUnderworldEditor-*.AppImage --game-dir DIR` starts the editor;
+`./OpenUnderworldEditor-*.AppImage game ...` (or `launcher`, `viewer`, ...) runs an engine program; from the tarball
+run `./AppRun` the same way.
+
 ## Install and package
 
 `cmake --install build --prefix PREFIX` installs `ou-editor`, the engine's `ou-game` and tools, and the manual
 (`share/doc/OpenUnderworldEditor`). `tools/package.sh [OUT_DIR]` builds a Release tree and packs it as
-`OpenUnderworldEditor-<version>-x86_64.tar.gz` with a `.sha256` (host libraries; nothing is published).
+`OpenUnderworldEditor-<version>-x86_64.tar.gz` with a `.sha256` (host libraries). Release bundles come from
+`packaging/appimage/build-in-container.sh [OUT_DIR]`: the engine's Ubuntu 24.04 build image, an AppImage plus the same
+tree as a tarball.
 
 `ou-editor --self-test tests/editor/smoke.json ...` (alias `--editor-test`; `ou-game --editor --self-test ...` too) runs
 a scripted editor session with checks (exit 0 pass, 1 fail, 2 malformed, 77 no display); ctest runs every

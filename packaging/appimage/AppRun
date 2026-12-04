@@ -1,0 +1,17 @@
+#!/bin/sh
+# OpenUnderworld Editor AppImage entry point.
+#   OpenUnderworldEditor.AppImage [ou-editor options]   -> ou-editor
+#   OpenUnderworldEditor.AppImage <tool> [options]      -> ou-<tool>  (game launcher viewer movie audio import asset text sign)
+HERE="$(dirname "$(readlink -f "$0")")"
+case "$1" in
+  game|launcher|viewer|movie|audio|import|asset|text|sign)
+    tool="ou-$1"; shift
+    exec "$HERE/usr/bin/$tool" "$@" ;;
+  editor)
+    shift ;;
+  tools|--tools)
+    echo "usage: ${ARGV0:-OpenUnderworldEditor.AppImage} [editor] [ou-editor options]"
+    echo "       ${ARGV0:-OpenUnderworldEditor.AppImage} game|launcher|viewer|movie|audio|import|asset|text|sign [options]"
+    exit 0 ;;
+esac
+exec "$HERE/usr/bin/ou-editor" "$@"

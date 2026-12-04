@@ -35,6 +35,9 @@ endforeach()
 include(GNUInstallDirs)
 install(FILES README.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
 install(DIRECTORY docs/ DESTINATION ${CMAKE_INSTALL_DOCDIR}/manual FILES_MATCHING PATTERN "*.md" PATTERN audit EXCLUDE)
+install(FILES packaging/ou-editor.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES ${OU_ENGINE_DIR}/packaging/openunderworld.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
+  RENAME ou-editor.svg)
 if(OU_EDITOR_TESTS)
   # The installed tree works: both programs and the manual are there, the installed ou-editor starts (--version) and
   # the installed ou-game knows --project. Stripped, into the build tree (nothing outside it is touched).
