@@ -162,12 +162,13 @@ void Thumbnails::worker(std::stop_token st, const cdc::BigfileSet* bf) {
         Job j;
         {
             std::unique_lock l(m_);
-            if (!cv_.wait(l, st, [&] { return !jobs_.empty(); })) return;
+            if (!cv_.wait(l, st, [&] { return !jobs_.empty() && waitingScenes_ < kMaxWaitingScenes; })) return;
             j = std::move(jobs_.front());
             jobs_.pop_front();
         }
         Result r = work(*bf, j);
         std::scoped_lock l(m_);
+        waitingScenes_ += r.scene.has_value();
         results_.push_back(std::move(r));
     }
 }
@@ -249,12 +250,14 @@ void Thumbnails::update(EditorContext& ctx, int budget) {
         std::scoped_lock l(m_);
         ready.swap(results_);
     }
+    size_t drawn = 0; // scenes leaving the queue: the worker may decode as many again
     std::vector<Result> later;
     for (auto& r : ready) {
         if (r.scene && budget-- <= 0) { // renderPreview blocks: a few per frame
             later.push_back(std::move(r));
             continue;
         }
+        drawn += r.scene.has_value();
         const auto px = finish(ctx, r);
         requested_.erase(r.key);
         if (px.empty()) {
@@ -265,10 +268,9 @@ void Thumbnails::update(EditorContext& ctx, int budget) {
         store(r.key, px);
         if (ctx.project) writeCache(ctx.project->dir() / ".cache" / "thumbnails" / (r.key + ".rgba"), px);
     }
-    if (!later.empty()) {
-        std::scoped_lock l(m_);
-        for (auto& r : later) results_.push_back(std::move(r));
-    }
+    std::scoped_lock l(m_);
+    for (auto& r : later) results_.push_back(std::move(r));
+    if (drawn) waitingScenes_ -= drawn, cv_.notify_one();
 }
 
 std::vector<uint8_t> Thumbnails::make(EditorContext& ctx, const Asset& a, std::string& error) {

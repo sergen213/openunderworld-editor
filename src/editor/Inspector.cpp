@@ -282,7 +282,8 @@ void Inspector::drawPreview(EditorContext& ctx, ImVec2 size) {
     if ((!rendered_ || *rendered_ != want) && (!active || now - lastRender_ > 0.05) && !part->meshes.empty()) {
         render::FrameOptions look;
         if (view.albedo) look.debugView = render::DebugView::Albedo;
-        const render::Image img = ctx.host->renderer->renderPreview(*part, camera(), side, side, look);
+        // kept on the GPU between orbits (Renderer::renderPreviewKept; another asset's layout replaces it)
+        const render::Image img = ctx.host->renderer->renderPreviewKept(0x15EC7, *part, camera(), side, side, look);
         rendered_ = want, lastRender_ = now, ++previews;
         if (img.width == side && img.height == side) {
             previewLit = 0;

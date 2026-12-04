@@ -70,6 +70,7 @@ public:
     const UiImage& image() const { return image_; }
     const render::Camera& camera() const { return camera_; }
     static constexpr int kPreviewSize = 512;
+    static constexpr uint64_t kPreviewSlot = 0xA41; // Renderer::renderPreviewKept slot of the preview
     std::vector<glm::mat4> bones; // the current pose's model-space bone matrices
     uint64_t renders = 0;         // previews rendered (tests)
     uint64_t lastPreviewHash = 0; // FNV-1a of the last preview's pixels (tests)
@@ -101,6 +102,7 @@ private:
     UiImage image_;
     std::string previewKey_, instanceKey_;
     double sincePreview_ = 0; // seconds since the last preview while playing
+    bool pipelined_ = false;  // the last preview was pipelined (Renderer::renderPreviewKept): its image is one call behind
     // The viewport pose in force: scene version, uid and the meshes it changed.
     uint64_t instanceScene_ = 0;
     int32_t instanceUid_ = 0;

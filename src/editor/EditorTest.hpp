@@ -38,7 +38,8 @@
 //     probes runtime.events / runtime.eventKinds / runtime.samples / runtime.calls / runtime.tracing (RuntimeLog),
 //     player.state / player.clip / player.health, gameCamera.mode / gameCamera.distance, physics.bodies / physics.active,
 //     enemies.alive, enemies (uids).
-//     {"do": "mark"},                                       ticks.sinceMark and scene.sinceMark (scene uploads) count from here
+//     {"do": "mark"},                                       ticks.sinceMark and scene.sinceMark (scene uploads) count from here;
+//                                                           frameMs.sinceMark: mean wall ms per editor frame since it
 //     {"do": "screenshot", "path": "out.ppm"},
 //   Rendering (EditorTestRender.cpp; the Rendering panel's and the View Mode menu's functions):
 //     {"do": "graphics", "set": {"--rt": "full", "--shafts": "default", ...}, "renderer": "opengl|vulkan|other"} (either key),
