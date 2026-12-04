@@ -300,7 +300,7 @@ std::string importLevelFile(EditorContext& ctx, const std::string& path) {
 }
 
 void levelsPanel(EditorContext& ctx) {
-    auto& L = level(ctx);
+    auto& L = level(ctx, true);
     L.palette.poll();
     if (ImGui::Checkbox("Measure", &L.measuring)) L.measurePoints.clear();
     ImGui::SetItemTooltip("Click points in the viewport: distance, rise, run and slope per segment; three points: the angle.");
@@ -406,7 +406,7 @@ void registerLevelCommands(CommandRegistry& r) {
 
 std::optional<std::string> levelsTestStep(EditorContext& ctx, const std::string& d, const json& s) {
     const auto res = [](const std::string& why) { return std::optional(why); };
-    auto& L = level(ctx);
+    auto& L = level(ctx, true);
     if (d == "measure") { // {"on"?, "clear"?, "point"? [world]}
         if (s.contains("on")) L.measuring = s["on"], L.measurePoints.clear();
         if (s.value("clear", false)) L.measurePoints.clear();
@@ -433,7 +433,7 @@ std::optional<std::string> levelsTestStep(EditorContext& ctx, const std::string&
 }
 
 std::optional<json> levelsTestProbe(EditorContext& ctx, const std::string& n) {
-    auto& L = level(ctx);
+    auto& L = level(ctx, true);
     if (n == "measure.points") return L.measurePoints.size();
     if (n == "measure.on") return L.measuring;
     if (n.starts_with("measure.")) {

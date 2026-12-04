@@ -67,7 +67,7 @@ struct LevelServices {
     std::optional<HandleDrag> drag;
     size_t handleLines = 0; // handles drawn last frame (tests)
 };
-LevelServices& level(EditorContext& ctx); // made on first use; the palette scan starts then
+LevelServices& level(EditorContext& ctx, bool scan = false); // made on first use; `scan`: the palette is needed (its scan starts)
 
 // A trigger volume / plane intro of a loaded unit as the editor edits it.
 struct TriggerRow {

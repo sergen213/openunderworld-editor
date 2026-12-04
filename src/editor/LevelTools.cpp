@@ -16,9 +16,10 @@
 
 namespace ou::editor {
 
-LevelServices& level(EditorContext& ctx) {
+LevelServices& level(EditorContext& ctx, bool scan) {
     if (!ctx.levelTools) ctx.levelTools = std::make_shared<LevelServices>();
-    if (ctx.host && ctx.host->bigfile && !ctx.levelTools->palette.started()) // the scan, once per install (cached)
+    // the scan (once per install, cached) starts with the first user of the palette, not with the viewport's tools
+    if (scan && ctx.host && ctx.host->bigfile && !ctx.levelTools->palette.started())
         ctx.levelTools->palette.start(*ctx.host->bigfile, Preferences::configDir() / "palette-cache.json");
     return *ctx.levelTools;
 }
@@ -163,7 +164,7 @@ std::optional<glm::vec3> placementPoint(EditorContext& ctx, glm::vec2 logical) {
 
 std::string placeObject(EditorContext& ctx, uint16_t objectId, glm::vec3 world, float yaw) {
     if (std::string why = ctx.editBlocked(); !why.empty()) return why;
-    auto& L = level(ctx);
+    auto& L = level(ctx, true);
     L.palette.poll();
     const edit::PlaceType* t = L.palette.find(objectId);
     if (!t) return L.palette.ready() ? "object " + std::to_string(objectId) + " is placed by no unit" : "the palette scan has not reached this type yet";
@@ -315,7 +316,7 @@ void triggerDetails(EditorContext& ctx, const edit::Instance& in, const std::str
 
 namespace {
 const edit::PlaceType* typeByName(EditorContext& ctx, const nlohmann::json& s) {
-    auto& L = level(ctx);
+    auto& L = level(ctx, true);
     L.palette.poll();
     if (s.contains("objectId")) return L.palette.find(s["objectId"].get<uint16_t>());
     if (s.contains("category")) { // the first type of that category placeable in the current unit ("mode": "blank" | "copy" narrows)
@@ -358,7 +359,7 @@ std::string pushMouse(EditorContext& ctx, glm::vec2 to, int button) { // button:
 
 std::optional<std::string> levelTestStep(EditorContext& ctx, const std::string& d, const nlohmann::json& s) {
     if (d == "palette-wait") {
-        level(ctx).palette.wait();
+        level(ctx, true).palette.wait();
         return std::string();
     }
     if (d == "palette-place" || d == "palette-arm") { // {"name" | "objectId", "at": [fx, fy] | "position": [x, y, z] (world)}
@@ -407,7 +408,7 @@ std::optional<std::string> levelTestStep(EditorContext& ctx, const std::string& 
 
 std::optional<nlohmann::json> levelTestProbe(EditorContext& ctx, const std::string& n) {
     if (n.starts_with("palette.")) {
-        auto& L = level(ctx);
+        auto& L = level(ctx, true);
         L.palette.poll();
         const std::string f = n.substr(8);
         if (f == "ready") return L.palette.ready();

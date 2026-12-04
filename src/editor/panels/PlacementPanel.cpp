@@ -23,7 +23,7 @@ public:
             ImGui::TextDisabled("No world.");
             return ImGui::End();
         }
-        auto& L = level(ctx);
+        auto& L = level(ctx, true);
         L.palette.poll();
         if (!L.palette.ready())
             ImGui::ProgressBar(L.palette.unitsTotal() ? float(L.palette.unitsDone()) / float(L.palette.unitsTotal()) : 0, {-1, 0},

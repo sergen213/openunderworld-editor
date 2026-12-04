@@ -458,7 +458,7 @@ std::optional<std::string> organizeTestStep(EditorContext& ctx, const std::strin
         return res("");
     }
     if (d == "replace") {
-        auto& L = level(ctx);
+        auto& L = level(ctx, true);
         L.palette.wait();
         const edit::PlaceType* t = s.contains("name") ? nullptr : L.palette.find(s.at("objectId").get<uint16_t>());
         if (s.contains("name"))
