@@ -46,7 +46,7 @@ public:
             ImGui::BeginDisabled(unit_.empty());
             if (ImGui::Button("Open unit")) ctx.openLevel(unit_);
             ImGui::EndDisabled();
-            ImGui::SetItemTooltip("Loads pc-w\\<unit>.drm at its player start (the log says why when it cannot).");
+            ImGui::SetItemTooltip("%s", unit_.empty() ? "Type a unit name first." : "Loads pc-w\\<unit>.drm at its player start (the log says why when it cannot).");
         }
         ImGui::End();
     }

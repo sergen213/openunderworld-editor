@@ -6,6 +6,7 @@
 #include <imgui_stdlib.h>
 
 #include "editor/EditorContext.hpp"
+#include "editor/Themes.hpp"
 #include "editor/Widgets.hpp"
 
 namespace ou::editor {
@@ -62,9 +63,9 @@ public:
             while (clip.Step())
                 for (int i = clip.DisplayStart; i < clip.DisplayEnd; ++i) {
                     const LogLine& l = *shown[size_t(i)];
-                    const ImVec4 c = l.severity == Severity::Error     ? ImVec4(1, 0.42f, 0.4f, 1)
-                                     : l.severity == Severity::Warning ? ImVec4(1, 0.8f, 0.35f, 1)
-                                                                       : ImVec4(0.85f, 0.85f, 0.85f, 1);
+                    const ImVec4 c = l.severity == Severity::Error     ? themeColour(Tone::Error)
+                                     : l.severity == Severity::Warning ? themeColour(Tone::Warning)
+                                                                       : ImGui::GetStyleColorVec4(ImGuiCol_Text);
                     ImGui::TextColored(c, "%s", l.text.c_str());
                 }
             if (autoScroll_ && ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 20) ImGui::SetScrollHereY(1);

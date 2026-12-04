@@ -8,6 +8,7 @@
 
 #include "editor/EditorContext.hpp"
 #include "editor/Materials.hpp"
+#include "editor/Themes.hpp"
 #include "editor/Widgets.hpp"
 #include "scene/Assets.hpp"
 
@@ -116,11 +117,11 @@ private:
         ImGui::BeginDisabled(!s.translated);
         if (ImGui::Button("Compile check")) validateShader(ctx, hash, skin);
         ImGui::EndDisabled();
-        ImGui::SetItemTooltip("Compiles the translation for OpenGL 4.5 and Vulkan 1.3 (libshaderc) and shows the diagnostics");
+        ImGui::SetItemTooltip("%s", !s.translated ? "No GLSL translation for this shader." : "Compiles the translation for OpenGL 4.5 and Vulkan 1.3 (libshaderc) and shows the diagnostics");
         if (s.validation) {
             ImGui::SameLine();
-            if (s.validation->empty()) ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1), "both compile");
-            else ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), "errors");
+            if (s.validation->empty()) ImGui::TextColored(themeColour(Tone::Success), "both compile");
+            else ImGui::TextColored(themeColour(Tone::Error), "errors");
             if (!s.validation->empty()) ImGui::TextWrapped("%s", s.validation->c_str());
         }
         if (ImGui::BeginTabBar("src")) {

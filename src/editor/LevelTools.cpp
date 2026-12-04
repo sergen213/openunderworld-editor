@@ -272,27 +272,35 @@ void triggerDetails(EditorContext& ctx, const edit::Instance& in, const std::str
     if (!row || !ImGui::CollapsingHeader("Trigger shape", ImGuiTreeNodeFlags_DefaultOpen)) return;
     const std::string why = !blocked.empty() ? blocked : ctx.edits && ctx.edits->locked(in.key) ? in.key.local() + " is locked" : "";
     ImGui::BeginDisabled(!why.empty());
+    const auto tip = [&] {
+        if (!why.empty()) ImGui::SetItemTooltip("%s", why.c_str());
+    };
     formats::TriggerShape s = row->shape;
     bool changed = false;
     if (row->plane) {
         ImGui::TextUnformatted("Plane (crossing the local XZ rectangle)");
         float hx[2] = {s.half[0], s.half[2]};
         ImGui::DragFloat2("Half size X / Z", hx, 2, 1, 1e6f, "%.1f");
+        tip();
         if (ImGui::IsItemDeactivatedAfterEdit()) s.half[0] = hx[0], s.half[2] = hx[1], changed = true;
         if (ImGui::Checkbox("One-sided (local +Y crossings only)", &s.oneSided)) changed = true;
+        tip();
     } else {
         int type = s.type == 2 ? 1 : 0;
         if (ImGui::Combo("Shape", &type, "Box\0Sphere\0")) {
             s.type = uint8_t(type + 1), changed = true;
             if (s.type == 2 && s.radius <= 0) s.radius = std::max({s.half[0], s.half[1], s.half[2], 100.0f});
         }
+        tip();
         if (s.type == 1) {
             float h[3] = {s.half[0], s.half[1], s.half[2]};
             ImGui::DragFloat3("Half extents", h, 2, 1, 1e6f, "%.1f");
+            tip();
             if (ImGui::IsItemDeactivatedAfterEdit()) s.half = {h[0], h[1], h[2]}, changed = true;
         } else {
             float r = s.radius;
             ImGui::DragFloat("Radius", &r, 2, 1, 1e6f, "%.1f");
+            tip();
             if (ImGui::IsItemDeactivatedAfterEdit()) s.radius = r, changed = true;
         }
     }
@@ -302,6 +310,7 @@ void triggerDetails(EditorContext& ctx, const edit::Instance& in, const std::str
         ImGui::BeginDisabled(!row->overridden);
         if (ImGui::SmallButton("Reset to the data's shape"))
             if (const std::string e = setTriggerShape(ctx, *row, std::nullopt); !e.empty()) ctx.notify.warn(e);
+        ImGui::SetItemTooltip("%s", !why.empty() ? why.c_str() : !row->overridden ? "The shape is not overridden." : "Restores the shape from the level data.");
         ImGui::EndDisabled();
         ImGui::SameLine();
         ImGui::TextDisabled(row->overridden ? "overridden" : "the data's own");

@@ -168,7 +168,8 @@ public:
             applyBrightness(ctx, ctx.render.startupBrightness);
         }
         ImGui::EndDisabled();
-        tip("The graphics this run started with (its --config / flags). The editor keeps its settings in its preferences, never in --config.");
+        tip(!startup ? "No launch settings recorded."
+                     : "The graphics this run started with (its --config / flags). The editor keeps its settings in its preferences, never in --config.");
         if (changed_) report(ctx, applyGraphics(ctx, g_));
         ImGui::End();
     }

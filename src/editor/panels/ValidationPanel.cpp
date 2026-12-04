@@ -6,6 +6,7 @@
 #include <imgui.h>
 
 #include "editor/EditorContext.hpp"
+#include "editor/Themes.hpp"
 #include "editor/LevelValidation.hpp"
 #include "editor/Widgets.hpp"
 
@@ -26,7 +27,7 @@ public:
         ImGui::SameLine();
         if (!ctx.validatedFrame) ImGui::TextDisabled("not run yet");
         else ImGui::TextDisabled("as of frame %llu%s", (unsigned long long)ctx.validatedFrame, ctx.project ? "" : " (no project: level checks only)");
-        if (ctx.validatedFrame && v.empty()) ImGui::TextColored({0.5f, 0.9f, 0.5f, 1}, "No problems found.");
+        if (ctx.validatedFrame && v.empty()) ImGui::TextColored(themeColour(Tone::Success), "No problems found.");
         if (!v.empty() && ImGui::BeginTable("##issues", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY)) {
             ImGui::TableSetupColumn("Level", ImGuiTableColumnFlags_WidthFixed, 60), ImGui::TableSetupColumn("Check", ImGuiTableColumnFlags_WidthFixed, 130);
             ImGui::TableSetupColumn("Problem"), ImGui::TableSetupScrollFreeze(0, 1), ImGui::TableHeadersRow();
@@ -43,7 +44,7 @@ public:
                 ImGui::EndDisabled();
                 if (selectable) ImGui::SetItemTooltip("Click: select %s/%s", is.key->unit.c_str(), is.key->local().c_str());
                 else ImGui::SetItemTooltip("No loaded instance to select for this problem.");
-                ImGui::TableNextColumn(), ImGui::TextColored(error ? ImVec4(1, 0.42f, 0.4f, 1) : ImVec4(1, 0.8f, 0.35f, 1), "%s", is.check.c_str());
+                ImGui::TableNextColumn(), ImGui::TextColored(themeColour(error ? Tone::Error : Tone::Warning), "%s", is.check.c_str());
                 ImGui::TableNextColumn(), ImGui::TextWrapped("%s", is.text.c_str());
                 ImGui::PopID();
             }

@@ -12,6 +12,7 @@
 #include "edit/Graphs.hpp"
 #include "editor/EditorContext.hpp"
 #include "editor/ScriptWiring.hpp"
+#include "editor/Themes.hpp"
 #include "editor/Widgets.hpp"
 #include "editor/panels/NodeCanvas.hpp"
 
@@ -134,7 +135,7 @@ private:
         try {
             g = edit::loadGraph(*ctx.project, unit_);
         } catch (const std::exception& e) {
-            ImGui::TextColored({1, 0.4f, 0.4f, 1}, "%s", e.what());
+            ImGui::TextColored(themeColour(Tone::Error), "%s", e.what());
             return;
         }
         const std::string blocked = ctx.editBlocked();
@@ -152,10 +153,10 @@ private:
         ImGui::BeginDisabled(!blocked.empty() || (!selected_ && !selectedLink_));
         if (ImGui::Button("Delete")) deleteSelected(apply);
         ImGui::EndDisabled();
-        if (!blocked.empty()) ImGui::SetItemTooltip("%s", blocked.c_str());
+        ImGui::SetItemTooltip("%s", !blocked.empty() ? blocked.c_str() : !selected_ && !selectedLink_ ? "Select a node or link first." : "Deletes the selected node or link.");
         if (ctx.mode != Mode::Edit) {
             ImGui::SameLine();
-            ImGui::TextColored({0.5f, 1, 0.6f, 1}, "running: session tick %llu", (unsigned long long)ctx.graphRuntime.sessionTicks());
+            ImGui::TextColored(themeColour(Tone::Success), "running: session tick %llu", (unsigned long long)ctx.graphRuntime.sessionTicks());
         }
         const float side = 320;
         ImGui::BeginChild("##canvasArea", {std::max(100.0f, ImGui::GetContentRegionAvail().x - side), 0});
@@ -328,6 +329,10 @@ private:
             });
         };
         for (const auto& p : s->params) {
+            const auto tip = [&] {
+                if (!blocked.empty()) ImGui::SetItemTooltip("%s", blocked.c_str());
+                else if (!p.help.empty()) ImGui::SetItemTooltip("%s", p.help.c_str());
+            };
             ImGui::PushID(p.name.c_str());
             const json cur = n->params[p.name];
             const std::string key = std::to_string(nid) + "/" + p.name;
@@ -337,6 +342,7 @@ private:
             case gg::ParamKind::Bool: {
                 bool b = cur.get<bool>();
                 if (ImGui::Checkbox(p.label.c_str(), &b)) setParam(p, b);
+                tip();
                 break;
             }
             case gg::ParamKind::Choice: {
@@ -346,12 +352,14 @@ private:
                         if (ImGui::Selectable(o.c_str(), o == c)) setParam(p, o);
                     ImGui::EndCombo();
                 }
+                tip();
                 break;
             }
             case gg::ParamKind::Int: case gg::ParamKind::Uid: {
                 int v = int(buffer_.get<int64_t>());
                 ImGui::SetNextItemWidth(p.kind == gg::ParamKind::Uid ? 110 : -120);
                 if (ImGui::InputInt(p.label.c_str(), &v)) buffer_ = v;
+                tip();
                 commitNow = ImGui::IsItemDeactivatedAfterEdit();
                 if (ImGui::IsItemActive()) activeParam_ = key;
                 if (p.kind == gg::ParamKind::Uid) {
@@ -359,6 +367,7 @@ private:
                     ImGui::SameLine();
                     ImGui::BeginDisabled(!k || k->kind != edit::Kind::Intro);
                     if (ImGui::SmallButton("From selection")) setParam(p, k->id);
+                    ImGui::SetItemTooltip("%s", !blocked.empty() ? blocked.c_str() : !k || k->kind != edit::Kind::Intro ? "Select a placed object (intro) first." : "Uses the selected object's id.");
                     ImGui::EndDisabled();
                     ImGui::TextDisabled("  %s", paramText(ctx, p, cur).c_str());
                 }
@@ -368,6 +377,7 @@ private:
                 double v = buffer_.get<double>();
                 ImGui::SetNextItemWidth(-120);
                 if (ImGui::InputDouble(p.label.c_str(), &v, 0, 0, "%.3f")) buffer_ = v;
+                tip();
                 commitNow = ImGui::IsItemDeactivatedAfterEdit();
                 if (ImGui::IsItemActive()) activeParam_ = key;
                 break;
@@ -376,6 +386,7 @@ private:
                 std::string t = buffer_.get<std::string>();
                 ImGui::SetNextItemWidth(-120);
                 if (ImGui::InputText(p.label.c_str(), &t)) buffer_ = t;
+                tip();
                 commitNow = ImGui::IsItemDeactivatedAfterEdit();
                 if (ImGui::IsItemActive()) activeParam_ = key;
                 break;
@@ -384,12 +395,12 @@ private:
                 float v[3] = {buffer_[0].get<float>(), buffer_[1].get<float>(), buffer_[2].get<float>()};
                 ImGui::SetNextItemWidth(-120);
                 if (ImGui::InputFloat3(p.label.c_str(), v)) buffer_ = json::array({v[0], v[1], v[2]});
+                tip();
                 commitNow = ImGui::IsItemDeactivatedAfterEdit();
                 if (ImGui::IsItemActive()) activeParam_ = key;
                 break;
             }
             }
-            if (!p.help.empty()) ImGui::SetItemTooltip("%s", p.help.c_str());
             if (commitNow) {
                 activeParam_.clear();
                 if (buffer_ != cur) setParam(p, buffer_);
@@ -403,7 +414,7 @@ private:
                     if (x.id == nid) return x.comment = comment, std::string();
                 return std::string("no such node");
             });
-        ImGui::SetItemTooltip("Enter applies");
+        ImGui::SetItemTooltip("%s", !blocked.empty() ? blocked.c_str() : "Enter applies");
         if (ImGui::Button("Delete node")) deleteSelected(apply);
         ImGui::EndDisabled();
         if (!blocked.empty()) ImGui::SetItemTooltip("%s", blocked.c_str());

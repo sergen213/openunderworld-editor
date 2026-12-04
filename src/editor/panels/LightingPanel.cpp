@@ -35,7 +35,8 @@ public:
         ImGui::BeginDisabled(s.disabled.empty() && !s.solo);
         if (ImGui::Button("Clear preview")) clearLightPreview(ctx);
         ImGui::EndDisabled();
-        ImGui::SetItemTooltip("Turn every light the preview switched off back on (the preview is editor-only, never saved)");
+        ImGui::SetItemTooltip("%s", s.disabled.empty() && !s.solo ? "No light is switched off or solo."
+                                                                   : "Turn every light the preview switched off back on (the preview is editor-only, never saved)");
         ImGui::SetNextItemWidth(-1);
         ImGui::InputTextWithHint("##filter", "Filter lights", filter_, sizeof filter_);
 
@@ -99,6 +100,7 @@ private:
 
     // One field: edited in a local copy while its control is active, written as one undoable edit on release.
     void apply(EditorContext& ctx, const edit::Key& k, const char* field, nlohmann::json v) {
+        if (!blocked_.empty()) ImGui::SetItemTooltip("%s", blocked_.c_str()); // why the field is disabled
         if (!ImGui::IsItemDeactivatedAfterEdit()) return;
         if (const auto why = setLightField(ctx, k, field, std::move(v)); !why.empty()) ctx.notify.error(why);
     }
@@ -107,6 +109,7 @@ private:
         const scene::Light& l = r.light;
         if (key_ != r.key || !ImGui::IsAnyItemActive()) key_ = r.key, edit_ = l;
         const std::string blocked = ctx.editBlocked();
+        blocked_ = blocked;
         ImGui::Text("%s/%s  (%s%s)", r.key.unit.c_str(), r.key.local().c_str(), l.type == 1 ? "spot" : "point", l.shadow ? ", shadow slot" : "");
         vec3RowText("Position", r.world);
         ImGui::BeginDisabled(!blocked.empty());
@@ -121,7 +124,7 @@ private:
         ImGui::DragFloat("Radius", &edit_.radius, 1, 0, 1e5f, "%.1f");
         apply(ctx, r.key, "radius", edit_.radius);
         if (ImGui::Checkbox("Lit", &edit_.lit)) (void)setLightField(ctx, r.key, "lit", edit_.lit);
-        ImGui::SetItemTooltip("The record's lit flag: off = the light never lights anything (saved in the project)");
+        ImGui::SetItemTooltip("%s", !blocked.empty() ? blocked.c_str() : "The record's lit flag: off = the light never lights anything (saved in the project)");
         if (l.type == 1) {
             float outer = edit_.coneOuter * kDeg, inner = edit_.coneInner * kDeg;
             if (ImGui::DragFloat("Outer cone", &outer, 0.2f, 0, 179, "%.1f deg")) edit_.coneOuter = outer / kDeg;
@@ -161,6 +164,7 @@ private:
     char filter_[128] = {};
     edit::Key key_;
     scene::Light edit_;
+    std::string blocked_; // ctx.editBlocked() for this frame's detail fields
     uint64_t scrolledTo_ = 0;
 };
 

@@ -11,6 +11,7 @@
 #include "editor/Content.hpp"
 #include "editor/EditorContext.hpp"
 #include "editor/ImportExport.hpp"
+#include "editor/Themes.hpp"
 #include "editor/Widgets.hpp"
 
 namespace ou::editor {
@@ -53,6 +54,7 @@ private:
             if (const std::string why = importFile(ctx, file_, frame_, name_); !why.empty()) ctx.notify.error("import: " + why);
             else ctx.notify.info("imported " + importState(ctx).last->file);
         }
+        ImGui::SetItemTooltip("%s", file_.empty() ? "Enter a file path first." : "Imports the file into the project's assets.");
         ImGui::EndDisabled();
         ImGui::SetNextItemWidth(120);
         ImGui::InputFloat("Game units per file unit", &frame_.scale, 0, 0, "%.3g");
@@ -100,7 +102,7 @@ private:
             }
             ImGui::TableNextColumn();
             const bool changed = st.changed.contains(k);
-            if (changed) ImGui::TextColored(ImVec4(1, 0.7f, 0.3f, 1), "changed");
+            if (changed) ImGui::TextColored(themeColour(Tone::Warning), "changed");
             else ImGui::TextDisabled("%.12s", e.sha256.c_str());
             ImGui::TableNextColumn();
             if (!e.history.empty()) {
@@ -136,12 +138,19 @@ private:
         for (const auto& [k, e] : r.entries)
             if (e.kind == "model") models.push_back(k);
             else if (e.kind == "texture") textures.push_back(k);
-        ImGui::BeginDisabled(models.empty() || textures.empty());
+        const char* noAssets = models.empty() ? "Import a model first." : textures.empty() ? "Import a texture first." : nullptr;
+        const auto tip = [&] {
+            if (noAssets) ImGui::SetItemTooltip("%s", noAssets);
+        };
+        ImGui::BeginDisabled(noAssets);
         ImGui::SetNextItemWidth(200);
         combo("##rmodel", models, model_);
+        tip();
         ImGui::SameLine(), ImGui::SetNextItemWidth(80), ImGui::InputInt("submesh", &submesh_), submesh_ = std::max(submesh_, 0);
+        tip();
         ImGui::SameLine(), ImGui::SetNextItemWidth(200);
         combo("##rtex", textures, texture_);
+        tip();
         ImGui::SameLine();
         if (ImGui::Button("Retexture")) try {
                 edit::retexture(r, model_, size_t(submesh_), texture_);
@@ -150,7 +159,7 @@ private:
                 ctx.notify.error(std::string("retexture: ") + e.what());
             }
         ImGui::EndDisabled();
-        if (models.empty() || textures.empty()) ImGui::SetItemTooltip("import a model and a texture first");
+        ImGui::SetItemTooltip("%s", noAssets ? noAssets : "The model's submesh takes this texture (re-enter its units to see it).");
     }
 
     static void combo(const char* id, const std::vector<std::string>& items, std::string& value) {

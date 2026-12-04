@@ -11,6 +11,7 @@
 
 #include "app/game/EditorHooks.hpp"
 #include "editor/EditorContext.hpp"
+#include "editor/Themes.hpp"
 
 namespace ou::editor {
 
@@ -39,7 +40,7 @@ public:
         if (ImGui::InputTextWithHint("##obj", "object name (pc-w\\<name>.drm)", &name_, ImGuiInputTextFlags_EnterReturnsTrue)) error_ = f.select(ctx, name_);
         ImGui::SameLine();
         counts(ctx);
-        if (!error_.empty()) ImGui::TextColored(ImVec4(1, .5f, .4f, 1), "%s", error_.c_str());
+        if (!error_.empty()) ImGui::TextColored(themeColour(Tone::Error), "%s", error_.c_str());
         if (!f.original) {
             ImGui::TextDisabled("Select an object instance with effects (waterfalls, glares, bugs, weapons ...) and press From selection.");
             return ImGui::End();
@@ -49,17 +50,20 @@ public:
                     f.object.c_str(), o.particles.size(), o.glows.size(), o.ribbons.size(), o.bolts.size(), o.lights.size(), o.fades.size(),
                     o.events.size(), f.birthRecords());
         const bool edit = ctx.mode == Mode::Edit;
+        const char* notEdit = "Previews run in Edit mode; in Play / Simulate the world runs the effects.";
         ImGui::BeginDisabled(!edit);
         if (ImGui::Button(f.previewing ? "Restart birth effects" : "Preview birth effects")) error_ = f.preview(ctx);
+        ImGui::SetItemTooltip("%s", !edit ? notEdit : "Starts the object's birth effects (with the tweaks) at the selection or the camera pivot.");
         ImGui::SameLine();
         ImGui::BeginDisabled(!f.previewing);
         if (ImGui::Button("Stop preview")) f.stopPreview(ctx);
+        ImGui::SetItemTooltip("%s", !edit ? notEdit : !f.previewing ? "No preview is running." : "Stops the preview.");
         ImGui::EndDisabled();
         ImGui::EndDisabled();
-        if (!edit) ImGui::SetItemTooltip("Previews run in Edit mode; in Play / Simulate the world runs the effects.");
         ImGui::SameLine();
         ImGui::BeginDisabled(!f.tweaked);
         if (ImGui::Button("Reset tweaks")) f.resetTweaks();
+        ImGui::SetItemTooltip("%s", f.tweaked ? "Back to the decoded definitions." : "Nothing is tweaked.");
         ImGui::EndDisabled();
         ImGui::SameLine();
         ImGui::TextDisabled("(?)");
@@ -101,6 +105,7 @@ private:
             ImGui::SameLine();
             ImGui::BeginDisabled(ctx.mode != Mode::Edit);
             if (ImGui::SmallButton("Preview")) error_ = f.preview(ctx, int(i));
+            ImGui::SetItemTooltip("%s", ctx.mode != Mode::Edit ? "Previews run in Edit mode." : "Previews this definition alone.");
             ImGui::EndDisabled();
             if (open) {
                 bool t = false;

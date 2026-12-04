@@ -11,6 +11,7 @@
 
 #include "editor/EditorContext.hpp"
 #include "editor/LevelTools.hpp"
+#include "editor/Themes.hpp"
 #include "editor/Widgets.hpp"
 
 namespace ou::editor {
@@ -98,7 +99,7 @@ private:
         if (const size_t n = ctx.selection.keys().size(); n > 1) ImGui::SameLine(), ImGui::TextDisabled("%zu selected (primary shown; Transform edits all)", n);
         ImGui::TextDisabled("%s/%s | %s%s%s", in.key.unit.c_str(), in.key.local().c_str(), edit::categoryName(in.category),
                             in.typeName.empty() ? "" : " | ", in.typeName.c_str());
-        if (meta.value("locked", false)) ImGui::TextColored({1, 0.8f, 0.35f, 1}, "Locked: unlock it (Outliner) to edit.");
+        if (meta.value("locked", false)) ImGui::TextColored(themeColour(Tone::Warning), "Locked: unlock it (Outliner) to edit.");
         transform(ctx, in, blocked);
         if (in.key.kind == edit::Kind::Intro) object(ctx, in, blocked);
         if (in.key.kind == edit::Kind::Intro) triggerDetails(ctx, in, blocked); // LevelTools.cpp: trigger volumes / planes only
@@ -129,22 +130,21 @@ private:
         ImGui::BeginDisabled(!why.empty());
         if (ImGui::BeginTable("##transform", 4, ImGuiTableFlags_SizingStretchSame)) {
             ImGui::TableSetupColumn("##l", ImGuiTableColumnFlags_WidthFixed, 96);
-            component(ctx, movable, "Position", 0, 1.0f, 1.0f, active);
+            component(ctx, movable, "Position", 0, 1.0f, 1.0f, active, why);
             if (!anyLight) {
-                component(ctx, movable, "Rotation (deg)", 1, glm::degrees(1.0f), 0.25f, active);
-                component(ctx, movable, "Scale", 2, 1.0f, 0.005f, active);
+                component(ctx, movable, "Rotation (deg)", 1, glm::degrees(1.0f), 0.25f, active, why);
+                component(ctx, movable, "Scale", 2, 1.0f, 0.005f, active, why);
             }
             ImGui::EndTable();
         }
         ImGui::EndDisabled();
-        tipBlocked(why);
         if (lightsOnly) ImGui::TextDisabled("Lights have a position only.");
         else if (anyLight) ImGui::TextDisabled("Rotation / scale hidden: lights are in the selection.");
         ImGui::TextDisabled("World: %.1f  %.1f  %.1f (unit offset added)", in.world[3][0], in.world[3][1], in.world[3][2]);
     }
 
     // One row: X Y Z drags of field `f` (0 position, 1 rotation, 2 scale) shown x `show`; mixed values read "(mixed)".
-    void component(EditorContext& ctx, std::vector<Values*>& vs, const char* label, int f, float show, float speed, bool& active) {
+    void component(EditorContext& ctx, std::vector<Values*>& vs, const char* label, int f, float show, float speed, bool& active, const std::string& why) {
         ImGui::TableNextRow();
         ImGui::TableNextColumn(), ImGui::TextUnformatted(label);
         static constexpr const char* kAxis[] = {"##x", "##y", "##z"};
@@ -156,6 +156,7 @@ private:
             const bool mixed = std::ranges::any_of(vs, [&](Values* v) { return std::abs(field(*v->transform)[a] * show - value) > 1e-4f; });
             ImGui::SetNextItemWidth(-FLT_MIN);
             const bool changed = ImGui::DragFloat(kAxis[a], &value, speed, 0, 0, mixed ? "(mixed)" : f == 2 ? "%.3f" : "%.2f");
+            tipBlocked(why);
             if (ImGui::IsItemActivated()) mergeKey_ = ++drags_;
             active |= ImGui::IsItemActive();
             ImGui::PopID();
@@ -227,8 +228,10 @@ private:
         formats::LightValues& l = *lightEdit_;
         ImGui::BeginDisabled(!why.empty());
         ImGui::ColorEdit3("Colour x intensity", l.color.data(), ImGuiColorEditFlags_HDR | ImGuiColorEditFlags_Float);
+        tipBlocked(why);
         if (ImGui::IsItemDeactivatedAfterEdit()) ctx.report(ctx.edits->setProperty(v.key, "values/color", l.color));
         ImGui::DragFloat("Radius", &l.radius, 5, 0, 1e6f, "%.0f");
+        tipBlocked(why);
         if (ImGui::IsItemDeactivatedAfterEdit()) ctx.report(ctx.edits->setProperty(v.key, "values/radius", l.radius));
         if (ImGui::Checkbox("Lit", &l.lit)) ctx.report(ctx.edits->setProperty(v.key, "values/lit", l.lit));
         ImGui::EndDisabled();
@@ -245,6 +248,7 @@ private:
             if (metaKey_ != in.key || metaRevision_ != ctx.historyRevision) metaText_[field] = meta.value(field, ""); // follow undo / redo
             std::string& s = metaText_[field];
             ImGui::InputText(label, &s);
+            tipBlocked(blocked);
             if (ImGui::IsItemDeactivatedAfterEdit())
                 ctx.report(ctx.edits->setMeta(ctx.selection.keys(), field, s.empty() ? nlohmann::json() : nlohmann::json(s)));
         };
@@ -254,6 +258,7 @@ private:
         metaKey_ = in.key, metaRevision_ = ctx.historyRevision;
         bool hidden = meta.value("hidden", false), locked = meta.value("locked", false);
         if (ImGui::Checkbox("Hidden in the editor", &hidden)) ctx.report(ctx.edits->setMeta(ctx.selection.keys(), "hidden", hidden ? nlohmann::json(true) : nlohmann::json()));
+        tipBlocked(blocked);
         ImGui::SameLine();
         if (ImGui::Checkbox("Locked", &locked)) ctx.report(ctx.edits->setMeta(ctx.selection.keys(), "locked", locked ? nlohmann::json(true) : nlohmann::json()));
         ImGui::EndDisabled();

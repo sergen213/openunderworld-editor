@@ -45,10 +45,12 @@ public:
                                 !ctx.project->find(unit_)->get("environment", "values").is_null();
         ImGui::BeginDisabled(!blocked.empty() || !overridden);
         if (ImGui::Button("Reset to the unit's own")) report(ctx, setEnvironmentField(ctx, unit_, "", nullptr));
+        ImGui::SetItemTooltip("%s", !blocked.empty() ? blocked.c_str() : !overridden ? "Not overridden: these are the unit's own values." : "Drops the project's override of this unit's render settings.");
         ImGui::EndDisabled();
         ImGui::SameLine(), ImGui::TextDisabled(overridden ? "(overridden)" : "(the game's values)");
         if (unit_ != current) ImGui::TextDisabled("The viewport previews drags for the current unit (%s) only.", current.c_str());
 
+        why_ = blocked;
         ImGui::BeginDisabled(!blocked.empty());
         if (ImGui::CollapsingHeader("Fog", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::ColorEdit3("Colour##fog", edit_.fogColor.data());
@@ -72,6 +74,7 @@ public:
         }
         if (ImGui::CollapsingHeader("Sun", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::BeginDisabled(!env.sun);
+            if (why_.empty() && !env.sun) why_ = "This unit has no sun record.";
             const glm::vec3 to = -glm::vec3(edit_.sunDirection[0], edit_.sunDirection[1], edit_.sunDirection[2]); // toward the sun
             float azEl[2] = {std::atan2(to.y, to.x) * kDeg, std::asin(std::clamp(to.z / std::max(glm::length(to), 1e-6f), -1.0f, 1.0f)) * kDeg};
             if (ImGui::DragFloat2("Azimuth / elevation", azEl, 0.25f, -180, 180, "%.1f deg")) {
@@ -83,6 +86,7 @@ public:
             ImGui::SetItemTooltip("Colour x intensity");
             field(ctx, "sunColor");
             ImGui::EndDisabled();
+            why_ = blocked;
             if (!env.sun) ImGui::TextDisabled("This unit has no sun record.");
         }
         if (ImGui::CollapsingHeader("Sun shadows")) {
@@ -117,6 +121,7 @@ private:
     // After a control: while active its values preview; on release one undoable edit of `pointer` (below "values").
     void field(EditorContext& ctx, const char* pointer) {
         auto& s = ctx.render.lighting;
+        if (!why_.empty()) ImGui::SetItemTooltip("%s", why_.c_str());
         if (ImGui::IsItemActive()) s.preview = edit_, s.previewUnit = unit_, previewing_ = true;
         if (!ImGui::IsItemDeactivatedAfterEdit()) return;
         s.preview.reset(), previewing_ = false;
@@ -127,6 +132,7 @@ private:
     }
 
     std::string unit_;
+    std::string why_; // why the fields are disabled now (their tooltip)
     formats::EnvironmentValues edit_;
     bool previewing_ = false; // s.preview is this panel's drag
 };

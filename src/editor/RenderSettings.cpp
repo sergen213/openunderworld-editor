@@ -258,7 +258,7 @@ void renderShowItems(EditorContext& ctx) {
     ImGui::BeginDisabled(!r.showCollision && !r.showMarkup);
     ImGui::SetNextItemWidth(140);
     changed |= ImGui::SliderFloat("Radius", &r.overlayRadius, 500, 50000, "%.0f", ImGuiSliderFlags_Logarithmic);
-    ImGui::SetItemTooltip("Collision and markup are drawn within this distance of the camera.");
+    ImGui::SetItemTooltip("%s", !r.showCollision && !r.showMarkup ? "Turn on Collision or Markup first." : "Collision and markup are drawn within this distance of the camera.");
     ImGui::EndDisabled();
     if (changed) saveViewPreferences(ctx);
 }

@@ -11,6 +11,7 @@
 #include "edit/MeshInspection.hpp"
 #include "editor/Content.hpp"
 #include "editor/EditorContext.hpp"
+#include "editor/Themes.hpp"
 #include "editor/Widgets.hpp"
 
 namespace ou::editor {
@@ -137,6 +138,7 @@ private:
                         ImGui::BeginDisabled(it == in.scene.textures.end());
                         if (ImGui::SmallButton(("View##t" + std::to_string(k)).c_str()))
                             in.texture = int(it - in.scene.textures.begin()), in.mip = 0, in.tab = "Texture";
+                        ImGui::SetItemTooltip("%s", it == in.scene.textures.end() ? "This asset does not carry that texture." : "Shows the texture in the Texture tab.");
                         ImGui::EndDisabled();
                     }
                 }
@@ -344,8 +346,8 @@ private:
 
     static void validation(Inspector& in) {
         const auto& t = in.totalIssues;
-        if (t.total() == 0) ImGui::TextColored(ImVec4(0.5f, 1, 0.5f, 1), "No problems found.");
-        else ImGui::TextColored(ImVec4(1, 0.8f, 0.4f, 1), "%zu finding(s).", t.total());
+        if (t.total() == 0) ImGui::TextColored(themeColour(Tone::Success), "No problems found.");
+        else ImGui::TextColored(themeColour(Tone::Warning), "%zu finding(s).", t.total());
         if (ImGui::BeginTable("##val", 8, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingFixedFit)) {
             for (const char* c : {"Mesh", "Degenerate", "NaN / inf", "Unused verts", "Bad indices", "Bad normals", "Partial tri", "Bad submesh"})
                 ImGui::TableSetupColumn(c);
@@ -354,7 +356,7 @@ private:
                 ImGui::TableNextRow(), ImGui::TableNextColumn(), ImGui::TextUnformatted(name);
                 for (const size_t v : {g.degenerate, g.nonFinite, g.unused, g.badIndices, g.badNormals, g.partialTriangle, g.badSubmeshes}) {
                     ImGui::TableNextColumn();
-                    if (v) ImGui::TextColored(ImVec4(1, 0.8f, 0.4f, 1), "%zu", v);
+                    if (v) ImGui::TextColored(themeColour(Tone::Warning), "%zu", v);
                     else ImGui::TextDisabled("0");
                 }
             };

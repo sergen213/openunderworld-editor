@@ -9,6 +9,7 @@
 
 #include "editor/Content.hpp"
 #include "editor/EditorContext.hpp"
+#include "editor/Themes.hpp"
 #include "editor/Widgets.hpp"
 
 namespace ou::editor {
@@ -343,7 +344,7 @@ private:
             if (a.kind != AssetKind::Record || a.magic == "CDRM" || a.magic == "DRM") ImGui::TextDisabled("DRM header not read yet...");
             return;
         }
-        if (!s->error.empty()) return ImGui::TextColored(ImVec4(1, 0.5f, 0.4f, 1), "DRM header: %s", s->error.c_str());
+        if (!s->error.empty()) return ImGui::TextColored(themeColour(Tone::Error), "DRM header: %s", s->error.c_str());
         if (ImGui::CollapsingHeader("Sections", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::Text("%zu sections, %s decompressed", s->sections.size(), bytes(s->bytes).c_str());
             for (size_t t = 0; t < s->counts.size(); ++t)

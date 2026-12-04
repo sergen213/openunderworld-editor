@@ -5,6 +5,7 @@
 #include <imgui_stdlib.h>
 
 #include "editor/EditorApp.hpp"
+#include "editor/Themes.hpp"
 
 namespace ou::editor {
 namespace {
@@ -61,13 +62,14 @@ void EditorApp::drawProjectUi() {
                     if (ImGui::Selectable(r.c_str(), r == dialogDir_)) dialogDir_ = r;
             }
             const std::string problem = creating ? newProjectProblem(dialogDir_, ctx_.gameDir) : openProjectProblem(dialogDir_);
-            if (!problem.empty()) ImGui::TextColored({1, 0.8f, 0.35f, 1}, "%s", problem.c_str());
-            if (!dialogError_.empty()) ImGui::TextColored({1, 0.42f, 0.4f, 1}, "%s", dialogError_.c_str());
+            if (!problem.empty()) ImGui::TextColored(themeColour(Tone::Warning), "%s", problem.c_str());
+            if (!dialogError_.empty()) ImGui::TextColored(themeColour(Tone::Error), "%s", dialogError_.c_str());
             ImGui::BeginDisabled(!problem.empty());
             if (ImGui::Button(creating ? "Create" : "Open")) {
                 dialogError_ = creating ? ctx_.newProject(dialogDir_, dialogName_) : ctx_.openProject(dialogDir_);
                 if (dialogError_.empty()) ImGui::CloseCurrentPopup(), ctx_.projectDialog = D::None;
             }
+            if (!problem.empty()) ImGui::SetItemTooltip("%s", problem.c_str());
             ImGui::EndDisabled();
             ImGui::SameLine();
             if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup(), ctx_.projectDialog = D::None;

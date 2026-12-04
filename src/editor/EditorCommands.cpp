@@ -69,9 +69,10 @@ void EditorApp::registerCommands() {
                return c.mode == Mode::Edit ? "" : "Stop Play / Simulate first.";
            },
            [](EditorContext& c) { c.confirmDiscard("closing it", [](EditorContext& x) { x.closeProject(); }); }});
-    r.add({"file.exit", "Exit", "File", ImGuiKey_None, "", {}, [](EditorContext& c) { c.confirmDiscard("exiting", [](EditorContext& x) { x.host->quit(); }); }});
+    r.add({"file.exit", "Exit", "File", ImGuiKey_None, "Quits the editor (asks first when the project has unsaved changes).", {},
+           [](EditorContext& c) { c.confirmDiscard("exiting", [](EditorContext& x) { x.host->quit(); }); }});
     // Edit
-    r.add({"edit.clear-selection", "Clear Selection", "Edit", ImGuiKey_None, "",
+    r.add({"edit.clear-selection", "Clear Selection", "Edit", ImGuiKey_None, "Deselects every instance.",
            [](EditorContext& c) { return c.selection.empty() ? "Nothing is selected." : ""; }, [](EditorContext& c) { c.selection.clear(); }});
     r.add({"edit.focus-selection", "Focus Selection", "Edit", ImGuiKey_F, "Moves the editor camera to look at the selection.",
            [](EditorContext& c) -> std::string {
@@ -244,7 +245,8 @@ void EditorApp::registerCommands() {
            [](EditorContext& c) { c.commands.openPalette(); }});
     r.add({"tools.metrics", "UI Metrics", "Tools", ImGuiKey_None, "Dear ImGui's metrics and debugger window.", {},
            [](EditorContext& c) { c.showMetrics = !c.showMetrics; }, [](EditorContext& c) { return c.showMetrics; }});
-    r.add({"help.about", "About OpenUnderworld Editor", "Help", ImGuiKey_None, "", {}, [](EditorContext& c) { c.showAbout = true; }});
+    r.add({"help.about", "About OpenUnderworld Editor", "Help", ImGuiKey_None, "The editor's version, renderer and licences.", {},
+           [](EditorContext& c) { c.showAbout = true; }});
 }
 
 } // namespace ou::editor

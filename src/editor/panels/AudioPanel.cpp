@@ -10,6 +10,7 @@
 #include <glm/gtc/type_ptr.hpp>
 
 #include "editor/EditorContext.hpp"
+#include "editor/Themes.hpp"
 
 namespace ou::editor {
 
@@ -81,11 +82,12 @@ private:
         ImGui::SameLine();
         ImGui::BeginDisabled(!a.playing(ctx));
         if (ImGui::Button("Stop")) a.stop(ctx);
+        ImGui::SetItemTooltip("%s", a.playing(ctx) ? "Stops the preview." : "Nothing is playing.");
         ImGui::EndDisabled();
         ImGui::SameLine();
         ImGui::TextDisabled("%s", a.nowPlaying.empty() ? "(silent)" : ("playing " + a.nowPlaying).c_str());
         ImGui::SetItemTooltip("Previews play on the Sfx bus of the editor's mixer (volume and pitch apply on start); the world does not hear them.");
-        if (!error_.empty()) ImGui::TextColored(ImVec4(1, .5f, .4f, 1), "%s", error_.c_str());
+        if (!error_.empty()) ImGui::TextColored(themeColour(Tone::Error), "%s", error_.c_str());
 
         const float half = ImGui::GetContentRegionAvail().x * 0.42f;
         ImGui::BeginChild("##waves", ImVec2(half, 0), ImGuiChildFlags_ResizeX | ImGuiChildFlags_Borders);
@@ -173,17 +175,19 @@ private:
         ImGui::Text("%s marker %zu, id %u%s", m.unit.c_str(), m.index, m.marker.id, m.overridden ? " (overridden)" : "");
         if (ImGui::Button("Focus")) ctx.camera.lookAt(m.world() + glm::vec3(1500, 1500, 900), m.world());
         const bool canEdit = ctx.edits != nullptr;
+        const char* noProject = "Open or create a project: sound emitter edits are project overrides.";
         ImGui::BeginDisabled(!canEdit);
         ImGui::SameLine();
         ImGui::BeginDisabled(!m.overridden);
         if (ImGui::Button("Reset to original")) error_ = a.resetMarker(ctx, row);
+        ImGui::SetItemTooltip("%s", !canEdit ? noProject : !m.overridden ? "This emitter is not overridden." : "Drops the project's override of this emitter.");
         ImGui::EndDisabled();
         glm::vec3 p = m.marker.position;
         const bool moved = ImGui::DragFloat3("Position (unit frame)", glm::value_ptr(p), 5);
         if (ImGui::IsItemActivated()) ++dragSerial_;
         if (moved) error_ = a.editMarker(ctx, row, p, std::nullopt, mergeKey(m, 0xFF));
         ImGui::EndDisabled();
-        if (!canEdit) ImGui::SetItemTooltip("Open or create a project: sound emitter edits are project overrides.");
+        if (!canEdit) ImGui::SetItemTooltip("%s", noProject);
         ImGui::Text("Original %.1f %.1f %.1f", m.original.x, m.original.y, m.original.z);
         for (size_t t = 0; t < m.marker.triggers.size(); ++t) {
             const auto& tr = m.marker.triggers[t];
@@ -196,6 +200,7 @@ private:
                 float r = tr.radius;
                 ImGui::BeginDisabled(!canEdit);
                 const bool changed = ImGui::DragFloat("Radius", &r, 5, 0, 100000, "%.0f");
+                if (!canEdit) ImGui::SetItemTooltip("%s", noProject);
                 if (ImGui::IsItemActivated()) ++dragSerial_;
                 if (changed) error_ = a.editMarker(ctx, row, std::nullopt, std::pair<size_t, float>{t, r}, mergeKey(m, t));
                 ImGui::EndDisabled();
@@ -218,7 +223,7 @@ private:
             }
             ImGui::PopID();
         }
-        if (!error_.empty()) ImGui::TextColored(ImVec4(1, .5f, .4f, 1), "%s", error_.c_str());
+        if (!error_.empty()) ImGui::TextColored(themeColour(Tone::Error), "%s", error_.c_str());
     }
 
     uint64_t dragSerial_ = 0; // bumps when a drag starts: one undo step per drag

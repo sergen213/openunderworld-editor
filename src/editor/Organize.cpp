@@ -231,6 +231,7 @@ bool outlinerFilterBar(EditorContext& ctx) {
             ImGui::SameLine();
             ImGui::BeginDisabled(name.empty());
             if (ImGui::Button("Save")) edit::saveFilter(settings(ctx), name, F), settingsChanged(ctx);
+            ImGui::SetItemTooltip("%s", name.empty() ? "Type a filter name first." : "Saves the current filters under this name (project settings).");
             ImGui::EndDisabled();
             for (const auto& n : edit::filterNames(settings(ctx))) {
                 ImGui::PushID(n.c_str());
@@ -256,11 +257,13 @@ void organizePanel(EditorContext& ctx) {
     };
     if (ImGui::CollapsingHeader("Arrange", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::BeginDisabled(!ctx.project || !ctx.edits);
+        const char* noEdits = !ctx.project ? "Open a project first." : !ctx.edits ? "No level is open for editing." : nullptr;
         if (ImGui::Button("Copy")) run(copySelection(ctx));
-        ImGui::SetItemTooltip("The selected objects as JSON on the clipboard (Ctrl+C): paste into this or another unit / project.");
+        ImGui::SetItemTooltip("%s", noEdits ? noEdits : "The selected objects as JSON on the clipboard (Ctrl+C): paste into this or another unit / project.");
         ImGui::SameLine();
         if (ImGui::Button("Paste")) run(pasteClipboard(ctx));
-        ImGui::SetItemTooltip("New objects from the clipboard in the current unit at the camera pivot (Ctrl+V). Objects that need their own unit's intro data or script paste only there.");
+        ImGui::SetItemTooltip("%s", noEdits ? noEdits
+                                            : "New objects from the clipboard in the current unit at the camera pivot (Ctrl+V). Objects that need their own unit's intro data or script paste only there.");
         ImGui::EndDisabled();
         ImGui::SameLine();
         const edit::PlaceType* t = L.selected ? L.palette.find(*L.selected) : nullptr;
@@ -288,8 +291,10 @@ void organizePanel(EditorContext& ctx) {
         }
         ImGui::SetNextItemWidth(180);
         ImGui::DragFloat3("Rotation +/- deg", &L.random.rotationDeg.x, 1, 0, 180, "%.0f");
+        tip("Randomise's rotation range per axis.");
         ImGui::SetNextItemWidth(180);
         ImGui::DragFloatRange2("Scale", &L.random.scaleMin, &L.random.scaleMax, 0.01f, 0.05f, 20, "%.2f");
+        tip("Randomise's scale factor range.");
         if (ImGui::Button("Randomise")) run(arrangeSelection(ctx, ArrangeOp::Randomise, 0));
         tip("Adds a random rotation within the ranges and multiplies the scale by a random factor (one undo step).");
         ImGui::EndDisabled();
@@ -304,6 +309,7 @@ void organizePanel(EditorContext& ctx) {
             ImGui::SameLine();
             ImGui::BeginDisabled(name.empty());
             if (ImGui::Button("Add")) edit::setLayer(settings(ctx), {name}), settingsChanged(ctx), name.clear();
+            ImGui::SetItemTooltip("%s", name.empty() ? "Type a layer name first." : "Adds the layer (project settings).");
             ImGui::EndDisabled();
             if (ImGui::BeginTable("##layers", 5, ImGuiTableFlags_RowBg)) {
                 for (auto l : edit::layers(settings(ctx), &*ctx.project)) {
@@ -342,9 +348,15 @@ void organizePanel(EditorContext& ctx) {
             ImGui::InputTextWithHint("##tag", "tag", &tag);
             ImGui::BeginDisabled(!blocked.empty() || tag.empty());
             ImGui::SameLine();
+            const auto tagTip = [&](const char* what) {
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                    ImGui::SetTooltip("%s", !blocked.empty() ? blocked.c_str() : tag.empty() ? "Type a tag first." : what);
+            };
             if (ImGui::Button("Tag selection")) run(editTags(ctx, [&](json& t) { if (std::ranges::find(t, json(tag)) == t.end()) t.push_back(tag); }));
+            tagTip("Adds this tag to the selected instances.");
             ImGui::SameLine();
             if (ImGui::Button("Untag")) run(editTags(ctx, [&](json& t) { t.erase(std::remove(t.begin(), t.end(), json(tag)), t.end()); }));
+            tagTip("Removes this tag from the selected instances.");
             ImGui::EndDisabled();
             for (const auto& t : edit::tags(*ctx.project)) {
                 ImGui::PushID(t.c_str());
@@ -365,6 +377,7 @@ void organizePanel(EditorContext& ctx) {
             ImGui::SameLine();
             ImGui::BeginDisabled(name.empty() || ctx.selection.keys().empty());
             if (ImGui::Button("Save selection")) edit::saveSelectionSet(settings(ctx), name, ctx.selection.keys()), settingsChanged(ctx);
+            ImGui::SetItemTooltip("%s", name.empty() ? "Type a set name first." : ctx.selection.keys().empty() ? "Select instances first." : "Saves the selection under this name (project settings).");
             ImGui::EndDisabled();
             for (const auto& n : edit::selectionSetNames(settings(ctx))) {
                 ImGui::PushID(n.c_str());
@@ -401,7 +414,7 @@ void organizePanel(EditorContext& ctx) {
                     ImGui::BeginDisabled(ctx.mode != Mode::Edit);
                     if (ImGui::SmallButton("Open")) ctx.openLevel(p.toUnit);
                     ImGui::EndDisabled();
-                    ImGui::SetItemTooltip("Loads this unit as the current one (its neighbours stream in).");
+                    ImGui::SetItemTooltip("%s", ctx.mode != Mode::Edit ? "Stop Play / Simulate first." : "Loads this unit as the current one (its neighbours stream in).");
                     ImGui::PopID();
                 }
                 ImGui::TreePop();

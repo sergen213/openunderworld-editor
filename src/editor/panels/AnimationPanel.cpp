@@ -11,6 +11,7 @@
 #include <imgui_stdlib.h>
 
 #include "editor/EditorContext.hpp"
+#include "editor/Themes.hpp"
 
 namespace ou::editor {
 
@@ -87,7 +88,7 @@ private:
                 ImGui::SetTooltip("Inspection only: the engine has no override path for animation data (clips are decoded\n"
                                   "from the DRMs; project overrides cover intros, IMF and lights), so clips cannot be edited.");
         }
-        if (!error_.empty()) ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), "%s", error_.c_str());
+        if (!error_.empty()) ImGui::TextColored(themeColour(Tone::Error), "%s", error_.c_str());
     }
 
     void drawClips(AnimWorkbench& a) {

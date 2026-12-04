@@ -346,6 +346,7 @@ void levelsPanel(EditorContext& ctx) {
     ImGui::SeparatorText(u->name.c_str());
     ImGui::BeginDisabled(ctx.mode != Mode::Edit);
     if (ImGui::Button("Open")) ctx.openLevel(u->name);
+    ImGui::SetItemTooltip("%s", ctx.mode != Mode::Edit ? "Stop Play / Simulate first." : "Loads this unit as the current one.");
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::BeginDisabled(u->name != current || !ctx.project || L.preview.has_value());
@@ -353,7 +354,8 @@ void levelsPanel(EditorContext& ctx) {
         if (const std::string why = capturePreview(ctx); !why.empty()) ctx.notify.warn(why);
     ImGui::EndDisabled();
     ImGui::SetItemTooltip("%s", u->name != current ? "Open the unit first: the preview is a viewport capture." : !ctx.project ? "Previews are cached in the project: open one."
-                                                                                                         : "The open unit seen from above, cached in the project (.cache/level-previews).");
+                                : L.preview ? "A preview capture is in progress."
+                                            : "The open unit seen from above, cached in the project (.cache/level-previews).");
     if (ImTextureData* t = previewTexture(ctx, L, u->name)) ImGui::Image(t->GetTexRef(), {float(kPreviewW), float(kPreviewH)});
     else ImGui::TextDisabled("No preview yet.");
     ImGui::Text("Chapter %s%s, %s, %u intros, %u IMF placements, %u lights, %u object types", u->chapter < 0 ? "-" : std::to_string(u->chapter).c_str(),
@@ -372,7 +374,8 @@ void levelsPanel(EditorContext& ctx) {
     if (ImGui::Button("Save as variant"))
         if (const std::string why = saveVariant(ctx, u->name, variant); !why.empty()) ctx.notify.warn(why);
     ImGui::EndDisabled();
-    ImGui::SetItemTooltip("This unit's override set under a name (variants/<name>.ou-level.json): a duplicate of the level to load later.");
+    ImGui::SetItemTooltip("%s", variant.empty() ? "Type a variant name first."
+                                                : "This unit's override set under a name (variants/<name>.ou-level.json): a duplicate of the level to load later.");
     for (const auto& v : edit::variants(*ctx.project, u->name)) {
         ImGui::PushID(v.c_str());
         ImGui::BulletText("%s", v.c_str());

@@ -104,6 +104,7 @@ private:
         ImGui::BeginDisabled(!blocked.empty());
         if (ImGui::Button("Place at camera pivot"))
             if (const std::string why = placeObject(ctx, t->objectId, ctx.camera.pivot()); !why.empty()) ctx.notify.warn(why);
+        if (!blocked.empty()) ImGui::SetItemTooltip("%s", blocked.c_str());
         ImGui::SameLine();
         if (ImGui::Button(L.armed == t->objectId ? "Placing... (click the viewport)" : "Click to place")) L.armed = t->objectId;
         ImGui::EndDisabled();

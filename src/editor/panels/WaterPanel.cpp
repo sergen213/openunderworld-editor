@@ -104,6 +104,7 @@ private:
     }
 
     void apply(EditorContext& ctx, const WaterRow& r, std::string field, nlohmann::json v) {
+        if (!why_.empty()) ImGui::SetItemTooltip("%s", why_.c_str()); // why the field is disabled
         if (!ImGui::IsItemDeactivatedAfterEdit()) return;
         if (const auto why = setWaterField(ctx, r, field, std::move(v)); !why.empty()) ctx.notify.error(why);
     }
@@ -117,6 +118,7 @@ private:
         }
         if (key_ != r.key || !ImGui::IsAnyItemActive()) key_ = r.key, edit_ = *r.values;
         const std::string blocked = ctx.editBlocked();
+        why_ = blocked;
         ImGui::BeginDisabled(!blocked.empty());
         float surface = edit_.depth > 0 ? r.min.z + edit_.depth : r.min.z + 2 * edit_.halfExtents[2];
         if (ImGui::DragFloat("Surface z", &surface, 1, r.min.z + 1, r.min.z + 1e5f, "%.1f")) edit_.depth = std::max(surface - r.min.z, 0.0f);
@@ -126,7 +128,9 @@ private:
         ImGui::SetItemTooltip("The box's half size in its own frame (move and turn it with the gizmo: it is the intro)");
         apply(ctx, r, "halfExtents", edit_.halfExtents);
         if (ImGui::Checkbox("Sea waves", &edit_.waves)) report(ctx, setWaterField(ctx, r, "waves", edit_.waves));
+        if (!blocked.empty()) ImGui::SetItemTooltip("%s", blocked.c_str());
         ImGui::BeginDisabled(!edit_.waves);
+        if (why_.empty() && !edit_.waves) why_ = "Turn on Sea waves first.";
         ImGui::DragFloat("Wave scale", &edit_.waveScale, 0.1f, 0, 1e4f, "%.2f");
         apply(ctx, r, "waveScale", edit_.waveScale);
         for (int i = 0; i < 4; ++i) {
@@ -137,14 +141,17 @@ private:
             apply(ctx, r, "wave/" + std::to_string(i), edit_.wave[size_t(i)]);
         }
         ImGui::EndDisabled();
+        why_ = blocked;
         ImGui::DragFloat("Current strength", &edit_.flowStrength, 0.05f, -1e3f, 1e3f, "%.2f");
         ImGui::SetItemTooltip("Units per 30 Hz frame; needs a source or sink marker (their ids come from the data)");
         apply(ctx, r, "flowStrength", edit_.flowStrength);
         ImGui::DragFloat("Current radius", &edit_.flowRadius, 5, 0, 1e6f, "%.0f");
         apply(ctx, r, "flowRadius", edit_.flowRadius);
         if (ImGui::Checkbox("Current horizontal only", &edit_.flowLevel)) report(ctx, setWaterField(ctx, r, "flowLevel", edit_.flowLevel));
+        if (!blocked.empty()) ImGui::SetItemTooltip("%s", blocked.c_str());
         ImGui::BeginDisabled(!r.overridden);
         if (ImGui::Button("Reset to the data's own")) report(ctx, setWaterField(ctx, r, "", nullptr));
+        ImGui::SetItemTooltip("%s", !blocked.empty() ? blocked.c_str() : !r.overridden ? "Not overridden: these are the data's own values." : "Drops the project's override of this volume.");
         ImGui::EndDisabled();
         ImGui::EndDisabled();
         if (!blocked.empty()) ImGui::TextDisabled("%s", blocked.c_str());
@@ -157,6 +164,7 @@ private:
 
     edit::Key key_;
     formats::WaterValues edit_;
+    std::string why_; // why the detail fields are disabled now (their tooltip)
 };
 
 } // namespace

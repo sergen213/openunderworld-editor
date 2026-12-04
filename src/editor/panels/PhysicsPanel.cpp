@@ -270,6 +270,7 @@ private:
                 ImGui::BeginDisabled(!blocked.empty());
                 if (ImGui::SmallButton("Reset"))
                     if (const auto e = setTerrainGroup(ctx, g.unit, *g.model, nullptr); !e.empty()) ctx.notify.error(e);
+                ImGui::SetItemTooltip("%s", !blocked.empty() ? blocked.c_str() : "Back to the data's own state for this group.");
                 ImGui::EndDisabled();
             }
             ImGui::PopID();

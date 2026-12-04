@@ -7,6 +7,7 @@
 #include <imgui_stdlib.h>
 
 #include "editor/EditorContext.hpp"
+#include "editor/Themes.hpp"
 
 namespace ou::editor {
 namespace {
@@ -25,9 +26,9 @@ public:
             while (clip.Step())
                 for (int i = clip.DisplayStart; i < clip.DisplayEnd; ++i) {
                     const Console::Line& l = lines[size_t(i)];
-                    const ImVec4 c = l.kind == Console::Line::Kind::Error   ? ImVec4(1, 0.42f, 0.4f, 1)
-                                     : l.kind == Console::Line::Kind::Input ? ImVec4(0.55f, 0.75f, 1, 1)
-                                                                            : ImVec4(0.85f, 0.85f, 0.85f, 1);
+                    const ImVec4 c = l.kind == Console::Line::Kind::Error   ? themeColour(Tone::Error)
+                                     : l.kind == Console::Line::Kind::Input ? themeColour(Tone::Info)
+                                                                            : ImGui::GetStyleColorVec4(ImGuiCol_Text);
                     ImGui::TextColored(c, "%s", l.text.c_str());
                 }
             if (lines.size() != shown_) ImGui::SetScrollHereY(1), shown_ = lines.size();
