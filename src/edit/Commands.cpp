@@ -343,9 +343,17 @@ Result Commands::setTransform(std::span<const Key> keys, std::span<const Transfo
     Result r;
     if (keys.size() != transforms.size()) return {false, "one transform per key", {}, {}};
     Builder b{project_, {}};
+    int changed = 0;
     for (size_t i = 0; i < keys.size(); ++i) {
         const Key& k = keys[i];
         const Transform& tr = transforms[i];
+        // which parts change (1 position, 2 rotation, 4 scale), from the first key: one effective unit per call (drags)
+        if (const auto now = i == 0 ? transform(k) : std::nullopt) {
+            const auto differs = [](glm::vec3 a, glm::vec3 b, float eps) { return glm::any(glm::greaterThan(glm::abs(a - b), glm::vec3(eps))); };
+            const bool posed = k.kind != Kind::Light; // lights take only the position
+            changed |= (differs(now->position, tr.position, 1e-3f) ? 1 : 0) | (posed && differs(now->rotation, tr.rotation, 1e-4f) ? 2 : 0) |
+                       (posed && differs(now->scale, tr.scale, 1e-4f) ? 4 : 0);
+        }
         if (locked(k)) {
             b.revert();
             return {false, k.local() + " is locked", {}, {}};
@@ -386,7 +394,9 @@ Result Commands::setTransform(std::span<const Key> keys, std::span<const Transfo
         }
         b.set(k.unit, section, key, std::move(rec));
     }
-    return commit(b, keys.size() == 1 ? "Move " + keys[0].local() : "Move " + std::to_string(keys.size()) + " instances", mergeKey);
+    // The label says what changed: a rotate or scale (whose pivot may also move positions) is not a "Move".
+    const char* verb = (changed & 6) == 6 ? "Transform" : changed & 2 ? "Rotate" : changed & 4 ? "Scale" : changed & 1 ? "Move" : "Transform";
+    return commit(b, std::string(verb) + " " + (keys.size() == 1 ? keys[0].local() : std::to_string(keys.size()) + " instances"), mergeKey);
 }
 
 Result Commands::setEnvironment(const std::string& unit, std::string_view field, json value) {
@@ -563,10 +573,17 @@ Result Commands::placeMesh(const std::string& unit, const std::string& asset, co
 Result Commands::setMesh(const std::string& unit, int32_t uid, json record) {
     if (!record.is_null() && record.value("uid", 0) != uid) return {false, "the record's uid differs", {}, {}};
     Builder b{project_, {}};
+    const json before = project_.document(unit).get("meshes", std::to_string(uid));
     const bool removing = record.is_null();
-    if (removing && project_.document(unit).get("meshes", std::to_string(uid)).is_null()) return {false, "no project mesh " + std::to_string(uid), {}, {}};
-    b.set(unit, "meshes", std::to_string(uid), std::move(record));
-    return commit(b, (removing ? "Remove project mesh " : "Project mesh ") + std::to_string(uid), 0);
+    if (removing && before.is_null()) return {false, "no project mesh " + std::to_string(uid), {}, {}};
+    // The label names the change: a new placement, a removal, a different mesh asset (assignment), else a placement edit.
+    const std::string id = std::to_string(uid);
+    const std::string label = removing             ? "Remove project mesh " + id
+                              : before.is_null()   ? "Place project mesh " + record.value("asset", std::string())
+                              : before.value("asset", json()) != record.value("asset", json()) ? "Assign " + record.value("asset", std::string()) + " to project mesh " + id
+                                                   : "Edit project mesh " + id;
+    b.set(unit, "meshes", id, std::move(record));
+    return commit(b, label, 0);
 }
 
 Result Commands::remove(std::span<const Key> keys) {
@@ -612,7 +629,16 @@ Result Commands::setMeta(std::span<const Key> keys, std::string_view field, json
         else m[std::string(field)] = value;
         b.set(k.unit, "editor", k.local(), m.empty() ? json() : m);
     }
-    return commit(b, "Set " + std::string(field), 0);
+    const std::string what = keys.size() == 1 ? keys[0].local() : std::to_string(keys.size()) + " instances";
+    const bool on = !value.is_null() && value != false;
+    std::string label;
+    if (field == "label") label = on ? "Rename " + what : "Clear the label of " + what;
+    else if (field == "group") label = on && value.is_string() ? "Group " + what + " as " + value.get<std::string>() : "Ungroup " + what;
+    else if (field == "layer") label = on && value.is_string() ? "Move " + what + " to layer " + value.get<std::string>() : "Take " + what + " off its layer";
+    else if (field == "hidden") label = (on ? "Hide " : "Show ") + what;
+    else if (field == "locked") label = (on ? "Lock " : "Unlock ") + what;
+    else label = "Set the tags of " + what;
+    return commit(b, label, 0);
 }
 
 } // namespace ou::edit
