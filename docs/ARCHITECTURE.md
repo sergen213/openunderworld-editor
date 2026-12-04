@@ -226,7 +226,14 @@ CORTAO / RT, the other renderer); an expectation with `"if": "<probe>"` is check
 (`rt.supported`). Protected-system checks from the editor side: `editor_play_determinism` runs the engine's ballcourt
 lever input script through `ou-game` and through `ou-editor`'s Play with `OU_STATE_HASH_LOG` (engine
 docs/EDITOR_HOOKS.md) and requires the same `World::stateHash` for each of the first 360 ticks;
-`editor_game_links_no_editor` checks `ou-game` holds no Dear ImGui / `ou::editor` / `ou::edit` symbol.
+`editor_game_links_no_editor` checks `ou-game` holds no Dear ImGui / `ou::editor` / `ou::edit` symbol. `editor_game_project_play`
+has `tests/project_play/make_project.json` author and save a ballcourt project (an intro raised, an event graph moving an
+object), then runs the same lever script through `ou-game` without it, `ou-game --project` and `ou-editor --project`'s
+Play: the project must change the stateHash and the standalone game must match the editor tick for tick. Budgets:
+`idle_budget` (core panels open, frame time and the frustum-culled collision overlay) and `anim_preview_perf` (a clip
+playing in the Animation preview) assert `frameMs.sinceMark`. Packaging: `editor_install_smoke` installs the build into
+the build tree and runs the installed `ou-editor --version`; `editor_version`; `editor_shortcuts_doc` requires
+docs/shortcuts.md to equal `ou-editor --list-commands`.
 
 ## 10. Rules
 

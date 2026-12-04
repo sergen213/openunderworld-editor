@@ -30,7 +30,7 @@ Persistent log of the editor work (brief rule 26). Newest first within each sect
 | 5 | Rendering and physics tools | planned |
 | 6 | Gameplay authoring | planned |
 | 7 | Play in Editor | engine side done (fresh-World Stop, play-from-here); editor still uses snapshot restore |
-| 8 | Professionalisation | planned |
+| 8 | Professionalisation | done: performance budgets, `ou-game --project`, install / package, manual, shortcut reference |
 
 ## Log
 
@@ -86,3 +86,22 @@ Open items when work resumes:
 5. Non-move edits reload the unit (~0.5 s each); moves needing a reload defer it to the end of a drag.
 6. Milestones 3–8 (content management, level tools, rendering / physics / gameplay / animation / audio / effects
    editors, profiling, packaging).
+
+### Milestone 8 — professionalisation, workflow quality, automated testing (phases 15–17)
+
+* Automated testing: `--self-test` alias, conditional expectations (`"if"`), `instances.<Category>` before the first
+  tick, `full_workflow` (GL + Vulkan), `editor_play_determinism` (360 ticks equal to `ou-game`), the editor-free game
+  link check. `editor_game_project_play`: an editor-made project played by `ou-game --project` matches the editor's
+  Play tick for tick (ballcourt, tick 360 `bcc32461861eab53` both; without the project `39c2986a3d7ea1ba`).
+* Performance: the Animation preview keeps Lara's meshes and textures on the GPU (`renderPreviewKept`: vertices only per
+  pose; Vulkan pipelined, no GPU wait). Measured (1280x720, vsync): OpenGL 60 fps before and after; Vulkan 17.7 → 20.1
+  fps, still bound by Dear ImGui's Vulkan backend, which runs `vkQueueWaitIdle` for every texture update (the preview
+  image each frame) — open item: show the preview's GPU image directly. The collision overlay is frustum-culled
+  (cliffclimb, radius 50000: 40275 → 34464 lines). `idle_budget`: 16.7 ms frames with the core panels open.
+* Memory: at the first editor frame `ou-editor` and `ou-game` hold the same 1.43 GB (the editor's startup adds < 1 MB);
+  the smoke scenario's peak (2.5–2.9 GB vs the game's 1.63 GB) comes from its reloads (open-level, Play / Stop's fresh
+  World: +0.53 GB at the first, kept by the allocator) and panel activity; disabling the asset catalog or thumbnails
+  did not lower it measurably. The thumbnail worker no longer piles up decoded scenes (one waits for drawing at most).
+* Shipping: `cmake --install` (ou-editor, ou-game, the manual), `tools/package.sh` (tarball + sha256),
+  `ou-editor --version`, `--project`, `--list-commands` → docs/shortcuts.md (checked by ctest), docs/README.md manual.
+
