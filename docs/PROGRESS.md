@@ -148,3 +148,23 @@ Open items when work resumes:
   `anim_preview_perf` (Lara's clip playing, 1920x1080 private KWin, vsync): Vulkan 52.7 ms → 16.9 ms (19.1 → 60.0 fps),
   OpenGL 16.7 ms before and after; its budget is now 25 ms, and it checks the image follows the clip, also after two
   renderer swaps with the preview open. Thumbnails and level previews still read back (they update rarely).
+
+### 2026-12-04 — editor launcher and project browser (after 0.1.0)
+
+* `ou-editor-launcher` (src/launcher, Qt 6 Widgets / Network): Projects (recent list with last-opened time, start level,
+  screenshot thumbnail, filter, Open / Browse / Show in File Manager / Locate / Remove), New Project wizard (start level
+  from `game::kChapters` named from locals.bin, then the game's unitlist.txt; blank or copied template; made with
+  `edit::Project::create`), Game (importer validation, the game launcher's directory offered read only), Editor
+  (renderer with the engine's Vulkan 1.3 requirement probed, window, `--layout`, `--theme`), Version (GitHub releases
+  API). It starts `ou-editor` as a child, logs to `$XDG_STATE_HOME/openunderworld-editor/logs/`, shows the log tail on
+  failure. AppImage default entry and desktop Exec; `editor` still starts ou-editor.
+* `ou-editor`: game directory from `--config`, else the launcher's config (passed whole), else the game's config.json
+  (read only), else exit 2 naming the launcher; `--project` opens on `settings.startLevel`; `--layout`, `--theme`,
+  `--list-layouts`, `--list-themes`. Shared code: `edit::newProjectProblem` / `openProjectProblem` (the ImGui dialog
+  and the wizard), `Project::info`, `Project::create(…, templateDir)`, `Preferences::touchProject` (20 recents + times).
+* Tests: `editor_launcher_self_test` (offscreen, scratch XDG: config round trip with the game's config untouched,
+  project create / template / list / locate / remove / filter, wizard refusals, the ou-editor command line, a real child
+  start and its failure report; with OU_GAME_DIR the validation and the 86-entry level list), `editor_no_game_dir`,
+  `editor_launcher_open_project` (private KWin, OpenGL: no --game-dir, project start level, layout, theme), install
+  smoke with the launcher. Not run end to end: the AppImage build with the launcher (container) and the update check
+  against GitHub from the launcher UI.

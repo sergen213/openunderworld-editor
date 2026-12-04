@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+* **Editor launcher** (`ou-editor-launcher`, Qt 6), the AppImage's and the desktop entry's default: a project browser
+  (recent projects with last-opened time, start level and screenshot thumbnail; filter; Open, Browse, Show in File
+  Manager, Locate for moved projects, Remove from List), a New Project wizard (name, location, start level from the
+  game's chapters and unit list, blank or copied from another project), the game directory with the engine's importer
+  validation (the game launcher's directory offered, its config only read), editor settings (renderer with a Vulkan
+  availability check, window size, fullscreen, vsync, default layout, theme) and a version page with a GitHub release
+  check. It starts `ou-editor` as a child process and shows the end of its log when it fails.
+  `OpenUnderworldEditor.AppImage editor ...` starts the editor directly as before.
+* `ou-editor` without `--game-dir` uses the launcher's configuration (else the game launcher's game directory) instead
+  of failing, and says how to set one when there is none. New flags: `--layout PRESET`, `--theme ID`,
+  `--list-layouts`, `--list-themes`.
+* Projects: `settings.startLevel` in `project.json` (compatible: older projects open on chapter 0's unit as before);
+  `ou-editor --project DIR` opens on it. The recent-projects list keeps 20 entries and when each was opened.
+
 ## 0.1.0 — 2026-12-04 (first release, experimental)
 
 First public release of the OpenUnderworld Editor, built on the OpenUnderworld engine (`engine` submodule, branch

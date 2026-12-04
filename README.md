@@ -20,6 +20,11 @@ ninja -C build ou-editor
 
 ## Run
 
+`ou-editor-launcher` is the start screen (Qt 6; built when Qt 6 Widgets and Network are found): recent projects, New
+Project (name, location, start level, blank or a copy of another project), the game directory with the engine's
+validation, and the editor's renderer / window / layout / theme; Open starts `ou-editor` on the project
+([docs/launcher.md](docs/launcher.md)). The editor runs directly too:
+
 ```sh
 ou-editor --game-dir "/path/to/Tomb Raider Underworld" --level 'pc-w\l2_cliffclimb.drm' [--renderer opengl|vulkan]
 ```
@@ -30,22 +35,25 @@ middle button and orbits with Alt + left button. Play (Alt+P) runs the game in t
 Shift+F1 releases the mouse, Esc stops); Simulate (Alt+S) runs physics, scripts and AI without input. Stop puts the
 world back as it was at Play. Layout and preferences live in `$XDG_CONFIG_HOME/openunderworld-editor/`.
 
-`ou-editor --project DIR` opens a project at start; `ou-game --project DIR` plays one in the standalone game (its level
-overrides and event graphs; saves record it). `ou-editor --version` prints the version, `ou-editor --list-commands` the
-keyboard shortcut reference (docs/shortcuts.md).
+`ou-editor --project DIR` opens a project at start (on its start level); `ou-game --project DIR` plays one in the
+standalone game (its level overrides and event graphs; saves record it). Without `--game-dir` the editor uses the
+launcher's configured game directory, else the game launcher's. `--layout ID` / `--theme ID` pick the start layout
+preset and theme (`--list-layouts`, `--list-themes`). `ou-editor --version` prints the version, `ou-editor
+--list-commands` the keyboard shortcut reference (docs/shortcuts.md).
 
 ## Download
 
 [Releases](https://github.com/sergen213/openunderworld-editor/releases) carry an AppImage and a tarball of the same
-bundle (`ou-editor`, the engine's `ou-game` / `ou-launcher` and tools), each with a `.sha256`. They need x86_64 Linux
-with glibc 2.39 or newer (Ubuntu 24.04, Debian 13, Fedora 40 or newer), an OpenGL 4.6 / Vulkan 1.3 driver and your
-own copy of Tomb Raider: Underworld. `./OpenUnderworldEditor-*.AppImage --game-dir DIR` starts the editor;
+bundle (`ou-editor-launcher`, `ou-editor`, the engine's `ou-game` / `ou-launcher` and tools), each with a `.sha256`.
+They need x86_64 Linux with glibc 2.39 or newer (Ubuntu 24.04, Debian 13, Fedora 40 or newer), an OpenGL 4.6 / Vulkan
+1.3 driver and your own copy of Tomb Raider: Underworld. `./OpenUnderworldEditor-*.AppImage` (or the desktop entry)
+opens the launcher; `./OpenUnderworldEditor-*.AppImage editor [--game-dir DIR ...]` starts the editor directly;
 `./OpenUnderworldEditor-*.AppImage game ...` (or `launcher`, `viewer`, ...) runs an engine program; from the tarball
 run `./AppRun` the same way.
 
 ## Install and package
 
-`cmake --install build --prefix PREFIX` installs `ou-editor`, the engine's `ou-game` and tools, and the manual
+`cmake --install build --prefix PREFIX` installs `ou-editor`, `ou-editor-launcher`, the engine's `ou-game` and tools, and the manual
 (`share/doc/OpenUnderworldEditor`). `tools/package.sh [OUT_DIR]` builds a Release tree and packs it as
 `OpenUnderworldEditor-<version>-x86_64.tar.gz` with a `.sha256` (host libraries). Release bundles come from
 `packaging/appimage/build-in-container.sh [OUT_DIR]`: the engine's Ubuntu 24.04 build image, an AppImage plus the same

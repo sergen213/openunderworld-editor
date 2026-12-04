@@ -9,23 +9,26 @@ everything you change lives in a project directory and reaches the game as overr
 
    ```sh
    cmake -S openunderworld-editor -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-   ninja -C build ou-editor ou-game
+   ninja -C build ou-editor ou-editor-launcher ou-game
    ```
 
-   `cmake --install build --prefix ~/.local` installs `ou-editor`, `ou-game` and this manual;
-   `tools/package.sh` builds a relocatable tarball (see the top-level README).
-2. **Run** against your installed game:
+   `cmake --install build --prefix ~/.local` installs `ou-editor`, `ou-editor-launcher` (with Qt 6), `ou-game` and this
+   manual; `tools/package.sh` builds a relocatable tarball (see the top-level README).
+2. **Start the launcher** (`ou-editor-launcher`; the AppImage and the desktop entry open it): set the game directory on
+   its Game page, then New Project… or Open a recent one ([launcher.md](launcher.md)). Or run the editor directly:
 
    ```sh
    ou-editor --game-dir "/path/to/Tomb Raider Underworld" --level 'pc-w\l2_cliffclimb.drm'
    ```
 
-   Every `ou-game` flag works (`--renderer opengl|vulkan`, `--spawn X,Y,Z,YAW`, ...). The editor starts in Edit mode:
-   the world is loaded and paused. Fly the camera with the right mouse button + WASD / QE.
+   Every `ou-game` flag works (`--renderer opengl|vulkan`, `--spawn X,Y,Z,YAW`, ...); without `--game-dir` it uses the
+   launcher's game directory. The editor starts in Edit mode: the world is loaded and paused. Fly the camera with the
+   right mouse button + WASD / QE.
 3. **Open a level**: File > Open Level shows the Content Browser's Levels tab; double-click a unit
    ([content.md](content.md)).
-4. **Create a project**: File > New Project... picks a directory outside the game directory. File > Open Project...
-   (or `ou-editor --project DIR`) opens one; its overrides apply to the levels at once.
+4. **Create a project**: the launcher's New Project…, or File > New Project... in the editor, picks a directory outside
+   the game directory. File > Open Project... (or `ou-editor --project DIR`) opens one; its overrides apply to the
+   levels at once ([projects.md](projects.md)).
 5. **Edit**: click an object in the viewport or the Outliner, move it with the gizmo (W / E / R), change it in the
    Details panel; place, duplicate and delete objects ([level-tools.md](level-tools.md)). Ctrl+Z / Ctrl+Y undo and
    redo every edit.
@@ -38,6 +41,8 @@ everything you change lives in a project directory and reaches the game as overr
 
 ## Reference
 
+- [Editor launcher](launcher.md) — projects, game directory, editor settings, starting the editor
+- [Projects](projects.md) — the project folder, start level, templates, saving
 - [Keyboard shortcuts and commands](shortcuts.md) — generated from the command registry
 - [Play in Editor](pie.md) — Play, Simulate, pause / step, time scale
 - [Level tools](level-tools.md) — placement, trigger volumes, layers, outliner filters, level management
