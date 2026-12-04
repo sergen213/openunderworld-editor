@@ -283,6 +283,17 @@ std::vector<std::string> unusedModels(const AssetRegistry& r, const Project& p) 
     std::set<std::string> used;
     for (const auto& [unit, d] : p.documents())
         for (const auto& [key, rec] : d.section("meshes").items()) used.insert(rec.value("asset", std::string()));
+    // Saved variants (variants/<name>.ou-level.json, LevelFiles.hpp) place meshes too; an unreadable one keeps every
+    // mesh (nothing is deleted on a guess).
+    std::error_code ec;
+    for (const auto& f : fs::directory_iterator(p.dir() / "variants", ec)) {
+        if (!f.path().string().ends_with(".ou-level.json")) continue;
+        std::ifstream in(f.path());
+        const json v = json::parse(in, nullptr, false);
+        if (v.is_discarded()) return {};
+        for (const auto& [key, rec] : v.value("document", json::object()).value("meshes", json::object()).items())
+            if (rec.is_object()) used.insert(rec.value("asset", std::string()));
+    }
     std::vector<std::string> out;
     for (const auto& [key, e] : r.entries)
         if (e.kind == "model" && std::ranges::none_of(e.products, [&](const std::string& f) { return used.contains(f); })) out.push_back(key);

@@ -95,6 +95,15 @@ TEST(ProjectManage, UnusedModelsAndTheirRemoval) {
     p.document("u1").set("meshes", "1", nullptr);
     ASSERT_EQ(unusedModels(r, p).size(), 1u);
 
+    fs::create_directories(p.dir() / "variants");
+    std::ofstream(p.dir() / "variants" / "v.ou-level.json")
+        << json{{"schema", "ou-level"}, {"unit", "u1"}, {"document", {{"meshes", {{"1", {{"uid", 1}, {"asset", s.file}}}}}}}}.dump();
+    EXPECT_TRUE(unusedModels(r, p).empty()) << "a saved variant's placement counts";
+    std::ofstream(p.dir() / "variants" / "bad.ou-level.json") << "{";
+    EXPECT_TRUE(unusedModels(r, p).empty()) << "an unreadable variant keeps every mesh";
+    fs::remove_all(p.dir() / "variants");
+    ASSERT_EQ(unusedModels(r, p).size(), 1u);
+
     const auto deps = r.entries.at(s.key).dependencies;
     removeEntry(r, s.key);
     EXPECT_FALSE(fs::exists(p.dir() / s.file));
