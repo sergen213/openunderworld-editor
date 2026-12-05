@@ -138,6 +138,38 @@ if(OU_EDITOR_TESTS)
     $<TARGET_FILE:ou-game> $<TARGET_FILE:ou-editor> ${PROJECT_SOURCE_DIR}/tests/project_play/make_project.json
     ${PROJECT_SOURCE_DIR}/tests/determinism/play_determinism.json ${OU_ENGINE_DIR}/tests/replays/ballcourt_door_lever.txt ${dir})
   set_tests_properties(editor_game_project_play PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+  # The same with an animation edit (tests/project_play/make_anim_project.json: Lara's ng_idle at twice the speed): the
+  # project must change the simulation and ou-game --project must play the edited clip as the editor's Play does, tick for tick.
+  set(dir ${CMAKE_CURRENT_BINARY_DIR}/editor_selftest/project_play_anim)
+  add_test(NAME editor_game_project_play_anim COMMAND sh -c [=[
+    [ -n "$OU_GAME_DIR" ] && [ -n "$DISPLAY$WAYLAND_DISPLAY" ] || exit 77
+    game=$0 editor=$1 make=$2 play=$3 script=$4 dir=$5 n=360
+    case "$dir" in /*) ;; *) exit 1 ;; esac
+    rm -rf "$dir" && mkdir -p "$dir/data" "$dir/config" && cd "$dir" || exit 1
+    run() {
+      tag=$1 bin=$2; shift 2
+      XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" OU_STATE_HASH_LOG="$dir/$tag.hashes" "$bin" --game-dir "$OU_GAME_DIR" \
+        --renderer opengl --level 'pc-w\l4_ballcourt.drm' --spawn -20066,14150,3540,0 --no-audio \
+        --no-movies --no-cinematics --sync-loads --width 1280 --height 720 "$@" >"$dir/$tag.out" 2>"$dir/$tag.log"
+    }
+    run make "$editor" --self-test "$make" || { echo "making the project failed"; cat "$dir/make.out"; exit 1; }
+    [ -f proj/animations/lara.json ] || { echo "no animation document"; ls -R proj; exit 1; }
+    run plain "$game" --input-script "$script" --frames 420 || { echo "ou-game failed"; tail -n 20 plain.log; exit 1; }
+    run project "$game" --input-script "$script" --frames 420 --project "$dir/proj" || { echo "ou-game --project failed"; tail -n 20 project.log; exit 1; }
+    grep 'ou-game: project ' project.log
+    grep -q 'ou-game: project AnimFixture: 0 level override documents, 0 event graphs, 1 animation override sets' project.log || { echo "--project not applied"; exit 1; }
+    run editor "$editor" --input-script "$script" --project "$dir/proj" --self-test "$play" || { echo "ou-editor failed"; cat editor.out; exit 1; }
+    for t in plain project editor; do
+      head -n $n $t.hashes >$t.first
+      [ "$(wc -l <$t.first)" = $n ] || { echo "$t: fewer than $n ticks logged"; exit 1; }
+      echo "$t: $(sed -n "${n}p" $t.first)"
+    done
+    cmp -s plain.first project.first && { echo "the project changed nothing"; exit 1; }
+    diff project.first editor.first | head -n 6
+    cmp -s project.first editor.first]=]
+    $<TARGET_FILE:ou-game> $<TARGET_FILE:ou-editor> ${PROJECT_SOURCE_DIR}/tests/project_play/make_anim_project.json
+    ${PROJECT_SOURCE_DIR}/tests/determinism/play_determinism.json ${OU_ENGINE_DIR}/tests/replays/ballcourt_door_lever.txt ${dir})
+  set_tests_properties(editor_game_project_play_anim PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
   # The keyboard shortcut reference is the registry's: docs/shortcuts.md must be `ou-editor --list-commands`'s output.
   add_test(NAME editor_shortcuts_doc COMMAND sh -c [=["$0" --list-commands | diff -u "$1" -]=] $<TARGET_FILE:ou-editor>
     ${PROJECT_SOURCE_DIR}/docs/shortcuts.md)

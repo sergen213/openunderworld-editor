@@ -9,7 +9,7 @@
   duplicate, rename, delete, revert), command events and anim patterns, and import of glTF / BVH animations (bone map
   with a report, retargeting, resampling) and export of a clip as glTF. Edits show live on the preview, script objects and
   from the next Play / Simulate on Lara and the enemies, and in `ou-game --project`. Every operation is a command and an
-  editor-test step. New event graph node **Play Lara Clip**.
+  editor-test step. New event graph node **Play Lara Clip**. New tests: `editor_selftest_animation_edit_*`, `editor_game_project_play_anim` (an edited Lara clip plays the same in `ou-game --project` and the editor's Play, tick for tick), `tests/edit/test_anim_edit.cpp`.
 
 ## 0.2.0 — 2026-12-04
 

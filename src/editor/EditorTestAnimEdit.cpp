@@ -19,7 +19,8 @@
 // clip), animedit.edited / .added (clips added) / .clips, animedit.events, animedit.pattern.<i> ({anims, rate, mode}),
 // animedit.published (the engine's published set has this subject's object), animedit.publishedClips, animedit.file
 // (animations/<object>.json exists), animedit.fileClips, animedit.selection ([first, last]), animedit.bone,
-// animedit.why, animedit.import.mapped / .joints / .clips / .report, animedit.export.files / .exist.
+// animedit.live.keys.<clip> / animedit.live.value.<clip>.<bone>.<channel>.<key> (the clip in the running world's Lara library:
+// what she is posed with), animedit.why, animedit.import.mapped / .joints / .clips / .report, animedit.export.files / .exist.
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -181,6 +182,20 @@ std::optional<json> probe(EditorContext& c, const std::string& n) {
         if (k == "import.clips") return e.import_->source.clips.size();
         if (k == "import.report") return e.import_->report;
         if (k == "import.warnings") return e.import_->warnings.size();
+    }
+    if (k.starts_with("live.") && c.host && c.host->world) { // the clip the running world's library holds (what Lara is posed with)
+        char name[128] = {};
+        unsigned seg = 0, ch = 0, key = 0;
+        const auto& clips = c.host->world->anims().clips;
+        if (std::sscanf(k.c_str(), "live.keys.%127s", name) == 1) {
+            const auto it = clips.find(name);
+            return it == clips.end() ? json(nullptr) : json(it->second.keyCount);
+        }
+        if (std::sscanf(k.c_str(), "live.value.%127[^.].%u.%u.%u", name, &seg, &ch, &key) == 4) {
+            const auto it = clips.find(name);
+            if (it == clips.end() || seg >= it->second.tracks.size() || ch >= 9 || key >= it->second.keyCount) return nullptr;
+            return ae::valueAt(it->second, c.anim.data() ? c.anim.data()->skel() : nullptr, seg, int(ch), key);
+        }
     }
     if (k == "patternCount") return a.data() ? a.data()->patterns.size() : size_t(0);
     if (k == "export.files") return e.exportedFiles.size();

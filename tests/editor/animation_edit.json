@@ -199,6 +199,14 @@
       ]
     },
     {
+      "expect": "animedit.live.keys.ou_wave",
+      "eq": 4
+    },
+    {
+      "expect": "animedit.live.value.ou_wave.0.6.3",
+      "eq": 500.0
+    },
+    {
       "do": "anim-edit-value",
       "bone": 3,
       "channel": 0,
@@ -596,6 +604,10 @@
     {
       "do": "wait-frames",
       "frames": 30
+    },
+    {
+      "expect": "animedit.live.keys.ou_wave2",
+      "eq": 4
     },
     {
       "expect": "animedit.published",

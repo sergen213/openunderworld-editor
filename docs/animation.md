@@ -146,6 +146,14 @@ paste keys, copy / paste / duplicate clip, revert clip / object, and Import / Ex
   trip and continuity, the undo / redo byte for byte, refusal of documents the engine cannot encode, project save / open /
   Save As / autosave / recovery of `animations/`, malformed files, BVH and glTF export-then-import on a synthetic
   skeleton.
-- `tests/editor/anim_edit.json` (`editor_selftest_anim_edit_{opengl,vulkan}`): steps `anim-edit-*`, `anim-import`,
+- `tests/editor/animation_edit.json` (`editor_selftest_animation_edit_{opengl,vulkan}`): steps `anim-edit-*`, `anim-import`,
   `anim-export` (listed in `src/editor/EditorTestAnimEdit.cpp`) edit a script object's clip, undo / redo, import and
   export, save, close and reopen the project, and check the preview and the "On instance" pose change.
+- `editor_game_project_play_anim` (`tests/project_play/make_anim_project.json`): the editor saves a project whose only
+  edit is Lara's `ng_idle` at twice the speed; the ballcourt input script then runs through `ou-game` without the project,
+  `ou-game --project` and the editor's Play. The project must change the simulation (state hash) and the standalone game
+  must simulate it as the editor's Play does, tick for tick (the first 360 ticks equal). `editor_play_determinism` and
+  `editor_game_project_play` (no animation edits) are unchanged: an unedited project keeps the tick hashes identical.
+- Engine (`tests/test_anim_edit.cpp`, `AnimEditReal.*`, needs `OU_GAME_DIR`): Lara's library reads edited and added
+  clips, a running world re-reads them mid-clip, a reloaded world picks up what was published, the event graph plays them
+  on Lara, and enemy types read edited clips.
