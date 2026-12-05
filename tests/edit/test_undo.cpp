@@ -42,6 +42,7 @@ std::string snapshot(const Project& p) {
     for (const auto& [name, d] : p.documents())
         if (!d.empty()) s += "== " + name + "\n" + d.toJson();
     for (const auto& [name, g] : p.graphs()) s += "== graph " + name + "\n" + g.dump(2);
+    for (const auto& [name, a] : p.animations()) s += "== anim " + name + "\n" + a.dump(2);
     return s;
 }
 

@@ -43,6 +43,14 @@
   stored keys). The agent's briefing and `ou-editor://reference` / docs/agent-reference.md (`ou-editor --agent-reference`) are
   generated from the editor's own step vocabulary. Editor-test `wait-until` step.
 * `History::collapse` (one named entry for many steps).
+* **Animation editor**: the Animation panel's Edit mode edits clips and saves them with the project
+  (`animations/<object>.json`, undoable, in Save As / autosave / recovery / Project Settings): a dope sheet and curve
+  editor (Euler display), pose handles in the preview with onion skin, key operations (insert, delete, duplicate, move,
+  stretch, trim, copy / paste), clip operations (speed, resample, reverse, loop-blend, mirror, root motion scale / zero,
+  duplicate, rename, delete, revert), command events and anim patterns, and import of glTF / BVH animations (bone map
+  with a report, retargeting, resampling) and export of a clip as glTF. Edits show live on the preview, script objects and
+  from the next Play / Simulate on Lara and the enemies, and in `ou-game --project`. Every operation is a command and an
+  editor-test step. New event graph node **Play Lara Clip**. New tests: `editor_selftest_animation_edit_*`, `editor_game_project_play_anim` (an edited Lara clip plays the same in `ou-game --project` and the editor's Play, tick for tick), `tests/edit/test_anim_edit.cpp`.
 
 ## 0.2.0 — 2026-12-04
 

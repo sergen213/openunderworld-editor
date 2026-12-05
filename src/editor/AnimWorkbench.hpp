@@ -2,12 +2,15 @@
 // clips (edit::AnimSubject), the timeline, the off-screen preview (Renderer::renderPreviewUi of the CPU-skinned model,
 // shown from the GPU)
 // or the pose on the selected script object's own meshes in the viewport (Edit mode; restored after), and Lara's live
-// animation state with a per-tick transition log while the world ticks. Inspection only: clips are not editable (the
-// engine has no override path for animation data). Test steps drive it (EditorTestAnim.cpp).
+// animation state with a per-tick transition log while the world ticks. The clips shown are the game data's with the
+// project's animation edits laid over them (syncEdits; the edit operations are AnimEditor's). Test steps drive it
+// (EditorTestAnim.cpp).
 #pragma once
 
 #include <cstdint>
 #include <deque>
+#include <map>
+#include <set>
 #include <memory>
 #include <optional>
 #include <string>
@@ -16,6 +19,7 @@
 #include <glm/glm.hpp>
 #include <nlohmann/json_fwd.hpp>
 
+#include "anim/AnimOverrides.hpp"
 #include "edit/Anim.hpp"
 #include "editor/UiImage.hpp"
 #include "render/Camera.hpp"
@@ -84,6 +88,24 @@ public:
     void update(EditorContext& ctx, double dt);
     void restoreInstance(EditorContext& ctx);
 
+    // ---- the project's edits over the retail clips (AnimEditor.cpp) ----
+    // The edit document of this subject's object, parsed (empty: none). clips() = retail + edits after syncEdits.
+    const anim::ObjectAnimEdits& edits() const { return edits_; }
+    size_t retailCount() const { return retailCount_; }
+    bool isAdded(const edit::ClipInfo& c) const { return c.listIndex >= int(retailCount_); }       // a clip the project added
+    bool isExtra(const edit::ClipInfo& c) const { return c.listIndex < 0; }                          // another DRM's (weapon, vehicle): read only
+    bool isEdited(const edit::ClipInfo& c) const;                                                   // replaced or added by the project
+    const edit::ClipInfo* retailClip(uint32_t animId) const;                                        // the game data's own (null: an added clip)
+    uint32_t maxRetailAnimId() const;
+    size_t retailPatternCount() const { return retailPatterns_.size(); }
+    const anim::AnimPattern& retailPattern(size_t i) const { return retailPatterns_.at(i); }
+    // Lays the project's edits for this object over the retail clips and patterns (after an edit, undo, redo, a project
+    // change): keeps the selected clip, bumps editGeneration, refreshes the preview. Cheap when nothing changed.
+    void syncEdits(EditorContext& ctx);
+    uint64_t editGeneration = 0;
+    int clipIndexOf(uint32_t animId) const; // -1 none
+    std::string selectClipId(uint32_t animId);
+
     // Lara's transitions, recorded every tick (World::onScriptTick), newest last; at most kLogSize.
     static constexpr size_t kLogSize = 2000;
     std::deque<AnimTransition> log;
@@ -97,6 +119,14 @@ private:
     void poseInstance(EditorContext& ctx, const std::vector<anim::LocalTransform>& pose);
     std::optional<Subject> subject_;
     std::unique_ptr<edit::AnimSubject> data_;
+    anim::ObjectAnimEdits edits_;
+    size_t retailCount_ = 0;
+    std::vector<anim::AnimPattern> retailPatterns_;
+    std::map<uint32_t, edit::ClipInfo> retailStash_; // the retail ClipInfo of every clip an edit replaced
+    std::set<uint32_t> overlaid_;                    // animIds currently replaced in data_
+    std::vector<edit::ClipInfo> extras_;             // Lara's weapon / vehicle clips (other DRMs), kept after the object's own
+    const void* editsProject_ = nullptr;
+    uint64_t editsSeen_ = ~0ull;
     scene::SceneData posed_; // data_->model with the current pose's vertices
     render::Camera camera_;
     glm::vec3 centre_{0};

@@ -90,7 +90,10 @@ Commands::Commands(Project& project, History& history, OriginalUnits originals)
 
 void Commands::attach(game::World* world, const cdc::BigfileSet* bigfile) {
     world_ = world, bigfile_ = bigfile;
-    if (bigfile_) publish();
+    if (bigfile_) {
+        publishAnims(true); // before the unit overrides: the world's clips first
+        publish();
+    }
 }
 
 std::pair<std::string, std::string> Commands::address(const Key& k) {
@@ -210,6 +213,7 @@ Result Commands::commit(Builder& b, std::string label, uint64_t mergeKey) {
 void Commands::write(const Transaction& t, bool undo) {
     const auto set = [&](const Change& c, const json& v) {
         if (c.section == kGraphSection) project_.setGraph(c.unit, v); // event graphs: their own files
+        else if (c.section == kAnimSection) project_.setAnim(c.unit, v); // animation edits: animations/<object>.json
         else project_.document(c.unit).set(c.section, c.key, v);
     };
     if (undo)
@@ -233,6 +237,26 @@ Result Commands::setGraph(const std::string& unit, json graph, std::string label
     return {};
 }
 
+Result Commands::setAnimEdits(const std::string& object, json doc, std::string label, uint64_t mergeKey) {
+    if (!doc.is_null()) {
+        try {
+            std::string named;
+            const auto edits = anim::readObjectAnimEdits(doc.dump(), &named);
+            if (named != object) return {false, "the document names another object (" + named + ")"};
+            for (const auto& c : edits.clips) anim::encodeClip(c.clip);
+            if (edits.empty()) doc = nullptr; // nothing left to say: the object is the retail one again
+        } catch (const std::exception& e) {
+            return {false, e.what()};
+        }
+    }
+    Transaction t{std::move(label), {Change{object, kAnimSection, kAnimSection, project_.anim(object), doc}}, mergeKey};
+    if (t.changes[0].before == t.changes[0].after) return {};
+    project_.setAnim(object, std::move(doc));
+    live(t, false);
+    history_.push(std::move(t));
+    return {};
+}
+
 Result Commands::setSfxMarker(const std::string& unit, size_t index, json record, std::string label, uint64_t mergeKey) {
     if (!record.is_null()) {
         try { // what the engine will read: the whole document with this record
@@ -252,6 +276,20 @@ Result Commands::setSfxMarker(const std::string& unit, size_t index, json record
     return {};
 }
 
+void Commands::reloadWorldAnims() {
+    animsPending_ = false;
+    if (hooks.beforeReenter) hooks.beforeReenter(); // World::reloadAnims re-enters the unit
+    world_->reloadAnims();
+    if (hooks.afterReenter) hooks.afterReenter();
+}
+
+void Commands::publishAnims(bool reload) {
+    const bool had = anim::animOverrides() != nullptr;
+    anim::setAnimOverrides(project_.animSet()); // an empty set clears
+    if (!reload) animsPending_ = true;
+    else if (world_ && (had || anim::animOverrides())) reloadWorldAnims();
+}
+
 void Commands::publish() {
     if (!bigfile_) return;
     auto set = project_.overrides();
@@ -262,6 +300,7 @@ void Commands::publish() {
 
 void Commands::flush() {
     if (unpublished_) publish();
+    if (animsPending_ && world_) reloadWorldAnims(); // a drag of keys: the world re-reads once, at its end
     if (deferredReenter_ && world_) {
         deferredReenter_ = false;
         if (hooks.beforeReenter) hooks.beforeReenter();
@@ -277,12 +316,16 @@ void Commands::endDrag() {
 
 void Commands::live(const Transaction& t, bool undo) {
     if (!bigfile_) return;
-    bool reenter = false, moves = false, data = false;
+    bool reenter = false, moves = false, data = false, anims = false;
     std::vector<std::pair<std::string, int32_t>> moved;
     const auto loaded = [&](const std::string& unit) {
         return world_ && std::ranges::any_of(world_->units(), [&](const game::LoadedUnit& u) { return u.data.name == unit; });
     };
     for (const auto& c : t.changes) {
+        if (c.section == kAnimSection) {
+            anims = true;
+            continue;
+        }
         if (c.section == "editor" || c.section == kGraphSection) continue; // graphs: the editor's GraphRuntime reads the project
         data = true;
         if (c.section == kSfxSection) continue; // sound data: GameSound re-reads the markers once the overrides are published
@@ -312,6 +355,7 @@ void Commands::live(const Transaction& t, bool undo) {
         if (exists && strip(from) == strip(to) && !(to.is_object() && to.value("deleted", false))) moved.emplace_back(c.unit, std::stoi(c.key)), moves = true;
         else reenter = true;
     }
+    if (anims) publishAnims(t.mergeKey == 0 || undo);
     if (!data) return;
     if (reenter || !moves || !world_) publish();
     else unpublished_ = true; // a move: the live world takes it below; published at the drag's end (flush)

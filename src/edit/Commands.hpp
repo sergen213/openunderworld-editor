@@ -112,6 +112,12 @@ public:
     // world is not touched: the editor's GraphRuntime reads the project's graphs.
     static constexpr const char* kGraphSection = "graph"; // the Change section of graph edits
     Result setGraph(const std::string& unit, json graph, std::string label, uint64_t mergeKey = 0);
+    // Replaces `object`'s animation edit document (anim/AnimOverrides.hpp JSON; null or an empty one removes it) as one
+    // transaction (`mergeKey` != 0 folds a key drag). Refused when the document is malformed, names another object or holds
+    // a clip the engine cannot encode. Published at once (anim::setAnimOverrides) and the attached world re-reads its clips
+    // (World::reloadAnims): Lara, enemies and script objects play the edit live; undo / redo take the same path.
+    static constexpr const char* kAnimSection = "anim";
+    Result setAnimEdits(const std::string& object, json doc, std::string label, uint64_t mergeKey = 0);
     // Sound emitter overrides (formats::SfxMarkerOverride, the document's "sfxMarkers"): marker `index` of `unit`'s
     // audio::parseSfxMarkers list gets `record` ({"id", "original", "position"?, "radius"?}; null: the original back),
     // published at once (GameSound re-reads the markers). One undo step; `mergeKey` folds a drag.
@@ -134,6 +140,8 @@ private:
     void write(const Transaction& t, bool undo);
     void live(const Transaction& t, bool undo);
     void publish();
+    void publishAnims(bool reload);
+    void reloadWorldAnims();
     static std::pair<std::string, std::string> address(const Key& k); // document (section, key)
 
     Project& project_;
@@ -143,6 +151,7 @@ private:
     const cdc::BigfileSet* bigfile_ = nullptr;
     std::optional<Transaction> batch_;
     bool unpublished_ = false;
+    bool animsPending_ = false;    // animation edits published by a key drag: the world re-reads at flush()
     bool deferredReenter_ = false; // a merged drag moved an intro that needs a reload: flush() does it
 };
 

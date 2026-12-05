@@ -1,7 +1,8 @@
 // Animation panel (docs/animation.md): pick Lara, an enemy or a script object with an anim set, browse its clips, play
 // one on an off-screen preview (or on the selected script object in the viewport), with the timeline, bones, root
 // motion, the clip's command events and anim patterns; while the world ticks, Lara's live anim layers and the
-// per-tick log of her state / clip changes. Inspection only (AnimWorkbench).
+// per-tick log of her state / clip changes. Edit mode (AnimEditUi / AnimEditor) edits the clips: dope sheet, curves,
+// pose handles, clip tools, events / patterns, import / export.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -10,6 +11,7 @@
 #include <imgui.h>
 #include <imgui_stdlib.h>
 
+#include "editor/AnimEditUi.hpp"
 #include "editor/EditorContext.hpp"
 #include "editor/Themes.hpp"
 
@@ -37,13 +39,13 @@ public:
         }
         const float listW = std::max(260.0f, ImGui::GetContentRegionAvail().x * 0.28f);
         ImGui::BeginChild("##clips", ImVec2(listW, 0), ImGuiChildFlags_ResizeX | ImGuiChildFlags_Borders);
-        drawClips(a);
+        drawClips(ctx, a);
         ImGui::EndChild();
         ImGui::SameLine();
         ImGui::BeginChild("##view", ImVec2(0, 0));
         const float side = std::clamp(std::min(ImGui::GetContentRegionAvail().x * 0.45f, ImGui::GetContentRegionAvail().y - 70), 160.0f, 512.0f);
         ImGui::BeginGroup();
-        drawPreview(a, side);
+        drawPreview(ctx, a, side);
         drawTimeline(ctx, a, side);
         ImGui::EndGroup();
         ImGui::SameLine();
@@ -56,6 +58,8 @@ public:
 
 private:
     std::string filter_, logFilter_, error_;
+    std::vector<size_t> shown_;
+    AnimEditUi ui_;
 
     void drawSubject(EditorContext& ctx, AnimWorkbench& a) {
         const auto& cur = a.subject();
@@ -82,16 +86,14 @@ private:
             ImGui::SameLine();
             ImGui::TextDisabled("clips: pc-w\\%s.drm  model: pc-w\\%s.drm  %zu clips, %zu patterns", a.data()->object.c_str(),
                                 a.data()->modelObject.c_str(), a.data()->clips.size(), a.data()->patterns.size());
-            ImGui::SameLine();
-            ImGui::TextDisabled("(?)");
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Inspection only: the engine has no override path for animation data (clips are decoded\n"
-                                  "from the DRMs; project overrides cover intros, IMF and lights), so clips cannot be edited.");
         }
+        const bool wasEdit = ctx.animEdit.editMode;
+        ui_.toolbar(ctx);
+        if (ctx.animEdit.editMode && !wasEdit) a.tab = "Dope sheet";
         if (!error_.empty()) ImGui::TextColored(themeColour(Tone::Error), "%s", error_.c_str());
     }
 
-    void drawClips(AnimWorkbench& a) {
+    void drawClips(EditorContext& ctx, AnimWorkbench& a) {
         ImGui::SetNextItemWidth(-1);
         ImGui::InputTextWithHint("##filter", "filter clips", &filter_);
         if (!ImGui::BeginTable("##cl", 4, ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable)) return;
@@ -102,17 +104,26 @@ private:
         ImGui::TableSetupColumn("Pat", ImGuiTableColumnFlags_WidthFixed, 28);
         ImGui::TableHeadersRow();
         const auto& clips = a.data()->clips;
-        for (size_t i = 0; i < clips.size(); ++i) {
+        shown_.clear();
+        if (!filter_.empty())
+            for (size_t i = 0; i < clips.size(); ++i)
+                if (clips[i].name.find(filter_) != std::string::npos) shown_.push_back(i);
+        // only the rows in view are built: Lara has 1700+ clips and the table redraws every frame
+        ImGuiListClipper clipper;
+        clipper.Begin(int(filter_.empty() ? clips.size() : shown_.size()));
+        while (clipper.Step())
+            for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
+            const size_t i = filter_.empty() ? size_t(row) : shown_[size_t(row)];
             const auto& c = clips[i];
-            if (!filter_.empty() && c.name.find(filter_) == std::string::npos) continue;
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
             ImGui::PushID(int(i));
             ImGui::BeginDisabled(!c.clip);
-            if (ImGui::Selectable(c.name.c_str(), a.clipIndex == int(i), ImGuiSelectableFlags_SpanAllColumns)) a.clipIndex = int(i), a.time = 0;
+            const std::string label = (a.isAdded(c) ? "+ " : a.isEdited(c) ? "* " : "") + c.name;
+            if (ImGui::Selectable(label.c_str(), a.clipIndex == int(i), ImGuiSelectableFlags_SpanAllColumns)) a.clipIndex = int(i), a.time = 0, ctx.animEdit.clearKeys();
             ImGui::EndDisabled();
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                ImGui::SetTooltip("anim %u, list #%d%s%s", c.animId, c.listIndex, c.error.empty() ? "" : "\n", c.error.c_str());
+                ImGui::SetTooltip("anim %u, list #%d%s%s%s", c.animId, c.listIndex, a.isAdded(c) ? " (added by the project)" : a.isEdited(c) ? " (edited by the project)" : "", c.error.empty() ? "" : "\n", c.error.c_str());
             ImGui::PopID();
             ImGui::TableNextColumn();
             if (c.clip) ImGui::Text("%.2f", c.clip->durationSeconds());
@@ -120,19 +131,20 @@ private:
             if (!c.events.empty()) ImGui::Text("%zu", c.events.size());
             ImGui::TableNextColumn();
             if (!c.patterns.empty()) ImGui::Text("%zu", c.patterns.size());
-        }
+            }
         ImGui::EndTable();
     }
 
-    void drawPreview(AnimWorkbench& a, float side) {
+    void drawPreview(EditorContext& ctx, AnimWorkbench& a, float side) {
         const ImVec2 p0 = ImGui::GetCursorScreenPos();
         if (a.image().empty()) ImGui::Dummy(ImVec2(side, side));
         else ImGui::Image(a.image().ref(), ImVec2(side, side));
+        const bool handleUsed = ui_.previewOverlay(ctx, p0, side);
         if (ImGui::IsItemHovered()) {
             const ImGuiIO& io = ImGui::GetIO();
-            if (ImGui::IsMouseDragging(ImGuiMouseButton_Left)) a.orbitYaw -= io.MouseDelta.x * 0.01f, a.orbitPitch -= io.MouseDelta.y * 0.01f;
+            if (!handleUsed && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) a.orbitYaw -= io.MouseDelta.x * 0.01f, a.orbitPitch -= io.MouseDelta.y * 0.01f;
             if (io.MouseWheel != 0) a.zoom = std::clamp(a.zoom * std::pow(1.15f, io.MouseWheel), 0.2f, 8.0f);
-            ImGui::SetTooltip("Drag: orbit, wheel: zoom");
+            ImGui::SetTooltip(ctx.animEdit.editMode ? "Drag: orbit, wheel: zoom, click a bone: select it, drag a ring / arrow: pose it" : "Drag: orbit, wheel: zoom");
         }
         if (!a.showBones || a.bones.empty() || !a.data()->skel()) return;
         // The pose's bones over the image, projected with the preview's camera (the model sits at the origin).
@@ -149,7 +161,7 @@ private:
         const auto& bones = a.data()->skel()->bones;
         for (size_t i = 0; i < bones.size() && i < a.bones.size(); ++i) {
             ImVec2 s, e;
-            const bool hi = int(i) == a.highlightBone;
+            const bool hi = int(i) == a.highlightBone || (ctx.animEdit.editMode && int(i) == ctx.animEdit.bone);
             if (!toScreen(glm::vec3(a.bones[i][3]), e)) continue;
             dl->AddCircleFilled(e, hi ? 4.0f : 1.5f, hi ? IM_COL32(255, 80, 80, 255) : IM_COL32(255, 220, 60, 140));
             if (bones[i].parent >= 0 && size_t(bones[i].parent) < a.bones.size() && toScreen(glm::vec3(a.bones[size_t(bones[i].parent)][3]), s))
@@ -197,11 +209,19 @@ private:
         if (!ImGui::BeginTabBar("##info")) return;
         const bool live = ctx.mode != Mode::Edit;
         const auto want = [&](const char* t) { return a.tab == t ? ImGuiTabItemFlags_SetSelected : 0; };
-        const ImGuiTabItemFlags f[] = {want("Clip"), want("Root motion"), want("Bones"), want("Lara live")};
+        const ImGuiTabItemFlags f[] = {want("Clip"), want("Root motion"), want("Bones"), want("Lara live"), want("Dope sheet"), want("Curves"), want("Pose"), want("Clip tools"), want("Events & patterns"), want("Import / Export")};
         a.tab.clear();
+        if (ctx.animEdit.editMode) {
+            if (ImGui::BeginTabItem("Dope sheet", nullptr, f[4])) ui_.dopeSheet(ctx), ImGui::EndTabItem();
+            if (ImGui::BeginTabItem("Curves", nullptr, f[5])) ui_.curves(ctx), ImGui::EndTabItem();
+            if (ImGui::BeginTabItem("Pose", nullptr, f[6])) ui_.pose(ctx), ImGui::EndTabItem();
+            if (ImGui::BeginTabItem("Clip tools", nullptr, f[7])) ui_.tools(ctx), ImGui::EndTabItem();
+            if (ImGui::BeginTabItem("Events & patterns", nullptr, f[8])) ui_.eventsAndPatterns(ctx), ImGui::EndTabItem();
+            if (ImGui::BeginTabItem("Import / Export", nullptr, f[9])) ui_.importExport(ctx), ImGui::EndTabItem();
+        }
         if (ImGui::BeginTabItem("Clip", nullptr, f[0])) drawClip(a), ImGui::EndTabItem();
         if (ImGui::BeginTabItem("Root motion", nullptr, f[1])) drawRoot(a), ImGui::EndTabItem();
-        if (ImGui::BeginTabItem("Bones", nullptr, f[2])) drawBones(a), ImGui::EndTabItem();
+        if (ImGui::BeginTabItem("Bones", nullptr, f[2])) drawBones(ctx, a), ImGui::EndTabItem();
         if (ImGui::BeginTabItem(live ? "Lara live###live" : "Lara live (Play)###live", nullptr, f[3])) drawLive(ctx, a), ImGui::EndTabItem();
         ImGui::EndTabBar();
     }
@@ -264,7 +284,7 @@ private:
         dl->AddCircleFilled(at(root_[k]), 4, IM_COL32(255, 80, 80, 255));
     }
 
-    void drawBones(AnimWorkbench& a) {
+    void drawBones(EditorContext& ctx, AnimWorkbench& a) {
         const scene::Skeleton* sk = a.data()->skel();
         if (!sk) return ImGui::TextDisabled("The model has no skeleton.");
         ImGui::TextDisabled("%zu segments; hover a row to mark it in the preview", sk->bones.size());
@@ -284,6 +304,7 @@ private:
             ImGui::TableNextColumn();
             ImGui::Text("%*s%zu", depth, "", i);
             if (ImGui::IsItemHovered()) a.highlightBone = int(i);
+            if (ImGui::IsItemClicked()) ctx.animEdit.bone = int(i);
             ImGui::TableNextColumn();
             ImGui::Text("%d", b.parent);
             ImGui::TableNextColumn();

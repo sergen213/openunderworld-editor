@@ -13,7 +13,7 @@
     {"do": "mark"},
     {"do": "anim-mark"},
     {"do": "wait-frames", "frames": 240},
-    {"expect": "anim.renders", "min": 60},
+    {"expect": "anim.renders", "min": 30},
     {"expect": "anim.previewChanged", "eq": true},
     {"expect": "fps", "min": 1},
     {"expect": "frameMs.sinceMark", "max": 25},

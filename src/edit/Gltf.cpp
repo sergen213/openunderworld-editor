@@ -1,6 +1,8 @@
 // Model and image exchange (Gltf.hpp).
 #include "edit/Gltf.hpp"
 
+#include "edit/AnimImport.hpp"
+
 #include "formats/Formats.hpp"
 
 #include <glm/glm.hpp>
@@ -413,17 +415,11 @@ glm::mat4 nodeMatrix(const json& n) {
     return m;
 }
 
-} // namespace
-
-ImportedModel importGltf(const fs::path& path, const ImportFrame& frame) {
-    ImportedModel out;
-    out.files.push_back(path);
-    Gltf g;
-    g.dir = path.parent_path(), g.out = &out;
+void loadGltfFile(Gltf& g, const fs::path& path) {
     const auto bytes = readBytes(path);
     std::vector<uint8_t> glbBin;
     bool glb = false;
-    try {
+    {
         if (bytes.size() >= 12 && std::memcmp(bytes.data(), "glTF", 4) == 0) {
             glb = true;
             uint32_t version, length;
@@ -453,6 +449,18 @@ ImportedModel importGltf(const fs::path& path, const ImportFrame& frame) {
                 g.buffers.push_back(g.uri(b["uri"].get<std::string>()));
             }
         }
+    }
+}
+
+} // namespace
+
+ImportedModel importGltf(const fs::path& path, const ImportFrame& frame) {
+    ImportedModel out;
+    out.files.push_back(path);
+    Gltf g;
+    g.dir = path.parent_path(), g.out = &out;
+    try {
+        loadGltfFile(g, path);
         // materials -> texture index in out.model.textures (ids 1..n), cached by material
         std::map<int, uint32_t> matTexture;
         std::map<std::string, uint32_t> made; // texture key -> id
@@ -595,6 +603,106 @@ ImportedModel importGltf(const fs::path& path, const ImportFrame& frame) {
 }
 
 // ---- OBJ import -----------------------------------------------------------------------------------------------------
+
+// ---- glTF animations ------------------------------------------------------------------------------------------------
+
+AnimSource readGltfAnimations(const fs::path& path, size_t skinIndex) {
+    AnimSource out;
+    out.file = path, out.format = "glTF";
+    ImportedModel unused;
+    Gltf g;
+    g.dir = path.parent_path(), g.out = &unused;
+    try {
+        loadGltfFile(g, path);
+        const json skins = g.j.value("skins", json::array());
+        if (skinIndex >= skins.size()) fail("the file has " + std::to_string(skins.size()) + " skin(s), no skin " + std::to_string(skinIndex));
+        const json& nodes = g.j.at("nodes");
+        std::vector<int> parentNode(nodes.size(), -1);
+        for (size_t i = 0; i < nodes.size(); ++i)
+            for (const auto& c : nodes[i].value("children", json::array())) parentNode.at(c.get<size_t>()) = int(i);
+        const json& jn = skins[skinIndex].at("joints");
+        std::map<size_t, int> jointOf;
+        for (size_t k = 0; k < jn.size(); ++k) jointOf[jn[k].get<size_t>()] = int(k);
+        if (jointOf.empty()) fail("the skin has no joints");
+        for (size_t k = 0; k < jn.size(); ++k) {
+            const size_t ni = jn[k].get<size_t>();
+            const json& n = nodes.at(ni);
+            SourceJoint sj;
+            sj.name = n.value("name", "joint " + std::to_string(k));
+            const glm::mat4 m = nodeMatrix(n);
+            sj.restPos = glm::vec3(m[3]);
+            if (n.contains("rotation") && !n.contains("matrix"))
+                sj.restRot = glm::quat(n["rotation"][3].get<float>(), n["rotation"][0].get<float>(), n["rotation"][1].get<float>(), n["rotation"][2].get<float>());
+            else {
+                glm::mat3 r(m);
+                for (int c = 0; c < 3; ++c) r[c] = glm::length(r[c]) > 1e-12f ? glm::normalize(r[c]) : r[c];
+                sj.restRot = glm::quat_cast(r);
+            }
+            int p = parentNode.at(ni);
+            glm::mat4 outer(1);
+            while (p >= 0 && !jointOf.contains(size_t(p))) outer = nodeMatrix(nodes[size_t(p)]) * outer, p = parentNode[size_t(p)];
+            if (p >= 0) sj.parent = jointOf[size_t(p)];
+            else sj.outer = outer;
+            if (p >= 0 && outer != glm::mat4(1)) out.warnings.push_back("joint '" + sj.name + "': non-joint nodes between it and its parent joint are ignored");
+            out.joints.push_back(std::move(sj));
+        }
+        size_t droppedScale = 0, droppedNodes = 0;
+        for (const auto& a : g.j.value("animations", json::array())) {
+            SourceClip c;
+            c.name = a.value("name", "animation " + std::to_string(out.clips.size()));
+            c.tracks.assign(out.joints.size(), {});
+            for (const auto& ch : a.at("channels")) {
+                const json& target = ch.at("target");
+                if (!target.contains("node")) continue;
+                const auto jt = jointOf.find(target["node"].get<size_t>());
+                const std::string pathName = target.at("path").get<std::string>();
+                if (jt == jointOf.end()) {
+                    ++droppedNodes;
+                    continue;
+                }
+                const json& smp = a.at("samplers").at(ch.at("sampler").get<size_t>());
+                const std::string interp = smp.value("interpolation", "LINEAR");
+                const auto times = g.floats(smp.at("input").get<size_t>(), 1);
+                const int comps = pathName == "rotation" ? 4 : 3;
+                if (pathName != "rotation" && pathName != "translation") {
+                    droppedScale += pathName == "scale";
+                    continue;
+                }
+                auto vals = g.floats(smp.at("output").get<size_t>(), comps);
+                const size_t per = interp == "CUBICSPLINE" ? 3 : 1; // in-tangent, value, out-tangent: the value is kept
+                if (vals.size() < times.size() * per * size_t(comps)) fail("an animation sampler has fewer outputs than inputs");
+                SourceTrack& tr = c.tracks[size_t(jt->second)];
+                std::vector<float> tt(times.begin(), times.end());
+                if (pathName == "translation") {
+                    tr.tt = tt, tr.stepT = interp == "STEP";
+                    for (size_t i = 0; i < times.size(); ++i) {
+                        const float* v = &vals[(i * per + (per == 3 ? 1 : 0)) * 3];
+                        tr.t.emplace_back(v[0], v[1], v[2]);
+                    }
+                } else {
+                    tr.rt = tt, tr.stepR = interp == "STEP";
+                    for (size_t i = 0; i < times.size(); ++i) {
+                        const float* v = &vals[(i * per + (per == 3 ? 1 : 0)) * 4];
+                        glm::quat q(v[3], v[0], v[1], v[2]);
+                        tr.r.push_back(glm::length(q) > 1e-12f ? glm::normalize(q) : glm::quat(1, 0, 0, 0));
+                    }
+                }
+                if (!times.empty()) c.duration = std::max(c.duration, times.back());
+            }
+            out.clips.push_back(std::move(c));
+        }
+        if (droppedScale) out.warnings.push_back(std::to_string(droppedScale) + " scale channel(s) ignored (the game's clips keep their scales)");
+        if (droppedNodes) out.warnings.push_back(std::to_string(droppedNodes) + " channel(s) of nodes that are not joints of the skin ignored");
+        if (out.clips.empty()) fail("the file has no animations");
+    } catch (const json::exception& e) {
+        fail(path.string() + ": " + e.what());
+    } catch (const std::runtime_error& e) {
+        const std::string w = e.what();
+        if (w.starts_with(path.string())) throw;
+        fail(path.string() + ": " + w);
+    }
+    return out;
+}
 
 namespace {
 std::string trim(std::string s) {

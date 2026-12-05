@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "name": "project play fixture: an editor project with an edited Lara clip (ng_idle at twice the speed, animations/lara.json), saved to proj/",
+  "maxFrames": 900,
+  "steps": [
+    {"do": "wait-frames", "frames": 10},
+    {"do": "new-project", "path": "proj", "name": "AnimFixture"},
+    {"do": "wait-frames", "frames": 10},
+    {"do": "toggle-panel", "panel": "Animation", "open": true},
+    {"do": "anim-subject", "subject": "lara"},
+    {"do": "anim-clip", "name": "ng_idle"},
+    {"do": "anim-edit-mode", "on": true},
+    {"do": "anim-edit-op", "op": "speed", "units": 50},
+    {"do": "wait-frames", "frames": 5},
+    {"expect": "animedit.timePerKey", "eq": 50},
+    {"do": "save-project"},
+    {"do": "wait-frames", "frames": 10},
+    {"expect": "project.dirty", "eq": false},
+    {"expect": "animedit.file", "eq": true}
+  ]
+}

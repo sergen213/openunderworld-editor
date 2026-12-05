@@ -26,6 +26,7 @@
 #include "edit/History.hpp"
 #include "edit/InstanceIndex.hpp"
 #include "edit/Project.hpp"
+#include "editor/AnimEditor.hpp"
 #include "editor/AnimWorkbench.hpp"
 #include "editor/AudioWorkbench.hpp"
 #include "editor/FxWorkbench.hpp"
@@ -199,6 +200,7 @@ struct EditorContext {
     AudioWorkbench audio; // the Audio panel's sources, preview, sound emitters and play log (AudioWorkbench.cpp)
     FxWorkbench effects;  // the Effects panel's object effects, tweaks and preview (FxWorkbench.cpp)
     AnimWorkbench anim; // the Animation panel's subject, timeline, preview and Lara's transition log (AnimWorkbench.cpp)
+    AnimEditor animEdit; // the Animation panel's Edit mode: selection, clipboards, every clip edit (AnimEditor.cpp)
     std::string eventGraphTab; // a request: the Event Graph panel shows this tab ("Authored" | "Level wiring") once
     std::string graphsSource_;            // the project dir + graphsVersion the runtime last took (Gameplay.cpp)
     // The loaded units' script objects for inspection: the World's own once it ticked; before that (a fresh Edit world

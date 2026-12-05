@@ -69,6 +69,7 @@ stops after 4096 node runs in one tick (a loop), logged.
 | Play Sound | Action | DTP id | a 2D sound from generalbank by DTP id (as the menus play theirs) |
 | Start Effect | Action | object, definition, at uid | particle definition N of an object's effects at an instance (0 = Lara) |
 | Move Instance | Action | uid, offset | displaces the script object from its placement (its body transform: drawn there; the intro is not edited) |
+| Play Lara Clip | Action | clip name, mirror | Lara plays a clip of her animation library once (a clip the project edited or added in the Animation panel too), then stands idle |
 | Camera Shake | Action | shake id, seconds | a camera shake by its DTP id |
 | Print | Action | text | writes `graph: <unit>: <text>` to the log |
 | Set Flag / Add To Counter | Action | name, value | session variables shared by every graph |

@@ -112,6 +112,7 @@ void EditorContext::closeProject() {
     project.reset();
     recovered = settingsDirty = false;
     formats::clearUnitOverrides();
+    anim::clearAnimOverrides();
     if (mode == Mode::Edit) reenter(); // else Stop's fresh World loads without them
     std::fprintf(stderr, "ou-editor: project closed\n");
 }

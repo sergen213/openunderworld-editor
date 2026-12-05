@@ -84,6 +84,12 @@ const Migrations& documentMigrations() {
     return steps;
 }
 
+const Migrations& animationMigrations() {
+    // Version 1 is the first: a later one adds its step n -> n + 1 here (the engine reader refuses newer documents).
+    static const Migrations steps{};
+    return steps;
+}
+
 // ---- document ------------------------------------------------------------------------------------------------------
 
 Document::Document(std::string unit) : unit_(std::move(unit)), data_(json::object()) {
@@ -215,6 +221,20 @@ json readGraph(const fs::path& p, const std::string& unit) {
     }
 }
 
+// animations/<object>.json parsed and migrated; the object name is the file's.
+json readAnim(const fs::path& p, const Migrations& steps) {
+    try {
+        json j = json::parse(readFile(p));
+        migrate(j, "version", anim::kAnimOverridesVersion, steps);
+        std::string object;
+        anim::readObjectAnimEdits(j.dump(), &object); // malformed documents are refused at open
+        if (object != p.stem().string()) throw ProjectError("names another object than " + p.stem().string());
+        return j;
+    } catch (const std::exception& e) {
+        throw ProjectError(p.string() + ": " + e.what());
+    }
+}
+
 // An autosave newer than its saved file by time (save() removes the autosaves: one written in the save's clock tick
 // counts) and by content, or one without a saved file.
 bool newerAutosave(const fs::path& autosave, const fs::path& saved) {
@@ -325,7 +345,7 @@ Project Project::create(const fs::path& dir, std::string name, const fs::path& g
     Project p;
     p.dir_ = fs::absolute(dir), p.name_ = std::move(name), p.gameDir_ = gameDir, p.openedVersion_ = kVersion;
     if (tmpl) { // the saved files only: no autosaves, cache or screenshots
-        for (const char* sub : {"levels", "assets", "generated", "variants"})
+        for (const char* sub : {"levels", "assets", "generated", "variants", "animations"})
             if (fs::is_directory(tmpl->dir() / sub))
                 fs::copy(tmpl->dir() / sub, p.dir_ / sub, fs::copy_options::recursive | fs::copy_options::overwrite_existing);
         p.settings_ = tmpl->settings();
@@ -343,7 +363,7 @@ Project::Info Project::info(const fs::path& dir, const Migrations& projectSteps)
     return i;
 }
 
-Project Project::open(const fs::path& dir, const Migrations& projectSteps, const Migrations& documentSteps) {
+Project Project::open(const fs::path& dir, const Migrations& projectSteps, const Migrations& documentSteps, const Migrations& animationSteps) {
     Project p;
     const json j = readProjectJson(dir, projectSteps, &p.openedVersion_);
     p.dir_ = fs::absolute(dir);
@@ -367,6 +387,9 @@ Project Project::open(const fs::path& dir, const Migrations& projectSteps, const
             if (d.unit() != e.path().stem().string()) throw ProjectError(e.path().string() + ": unit '" + d.unit() + "' does not match the file name");
             p.documents_.emplace(d.unit(), std::move(d));
         }
+    if (fs::is_directory(dir / "animations"))
+        for (const auto& e : fs::directory_iterator(dir / "animations"))
+            if (e.is_regular_file() && e.path().extension() == ".json") p.anims_[e.path().stem().string()] = readAnim(e.path(), animationSteps);
     return p;
 }
 
@@ -401,6 +424,18 @@ void Project::save(const std::function<std::optional<formats::Unit>(const std::s
             problems.push_back(unit + ".graph.json: " + e.what());
         }
     }
+    for (const auto& [object, a] : anims_) {
+        try {
+            std::string named;
+            const auto edits = anim::readObjectAnimEdits(a.dump(), &named);
+            if (named != object) problems.push_back("animations/" + object + ".json: names another object");
+            for (const auto& c : edits.clips) anim::encodeClip(c.clip); // what the engine will encode: refused here, not when a world loads it
+        } catch (const std::exception& e) {
+            problems.push_back("animations/" + object + ".json: " + e.what());
+        }
+        if (const auto v = versionOnDisk(dir_ / "animations" / (object + ".json"), "version"); v > anim::kAnimOverridesVersion)
+            problems.push_back("animations/" + object + ".json: written by a newer editor (version " + std::to_string(v) + "), left unchanged");
+    }
     // A file a newer editor wrote since this project was opened is never overwritten (its data would be lost).
     if (const auto v = versionOnDisk(dir_ / "project.json", "version"); v > kVersion)
         problems.push_back("project.json: written by a newer editor (version " + std::to_string(v) + "), left unchanged");
@@ -424,6 +459,12 @@ void Project::save(const std::function<std::optional<formats::Unit>(const std::s
     for (const auto& unit : removedGraphs_)
         if (!graphs_.contains(unit)) fs::remove(dir_ / "levels" / (unit + ".graph.json"), ec);
     removedGraphs_.clear();
+    if (!anims_.empty()) fs::create_directories(dir_ / "animations");
+    for (const auto& [object, a] : anims_) writeAtomic(dir_ / "animations" / (object + ".json"), a.dump(2) + "\n");
+    for (const auto& object : removedAnims_)
+        if (!anims_.contains(object)) fs::remove(dir_ / "animations" / (object + ".json"), ec);
+    removedAnims_.clear();
+    for (const auto& [object, a] : anims_) fs::remove(dir_ / ".autosave" / "animations" / (object + ".json"), ec);
     for (const auto& [unit, d] : documents_) fs::remove(dir_ / ".autosave" / (unit + ".json"), ec);
     for (const auto& [unit, g] : graphs_) fs::remove(dir_ / ".autosave" / (unit + ".graph.json"), ec);
 }
@@ -434,7 +475,7 @@ void Project::saveAs(const fs::path& dir, const fs::path& gameDir,
     if (inside(dir, dir_)) throw ProjectError(dir.string() + ": inside the project itself");
     const fs::path old = dir_;
     fs::create_directories(dir);
-    for (const char* sub : {"levels", "assets", "generated", "variants", "screenshots"})
+    for (const char* sub : {"levels", "assets", "generated", "variants", "screenshots", "animations"})
         if (fs::is_directory(old / sub)) fs::copy(old / sub, dir / sub, fs::copy_options::recursive | fs::copy_options::overwrite_existing);
     dir_ = fs::absolute(dir).lexically_normal();
     try {
@@ -450,6 +491,8 @@ void Project::autosave() const {
     for (const auto& [unit, d] : documents_)
         if (!d.empty() || fs::exists(dir_ / "levels" / (unit + ".json"))) writeAtomic(dir_ / ".autosave" / (unit + ".json"), d.toJson());
     for (const auto& [unit, g] : graphs_) writeAtomic(dir_ / ".autosave" / (unit + ".graph.json"), g.dump(2) + "\n");
+    if (!anims_.empty()) fs::create_directories(dir_ / ".autosave" / "animations");
+    for (const auto& [object, a] : anims_) writeAtomic(dir_ / ".autosave" / "animations" / (object + ".json"), a.dump(2) + "\n");
 }
 
 std::vector<std::string> Project::recoverable() const {
@@ -460,6 +503,10 @@ std::vector<std::string> Project::recoverable() const {
         if (newerAutosave(e.path(), dir_ / "levels" / e.path().filename()))
             out.push_back(graphUnit(e.path()).value_or(e.path().stem().string()));
     }
+    std::error_code ec;
+    for (const auto& e : fs::directory_iterator(dir_ / ".autosave" / "animations", ec))
+        if (e.is_regular_file() && e.path().extension() == ".json" && newerAutosave(e.path(), dir_ / "animations" / e.path().filename()))
+            out.push_back("animations/" + e.path().stem().string());
     std::ranges::sort(out);
     out.erase(std::unique(out.begin(), out.end()), out.end()); // a document and a graph of one unit
     return out;
@@ -469,9 +516,17 @@ void Project::discardAutosaves() {
     std::error_code ec;
     for (const auto& e : fs::directory_iterator(dir_ / ".autosave", ec))
         if (e.path().extension() == ".json") fs::remove(e.path(), ec);
+    fs::remove_all(dir_ / ".autosave" / "animations", ec);
 }
 
 void Project::recover(const std::string& unit) {
+    if (unit.starts_with("animations/")) { // an object's animation edits
+        const std::string object = unit.substr(11);
+        const fs::path a = dir_ / ".autosave" / "animations" / (object + ".json");
+        if (!newerAutosave(a, dir_ / "animations" / (object + ".json"))) throw ProjectError(unit + ": no newer autosave");
+        anims_[object] = readAnim(a, animationMigrations()), ++animsVersion_;
+        return;
+    }
     const fs::path doc = dir_ / ".autosave" / (unit + ".json"), graph = dir_ / ".autosave" / (unit + ".graph.json");
     const bool docNewer = newerAutosave(doc, dir_ / "levels" / (unit + ".json"));
     const bool graphNewer = newerAutosave(graph, dir_ / "levels" / (unit + ".graph.json"));
@@ -487,6 +542,23 @@ void Project::recover(const std::string& unit) {
 json Project::graph(const std::string& unit) const {
     const auto it = graphs_.find(unit);
     return it == graphs_.end() ? json() : it->second;
+}
+
+json Project::anim(const std::string& object) const {
+    const auto it = anims_.find(object);
+    return it == anims_.end() ? json() : it->second;
+}
+
+void Project::setAnim(const std::string& object, json doc) {
+    if (doc.is_null()) anims_.erase(object), removedAnims_.insert(object);
+    else anims_[object] = std::move(doc);
+    ++animsVersion_;
+}
+
+anim::AnimOverrideSet Project::animSet() const {
+    anim::AnimOverrideSet set;
+    for (const auto& [object, a] : anims_) set[object] = anim::readObjectAnimEdits(a.dump());
+    return set;
 }
 
 void Project::setGraph(const std::string& unit, json graph) {
