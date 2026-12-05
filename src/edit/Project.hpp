@@ -8,6 +8,7 @@
 // Writes are atomic (temp file, fsync, rename; the previous file kept as .bak) and validated first.
 #pragma once
 
+#include "anim/AnimOverrides.hpp"
 #include "edit/Key.hpp"
 #include "formats/Formats.hpp"
 #include "formats/Overrides.hpp"
@@ -38,6 +39,7 @@ void migrate(json& doc, const char* field, int target, const Migrations& steps);
 // The editor's own chains (Project.cpp: the format history), the defaults of Project::open and Document::fromJson.
 const Migrations& projectMigrations();  // project.json "version"
 const Migrations& documentMigrations(); // levels/<unit>.json "editorVersion"
+const Migrations& animationMigrations(); // animations/<object>.json "version" (anim::kAnimOverridesVersion)
 
 // A Document section (docs/ARCHITECTURE.md §5 "Adding a project section"). In memory every section is an object keyed
 // by string; a UidArray section is written as a uid-ordered array of records carrying "uid". Engine sections form the
@@ -111,7 +113,8 @@ public:
     static Project create(const std::filesystem::path& dir, std::string name, const std::filesystem::path& gameDir,
                           const std::filesystem::path& templateDir = {});
     static Project open(const std::filesystem::path& dir, const Migrations& projectSteps = projectMigrations(),
-                        const Migrations& documentSteps = documentMigrations());
+                        const Migrations& documentSteps = documentMigrations(),
+                        const Migrations& animationSteps = animationMigrations());
     // project.json alone (migrated; no level documents read): what a project browser lists. Throws ProjectError.
     struct Info {
         std::string name, description, author;
@@ -149,6 +152,16 @@ public:
     void setGraph(const std::string& unit, json graph);
     uint64_t graphsVersion() const { return graphsVersion_; }
 
+    // Animation edits (docs/animation.md "Editing"): one document per object (the DRM stem, lower case), animations/<object>.json
+    // in the engine's anim/AnimOverrides.hpp schema (versioned; animationMigrations()). anim() is null when the object has
+    // none; setAnim(null) removes it. animsVersion() bumps on every change (open, set, recover). animSet() is what to
+    // publish (anim::setAnimOverrides); throws cdc::FormatError on a malformed document.
+    const std::map<std::string, json>& animations() const { return anims_; }
+    json anim(const std::string& object) const;
+    void setAnim(const std::string& object, json doc);
+    uint64_t animsVersion() const { return animsVersion_; }
+    anim::AnimOverrideSet animSet() const;
+
     // Validates every document against its unit's original data (`original`, e.g. formats::parseOriginalUnit of the
     // bigfile's DRM; null skips that check, malformed records are still refused) and every graph, and writes
     // project.json, every document and graph atomically. Throws ProjectError listing every problem; nothing is written
@@ -182,6 +195,9 @@ private:
     std::map<std::string, json> graphs_;
     std::set<std::string> removedGraphs_; // setGraph(null) of a unit whose graph file may exist: deleted by save()
     uint64_t graphsVersion_ = 0;
+    std::map<std::string, json> anims_;     // animation edits per object (animations/<object>.json)
+    std::set<std::string> removedAnims_;    // setAnim(null) of an object whose file may exist: deleted by save()
+    uint64_t animsVersion_ = 0;
 };
 
 } // namespace ou::edit

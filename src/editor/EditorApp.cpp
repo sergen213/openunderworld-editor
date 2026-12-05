@@ -14,6 +14,7 @@
 
 #include "formats/Formats.hpp"
 #include "formats/Overrides.hpp"
+#include "editor/AnimEditor.hpp"
 #include "editor/Layouts.hpp"
 #include "editor/LevelTools.hpp"
 #include "editor/Levels.hpp"
@@ -80,6 +81,7 @@ EditorApp::EditorApp(LogCapture* log, std::optional<EditorTest> test, std::files
     registerLayoutCommands(ctx_.commands);
     registerThemeCommands(ctx_.commands);
     registerSearchCommands(ctx_.commands);
+    registerAnimEditCommands(ctx_.commands);
 }
 EditorApp::~EditorApp() { shutdown(); }
 
@@ -227,6 +229,7 @@ void EditorApp::shutdown() {
     }
     ctx_.edits.reset(), ctx_.project.reset(); // before the World goes
     formats::clearUnitOverrides();
+    anim::clearAnimOverrides();
     for (const auto& p : ctx_.panels)
         if (p->closable()) ctx_.prefs.set("/panels/" + p->id(), p->visible);
     ctx_.saveViewSettings();

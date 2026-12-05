@@ -1,0 +1,687 @@
+{
+  "version": 1,
+  "name": "animation editing: a clip of Lara's duplicated, posed (Euler fields, handles), edited by key / clip operations, events and patterns, exported to glTF and imported back, saved and reopened; an edit shows live on a script object's preview and instance",
+  "maxFrames": 6000,
+  "steps": [
+    {
+      "do": "open-level",
+      "unit": "l2_cliffclimb"
+    },
+    {
+      "do": "wait-frames",
+      "frames": 20
+    },
+    {
+      "do": "new-project",
+      "path": "proj",
+      "name": "AnimEdit"
+    },
+    {
+      "do": "wait-frames",
+      "frames": 10
+    },
+    {
+      "do": "toggle-panel",
+      "panel": "Animation",
+      "open": true
+    },
+    {
+      "do": "anim-subject",
+      "subject": "lara"
+    },
+    {
+      "do": "anim-clip",
+      "name": "drop_to_ledgeb"
+    },
+    {
+      "expect": "animedit.file",
+      "eq": false
+    },
+    {
+      "do": "anim-edit-mode",
+      "on": true
+    },
+    {
+      "do": "wait-frames",
+      "frames": 3
+    },
+    {
+      "expect": "animedit.why",
+      "eq": ""
+    },
+    {
+      "expect": "animedit.edited",
+      "eq": false
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "duplicate-clip",
+      "name": "ou_wave"
+    },
+    {
+      "expect": "anim.clip",
+      "eq": "ou_wave"
+    },
+    {
+      "expect": "animedit.added",
+      "eq": 1
+    },
+    {
+      "expect": "animedit.edited",
+      "eq": true
+    },
+    {
+      "expect": "project.dirty",
+      "eq": true
+    },
+    {
+      "expect": "animedit.published",
+      "eq": true
+    },
+    {
+      "expect": "animedit.keys",
+      "min": 6
+    },
+    {
+      "do": "anim-edit-select",
+      "first": 1,
+      "last": 4,
+      "clear": true
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "trim"
+    },
+    {
+      "expect": "animedit.keys",
+      "eq": 4
+    },
+    {
+      "do": "anim-edit-value",
+      "bone": 0,
+      "channel": 0,
+      "key": 0,
+      "value": 0.0
+    },
+    {
+      "do": "anim-edit-value",
+      "bone": 0,
+      "channel": 1,
+      "key": 0,
+      "value": 0.0
+    },
+    {
+      "do": "anim-edit-value",
+      "bone": 0,
+      "channel": 2,
+      "key": 0,
+      "value": 0.0
+    },
+    {
+      "do": "anim-edit-select",
+      "key": 0,
+      "clear": true
+    },
+    {
+      "do": "anim-edit-drag",
+      "bone": 0,
+      "axis": 2,
+      "degrees": 20
+    },
+    {
+      "expect": "animedit.euler.0.0.2",
+      "min": 29.9
+    },
+    {
+      "expect": "animedit.euler.0.0.2",
+      "max": 30.1
+    },
+    {
+      "do": "undo"
+    },
+    {
+      "expect": "animedit.euler.0.0.2",
+      "max": 0.01
+    },
+    {
+      "expect": "animedit.euler.0.0.2",
+      "min": -0.01
+    },
+    {
+      "do": "redo"
+    },
+    {
+      "expect": "animedit.euler.0.0.2",
+      "min": 29.9
+    },
+    {
+      "do": "anim-edit-pose",
+      "bone": 1,
+      "key": 2,
+      "euler": [
+        10,
+        20,
+        30
+      ]
+    },
+    {
+      "expect": "animedit.euler.1.2.0",
+      "min": 9.9
+    },
+    {
+      "expect": "animedit.euler.1.2.0",
+      "max": 10.1
+    },
+    {
+      "expect": "animedit.euler.1.2.2",
+      "min": 29.9
+    },
+    {
+      "expect": "animedit.euler.1.2.2",
+      "max": 30.1
+    },
+    {
+      "do": "anim-edit-pose",
+      "bone": 0,
+      "key": 3,
+      "translation": [
+        500,
+        -20,
+        40
+      ]
+    },
+    {
+      "expect": "animedit.trans.0.3",
+      "eq": [
+        500.0,
+        -20.0,
+        40.0
+      ]
+    },
+    {
+      "do": "anim-edit-value",
+      "bone": 3,
+      "channel": 0,
+      "key": 99,
+      "value": 1.0,
+      "refused": true
+    },
+    {
+      "do": "anim-edit-select",
+      "key": 0,
+      "clear": true
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "insert",
+      "count": 2
+    },
+    {
+      "expect": "animedit.keys",
+      "eq": 6
+    },
+    {
+      "do": "anim-edit-select",
+      "first": 1,
+      "last": 2,
+      "clear": true
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "delete"
+    },
+    {
+      "expect": "animedit.keys",
+      "eq": 4
+    },
+    {
+      "do": "anim-edit-select",
+      "first": 0,
+      "last": 0,
+      "clear": true
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "duplicate"
+    },
+    {
+      "expect": "animedit.keys",
+      "eq": 5
+    },
+    {
+      "do": "anim-edit-value",
+      "bone": 2,
+      "channel": 0,
+      "key": 0,
+      "value": 0.5
+    },
+    {
+      "do": "anim-edit-select",
+      "first": 0,
+      "last": 0,
+      "clear": true
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "copy"
+    },
+    {
+      "do": "anim-edit-select",
+      "key": 4,
+      "clear": true
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "paste"
+    },
+    {
+      "expect": "animedit.value.2.0.4",
+      "eq": 0.5
+    },
+    {
+      "do": "anim-edit-select",
+      "first": 4,
+      "last": 4,
+      "clear": true
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "move",
+      "delta": -1
+    },
+    {
+      "expect": "animedit.value.2.0.3",
+      "eq": 0.5
+    },
+    {
+      "do": "anim-edit-select",
+      "first": 0,
+      "last": 4,
+      "clear": true
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "scale",
+      "count": 9
+    },
+    {
+      "expect": "animedit.keys",
+      "eq": 9
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "retime",
+      "count": 5
+    },
+    {
+      "expect": "animedit.keys",
+      "eq": 5
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "speed",
+      "units": 200
+    },
+    {
+      "expect": "animedit.timePerKey",
+      "eq": 200
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "speed",
+      "units": 0,
+      "refused": true
+    },
+    {
+      "do": "anim-edit-select",
+      "first": 0,
+      "last": 3,
+      "clear": true
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "trim"
+    },
+    {
+      "do": "anim-edit-value",
+      "bone": 2,
+      "channel": 0,
+      "key": 0,
+      "value": 0.25
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "reverse"
+    },
+    {
+      "expect": "animedit.value.2.0.3",
+      "eq": 0.25
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "mirror"
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "mirror"
+    },
+    {
+      "expect": "animedit.value.2.0.3",
+      "min": 0.2499
+    },
+    {
+      "expect": "animedit.value.2.0.3",
+      "max": 0.2501
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "loop-blend",
+      "count": 2
+    },
+    {
+      "do": "anim-edit-pose",
+      "bone": 0,
+      "key": 3,
+      "translation": [
+        900,
+        0,
+        0
+      ]
+    },
+    {
+      "expect": "animedit.rootDx",
+      "min": 1
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "root-scale",
+      "factor": 2,
+      "axes": 1
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "root-zero",
+      "axes": 3
+    },
+    {
+      "expect": "animedit.rootDx",
+      "eq": 0
+    },
+    {
+      "do": "anim-edit-events",
+      "events": [
+        [
+          3,
+          1,
+          2
+        ],
+        [
+          4,
+          0,
+          3
+        ]
+      ]
+    },
+    {
+      "expect": "animedit.events",
+      "eq": 2
+    },
+    {
+      "do": "anim-edit-pattern",
+      "append": true,
+      "rate": 1.5,
+      "mode": 2
+    },
+    {
+      "expect": "anim.patterns",
+      "eq": 1
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "rename",
+      "name": "ou_wave2"
+    },
+    {
+      "expect": "anim.clip",
+      "eq": "ou_wave2"
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "copy-clip"
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "paste-clip",
+      "name": "ou_copy"
+    },
+    {
+      "expect": "animedit.added",
+      "eq": 2
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "delete-clip"
+    },
+    {
+      "expect": "animedit.added",
+      "eq": 1
+    },
+    {
+      "do": "anim-clip",
+      "name": "drop_to_ledgeb"
+    },
+    {
+      "expect": "animedit.edited",
+      "eq": false
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "revert-clip",
+      "refused": true
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "delete-clip",
+      "refused": true
+    },
+    {
+      "do": "anim-edit-value",
+      "bone": 0,
+      "channel": 6,
+      "key": 0,
+      "value": 321.0
+    },
+    {
+      "expect": "animedit.edited",
+      "eq": true
+    },
+    {
+      "do": "anim-edit-op",
+      "op": "revert-clip"
+    },
+    {
+      "expect": "animedit.edited",
+      "eq": false
+    },
+    {
+      "do": "anim-export",
+      "dir": "export",
+      "name": "drop"
+    },
+    {
+      "expect": "animedit.export.files",
+      "min": 3
+    },
+    {
+      "expect": "animedit.export.exist",
+      "min": 3
+    },
+    {
+      "do": "anim-import",
+      "path": "export/drop.gltf",
+      "name": "ou_imported",
+      "scale": 1.0,
+      "yUp": true,
+      "apply": true
+    },
+    {
+      "expect": "animedit.import.mapped",
+      "min": 40
+    },
+    {
+      "expect": "animedit.import.clips",
+      "eq": 1
+    },
+    {
+      "expect": "animedit.added",
+      "eq": 2
+    },
+    {
+      "expect": "anim.clip",
+      "eq": "ou_imported"
+    },
+    {
+      "do": "save-project"
+    },
+    {
+      "expect": "project.dirty",
+      "eq": false
+    },
+    {
+      "expect": "animedit.file",
+      "eq": true
+    },
+    {
+      "expect": "animedit.fileClips",
+      "min": 2
+    },
+    {
+      "do": "close-project"
+    },
+    {
+      "do": "open-project",
+      "path": "proj"
+    },
+    {
+      "do": "wait-frames",
+      "frames": 20
+    },
+    {
+      "do": "anim-subject",
+      "subject": "lara"
+    },
+    {
+      "do": "anim-edit-mode",
+      "on": true
+    },
+    {
+      "expect": "animedit.added",
+      "eq": 2
+    },
+    {
+      "do": "anim-clip",
+      "name": "ou_wave2"
+    },
+    {
+      "expect": "animedit.keys",
+      "eq": 4
+    },
+    {
+      "expect": "animedit.published",
+      "eq": true
+    },
+    {
+      "do": "play"
+    },
+    {
+      "do": "wait-frames",
+      "frames": 30
+    },
+    {
+      "expect": "animedit.published",
+      "eq": true
+    },
+    {
+      "do": "stop"
+    },
+    {
+      "do": "wait-frames",
+      "frames": 10
+    },
+    {
+      "do": "select-uid",
+      "uid": 3838
+    },
+    {
+      "do": "anim-subject",
+      "uid": 3838
+    },
+    {
+      "do": "anim-set",
+      "onInstance": true,
+      "inPlace": false,
+      "loop": false
+    },
+    {
+      "do": "anim-time",
+      "seconds": 0
+    },
+    {
+      "do": "wait-frames",
+      "frames": 5
+    },
+    {
+      "do": "anim-mark"
+    },
+    {
+      "do": "anim-edit-value",
+      "bone": 0,
+      "channel": 6,
+      "key": 0,
+      "value": 777.0
+    },
+    {
+      "do": "wait-frames",
+      "frames": 5
+    },
+    {
+      "expect": "anim.previewChanged",
+      "eq": true
+    },
+    {
+      "expect": "animedit.value.0.6.0",
+      "eq": 777.0
+    },
+    {
+      "expect": "animedit.publishedClips",
+      "min": 1
+    },
+    {
+      "do": "screenshot",
+      "path": "edited_instance.ppm"
+    },
+    {
+      "do": "wait-frames",
+      "frames": 2
+    },
+    {
+      "do": "undo"
+    },
+    {
+      "do": "wait-frames",
+      "frames": 5
+    },
+    {
+      "expect": "animedit.value.0.6.0",
+      "ne": 777.0
+    },
+    {
+      "do": "anim-set",
+      "onInstance": false
+    },
+    {
+      "do": "wait-frames",
+      "frames": 3
+    }
+  ]
+}

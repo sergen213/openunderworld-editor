@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+* **Animation editor**: the Animation panel's Edit mode edits clips and saves them with the project
+  (`animations/<object>.json`, undoable, in Save As / autosave / recovery / Project Settings): a dope sheet and curve
+  editor (Euler display), pose handles in the preview with onion skin, key operations (insert, delete, duplicate, move,
+  stretch, trim, copy / paste), clip operations (speed, resample, reverse, loop-blend, mirror, root motion scale / zero,
+  duplicate, rename, delete, revert), command events and anim patterns, and import of glTF / BVH animations (bone map
+  with a report, retargeting, resampling) and export of a clip as glTF. Edits show live on the preview, script objects and
+  from the next Play / Simulate on Lara and the enemies, and in `ou-game --project`. Every operation is a command and an
+  editor-test step. New event graph node **Play Lara Clip**.
+
 ## 0.2.0 — 2026-12-04
 
 * **Editor launcher** (`ou-editor-launcher`, Qt 6), the AppImage's and the desktop entry's default: a project browser

@@ -43,16 +43,22 @@ std::vector<AnimWorkbench::Subject> AnimWorkbench::subjects(EditorContext& ctx) 
 std::string AnimWorkbench::select(EditorContext& ctx, const Subject& s) {
     std::unique_ptr<edit::AnimSubject> d;
     try {
+        const cdc::UnfilteredReads retail; // the game data's own clips: the project's edits are laid over them (syncEdits)
         d = std::make_unique<edit::AnimSubject>(edit::loadAnimSubject(*ctx.host->bigfile, s.object, s.model));
     } catch (const std::exception& e) {
         return s.label + ": " + e.what();
     }
+    std::vector<edit::ClipInfo> extras;
     if (s.kind == Kind::Lara) // her weapon / vehicle clips live in other DRMs (AnimLibrary "<object>:<clip>"), same skeleton
         for (const auto& [name, c] : ctx.host->world->anims().clips)
-            if (!d->find(name)) d->clips.push_back({name, c.id, -1, c});
+            if (!d->find(name)) extras.push_back({name, c.id, -1, c});
     restoreInstance(ctx);
     subject_ = s;
     data_ = std::move(d);
+    retailCount_ = data_->clips.size(), retailPatterns_ = data_->patterns;
+    retailStash_.clear(), overlaid_.clear(), edits_ = {}, extras_ = std::move(extras);
+    editsSeen_ = ~0ull, editsProject_ = nullptr;
+    syncEdits(ctx); // the project's edits for this object over the retail clips
     posed_ = data_->model;
     // The preview slot keeps the part's textures on the GPU: only those a submesh draws (Lara's outfit DRM holds 100,
     // her body uses a third of them). A new subject sends its meshes and textures once; a pose only its vertices.
@@ -122,6 +128,7 @@ std::string AnimWorkbench::instanceWhyNot(const EditorContext& ctx) const {
 
 void AnimWorkbench::update(EditorContext& ctx, double dt) {
     if (!data_) return restoreInstance(ctx);
+    syncEdits(ctx); // an undo / redo / project change since the last frame
     if (playing) {
         const double d = duration();
         const double t = time + dt * speed;
@@ -136,8 +143,8 @@ void AnimWorkbench::update(EditorContext& ctx, double dt) {
 
 void AnimWorkbench::renderPreview(EditorContext& ctx, const std::vector<anim::LocalTransform>& local) {
     char key[256];
-    std::snprintf(key, sizeof key, "%s|%d|%.5f|%d|%.3f|%.3f|%.3f|%s|%llu", subject_->label.c_str(), clipIndex, time, int(inPlace), orbitYaw,
-                  orbitPitch, zoom, ctx.host->rendererName.c_str(), (unsigned long long)ctx.host->sceneVersion);
+    std::snprintf(key, sizeof key, "%s|%d|%.5f|%d|%.3f|%.3f|%.3f|%s|%llu|%llu", subject_->label.c_str(), clipIndex, time, int(inPlace), orbitYaw,
+                  orbitPitch, zoom, ctx.host->rendererName.c_str(), (unsigned long long)ctx.host->sceneVersion, (unsigned long long)editGeneration);
     if ((key == previewKey_ && !image_.empty()) || posed_.meshes.empty()) return;
     // Playing: at most the clips' own 30 Hz.
     if (playing && (sincePreview_ += ImGui::GetIO().DeltaTime) < 1.0 / 30) return;
@@ -168,7 +175,7 @@ void AnimWorkbench::poseInstance(EditorContext& ctx, const std::vector<anim::Loc
     if (!sk) return restoreInstance(ctx);
     if (instanceUid_ != subject_->uid || instanceScene_ != ctx.host->sceneVersion) restoreInstance(ctx);
     char key[128];
-    std::snprintf(key, sizeof key, "%d|%d|%.5f|%d", subject_->uid, clipIndex, time, int(inPlace));
+    std::snprintf(key, sizeof key, "%d|%d|%.5f|%d|%llu", subject_->uid, clipIndex, time, int(inPlace), (unsigned long long)editGeneration);
     if (key == instanceKey_ && !instanceMeshes_.empty()) return;
     instanceKey_ = key;
     // Sampled on the object's own skeleton (the one its scene meshes are skinned with; same model DRM as the clips).

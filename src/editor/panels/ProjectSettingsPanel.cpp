@@ -66,7 +66,7 @@ private:
         std::vector<std::string> problems;
     };
     struct Cache {
-        std::optional<std::tuple<fs::path, size_t, size_t, bool, uint64_t, size_t>> key; // project, history, dirty, graphs, registry
+        std::optional<std::tuple<fs::path, size_t, size_t, bool, uint64_t, uint64_t, size_t>> key; // project, history, dirty, graphs, registry
         std::vector<Level> levels;
         std::vector<std::string> models, unused;
     } cache_;
@@ -125,7 +125,7 @@ private:
 
     void refresh(EditorContext& ctx, const edit::Project& p) {
         edit::AssetRegistry* r = registry(ctx);
-        auto key = std::make_tuple(p.dir(), ctx.history.size(), ctx.history.position(), ctx.dirty(), p.graphsVersion(), r ? r->entries.size() : 0);
+        auto key = std::make_tuple(p.dir(), ctx.history.size(), ctx.history.position(), ctx.dirty(), p.graphsVersion(), p.animsVersion(), r ? r->entries.size() : 0);
         if (key == cache_.key) return;
         cache_ = {std::move(key), {}, {}, {}};
         for (const auto& [unit, d] : p.documents()) {
@@ -188,6 +188,11 @@ private:
         ImGui::SeparatorText("Event graphs");
         if (p.graphs().empty()) ImGui::TextDisabled("None (Event Graph panel).");
         for (const auto& [unit, g] : p.graphs()) ImGui::BulletText("%s", unit.c_str());
+
+        ImGui::SeparatorText("Animation edits");
+        if (p.animations().empty()) ImGui::TextDisabled("None (Animation panel, Edit mode).");
+        for (const auto& [object, d] : p.animations())
+            ImGui::BulletText("%s: %zu clip(s), %zu pattern edit(s)", object.c_str(), d.value("clips", nlohmann::json::array()).size(), d.value("patterns", nlohmann::json::array()).size());
 
         ImGui::SeparatorText("Imported meshes");
         if (cache_.models.empty()) ImGui::TextDisabled("None (Import / Export panel).");
