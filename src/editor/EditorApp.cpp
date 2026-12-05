@@ -14,6 +14,7 @@
 
 #include "formats/Formats.hpp"
 #include "formats/Overrides.hpp"
+#include "editor/GameWindow.hpp"
 #include "editor/Layouts.hpp"
 #include "editor/LevelTools.hpp"
 #include "editor/Levels.hpp"
@@ -366,6 +367,7 @@ void EditorApp::frame(render::FrameOptions& fo, bool loading) {
         meshVisibility(fo);
         updateTitle();
         ctx_.updateGameplay();
+        pollGameWindow(ctx_);
     }
     if (backend_ != Backend::None)
         fo.nativeUi = [b = backend_, dd = drawData_](void* cmd) { // per presented image (frame generation: twice)

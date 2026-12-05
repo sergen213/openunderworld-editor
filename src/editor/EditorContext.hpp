@@ -53,6 +53,7 @@ enum class Mode : uint8_t {
 
 struct ContentServices; // Content.hpp
 struct LevelServices;   // LevelTools.hpp
+struct GameWindow;      // GameWindow.hpp
 
 struct EditorContext {
     // ---- services ----
@@ -78,6 +79,7 @@ struct EditorContext {
     std::vector<std::unique_ptr<Panel>> panels;
     std::shared_ptr<ContentServices> content; // asset catalog, thumbnails (content(ctx) makes it; Content.hpp)
     std::shared_ptr<LevelServices> levelTools; // placement palette, trigger handles (level(ctx) makes it; LevelTools.hpp)
+    std::shared_ptr<GameWindow> gameWin;      // the standalone game started from the editor (gameWindow(ctx); GameWindow.hpp)
 
     // ---- session ----
     Mode mode = Mode::Edit;

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+* **Play in Game Window** (Alt+G, Play menu, toolbar, Game Window panel): starts the standalone `ou-game` in its own
+  window on the level being edited, playing the saved project (asks Save and play / Play last saved / Cancel when there
+  are unsaved changes), from the level start, the selection or the camera, with the editor's renderer and graphics and
+  its own saves folder (project, fresh each time, or your own). The editor shows the game's state (running, exited with
+  code, log tail), Stop Game and Focus Game; one game at a time. See docs/play-in-game.md.
+* **Live reload**: while the game runs, saving in the editor updates it in place (`ou-game --project DIR
+  --project-watch`, engine change): the project is read again, the level entered again with Lara's place and health kept;
+  a malformed or half-written project is refused on screen and the old data stays.
+
 ## 0.2.0 — 2026-12-04
 
 * **Editor launcher** (`ou-editor-launcher`, Qt 6), the AppImage's and the desktop entry's default: a project browser

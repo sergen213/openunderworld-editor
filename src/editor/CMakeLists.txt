@@ -138,6 +138,94 @@ if(OU_EDITOR_TESTS)
     $<TARGET_FILE:ou-game> $<TARGET_FILE:ou-editor> ${PROJECT_SOURCE_DIR}/tests/project_play/make_project.json
     ${PROJECT_SOURCE_DIR}/tests/determinism/play_determinism.json ${OU_ENGINE_DIR}/tests/replays/ballcourt_door_lever.txt ${dir})
   set_tests_properties(editor_game_project_play PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+  # Play in Game Window and live reload (docs/play-in-game.md). Runs of the ballcourt lever script on an editor-made
+  # project: ou-game --project on a changed project (the reference), the editor's Play in Game Window starting the game
+  # (game-play: the editor builds the command line: level, spawn, renderer, --project-watch) on the unchanged project, and
+  # ou-game --project-watch whose project is swapped for the changed one before its first tick (it must then equal the
+  # reference, tick for tick), then given half a save (refused, the run goes on) and a good project mid-run (reloaded).
+  set(dir ${CMAKE_CURRENT_BINARY_DIR}/editor_selftest/project_launch)
+  add_test(NAME editor_game_project_launch COMMAND sh -c [=[
+    [ -n "$OU_GAME_DIR" ] && [ -n "$DISPLAY$WAYLAND_DISPLAY" ] || exit 77
+    game=$0 editor=$1 make=$2 script=$3 dir=$4 n=360
+    case "$dir" in /*) ;; *) exit 1 ;; esac
+    rm -rf "$dir" && mkdir -p "$dir/data" "$dir/config" "$dir/state" && cd "$dir" || exit 1
+    export PATH="$(dirname "$game"):$PATH" XDG_STATE_HOME="$dir/state"
+    run() { # tag bin args...: ou-game / ou-editor with the common flags, its state hashes in <tag>.hashes
+      tag=$1 bin=$2; shift 2
+      XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" OU_STATE_HASH_LOG="$dir/$tag.hashes" "$bin" --game-dir "$OU_GAME_DIR" \
+        --renderer opengl --level 'pc-w\l4_ballcourt.drm' --spawn -20066,14150,3540,0 --no-audio --no-movies --no-cinematics --sync-loads \
+        --width 1280 --height 720 "$@" >"$dir/$tag.out" 2>"$dir/$tag.log"
+    }
+    first() { head -n $n "$dir/$1.hashes" >"$dir/$1.first"; [ "$(wc -l <"$dir/$1.first")" = $n ] || { echo "$1: fewer than $n ticks logged"; exit 1; }; }
+    run make "$editor" --self-test "$make" || { echo "making the project failed"; cat make.out; exit 1; }
+    cp -r proj projB && cp -r proj projR && cp -r proj projL
+    sed -i 's/"every": *30/"every": 45/' projB/levels/l4_ballcourt.graph.json
+    grep -q '"every": 45' projB/levels/l4_ballcourt.graph.json || { echo "the changed project was not made"; exit 1; }
+    # 1. the reference: ou-game --project on the project as the editor saved it
+    run base "$game" --input-script "$script" --frames 420 --project "$dir/proj" || { echo "ou-game failed"; tail -n 20 base.log; exit 1; }
+    first base
+    # 2. started by the editor's Play in Game Window on that project: the same run, tick for tick
+    cat >launch.json <<EOF
+{"version": 1, "name": "launch", "maxFrames": 40000, "steps": [
+  {"do": "wait-frames", "frames": 10},
+  {"do": "open-level", "unit": "l4_ballcourt", "spawn": [-20066, 14150, 3540, 0]},
+  {"do": "wait-frames", "frames": 20},
+  {"do": "game-args", "args": "--no-audio --sync-loads --width 1280 --height 720 --input-script $script --frames 420"},
+  {"do": "game-play"},
+  {"do": "game-wait", "timeoutMs": 180000},
+  {"expect": "game.state", "eq": "exited"},
+  {"expect": "game.exitCode", "eq": 0},
+  {"expect": "game.arg:--project-watch", "eq": true}
+]}
+EOF
+    run launch "$editor" --project "$dir/projL" --self-test launch.json || { echo "the launched game failed"; cat launch.out; tail -n 20 launch.log; exit 1; }
+    first launch
+    echo "base:   $(sed -n "${n}p" base.first)"; echo "launch: $(sed -n "${n}p" launch.first)"
+    cmp -s base.first launch.first || { diff base.first launch.first | head -n 6; echo "the launched game differs from ou-game --project"; exit 1; }
+    # 3. the changed project swapped in under a watching ou-game before its first tick, then half a save, then a good one
+    run fresh "$game" --input-script "$script" --frames 420 --project "$dir/projB" || { echo "ou-game failed"; tail -n 20 fresh.log; exit 1; }
+    first fresh
+    cmp -s base.first fresh.first && { echo "the changed project changed nothing"; exit 1; }
+    (run reload "$game" --input-script "$script" --frames 600 --project "$dir/projR" --project-watch) &
+    pid=$!
+    until grep -q 'ou-game: project PlayFixture' reload.log 2>/dev/null; do kill -0 $pid 2>/dev/null || break; sleep 0.02; done
+    cp -r projB/. projR/
+    until grep -q 'reloaded at tick' reload.log 2>/dev/null; do kill -0 $pid 2>/dev/null || break; sleep 0.1; done
+    echo '{"unit": "l4_ballcourt", "nodes": [' >projR/levels/l4_ballcourt.graph.json   # half a save
+    until grep -q 'reload refused' reload.log 2>/dev/null; do kill -0 $pid 2>/dev/null || break; sleep 0.1; done
+    sed 's/"every": *45/"every": 60/' projB/levels/l4_ballcourt.graph.json >projR/levels/l4_ballcourt.graph.json
+    wait $pid; code=$?
+    grep -E 'ou-game: project|reload refused' reload.log
+    [ $code = 0 ] || { echo "ou-game --project-watch ended with $code"; exit 1; }
+    [ "$(grep -c 'reloaded at tick' reload.log)" = 2 ] || { echo "expected a reload before the first tick and one after the refusal"; exit 1; }
+    grep -q 'reloaded at tick 0:' reload.log || { echo "the first reload was not before tick 0"; exit 1; }
+    at=$(grep 'reloaded at tick' reload.log | tail -n 1 | sed 's/.*reloaded at tick \([0-9]*\).*/\1/')
+    [ "$at" -gt 0 ] && [ "$at" -lt 1000 ] || { echo "the second reload was at tick $at"; exit 1; }
+    m=$(( at < n ? at : n ))
+    head -n $m reload.hashes >reload.first; head -n $m fresh.hashes >fresh.m
+    echo "fresh: $(sed -n "${m}p" fresh.m)"; echo "reload: $(sed -n "${m}p" reload.first)"
+    diff fresh.m reload.first | head -n 6
+    cmp -s fresh.m reload.first]=]
+    $<TARGET_FILE:ou-game> $<TARGET_FILE:ou-editor> ${PROJECT_SOURCE_DIR}/tests/project_play/make_project.json
+    ${OU_ENGINE_DIR}/tests/replays/ballcourt_door_lever.txt ${dir})
+  set_tests_properties(editor_game_project_launch PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+  # Play in Game Window from the editor (tests/game_window/): the unsaved-changes prompt, the child game, a save reaching it
+  # while it runs, Stop Game; the editor's renderer is the game's.
+  foreach(renderer opengl vulkan)
+    set(dir ${CMAKE_CURRENT_BINARY_DIR}/editor_selftest/play_in_game_${renderer})
+    add_test(NAME editor_selftest_play_in_game_${renderer} COMMAND sh -c [=[
+      [ -n "$OU_GAME_DIR" ] && [ -n "$DISPLAY$WAYLAND_DISPLAY" ] || exit 77
+      case "$2" in /*) ;; *) exit 1 ;; esac
+      rm -rf "$2" && mkdir -p "$2/data" "$2/config" "$2/state" && cd "$2" || exit 1
+      export PATH="$(dirname "$4"):$PATH" XDG_STATE_HOME="$2/state"
+      XDG_DATA_HOME="$2/data" XDG_CONFIG_HOME="$2/config" "$0" --game-dir "$OU_GAME_DIR" --renderer "$3" --level 'pc-w\l4_ballcourt.drm' \
+        --spawn -20066,14150,3540,0 --self-test "$1" --no-audio --no-movies --no-cinematics --sync-loads --width 1280 --height 720 >"$2/report.txt" 2>"$2/log.txt"
+      code=$?
+      cat "$2/report.txt"
+      [ $code = 0 ] || { grep -E 'error|editor|game' "$2/log.txt" | tail -n 40; tail -n 30 "$2"/state/openunderworld-editor/logs/game-*.log 2>/dev/null; }
+      exit $code]=] $<TARGET_FILE:ou-editor> ${PROJECT_SOURCE_DIR}/tests/game_window/play_in_game.json ${dir} ${renderer} $<TARGET_FILE:ou-game>)
+    set_tests_properties(editor_selftest_play_in_game_${renderer} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+  endforeach()
   # The keyboard shortcut reference is the registry's: docs/shortcuts.md must be `ou-editor --list-commands`'s output.
   add_test(NAME editor_shortcuts_doc COMMAND sh -c [=["$0" --list-commands | diff -u "$1" -]=] $<TARGET_FILE:ou-editor>
     ${PROJECT_SOURCE_DIR}/docs/shortcuts.md)

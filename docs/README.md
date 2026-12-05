@@ -36,9 +36,11 @@ everything you change lives in a project directory and reaches the game as overr
 6. **Play**: Alt+P plays the level in the viewport (click it to control Lara, Esc stops); Alt+S simulates physics,
    scripts and AI without input. Stop puts the world back as it was ([pie.md](pie.md)).
 7. **Save**: Ctrl+S validates and writes the project's level documents (atomically, a `.bak` kept).
-8. **Play it in the game**: `ou-game --game-dir ... --project DIR` runs the project's overrides and event graphs in the
-   standalone game, as the editor's Play does. Saves made that way record the project; loading one without it (or with
-   another project) prints a warning.
+8. **Play it in the game**: Alt+G (Play in Game Window) starts the standalone game in its own window on the level you
+   are editing; saving in the editor updates it while it runs ([play-in-game.md](play-in-game.md)). From a shell:
+   `ou-game --game-dir ... --project DIR [--project-watch]` runs the project's overrides and event graphs, as the
+   editor's Play does. Saves made that way record the project; loading one without it (or with another project) prints
+   a warning.
 
 ## Reference
 
@@ -46,6 +48,7 @@ everything you change lives in a project directory and reaches the game as overr
 - [Projects](projects.md) — the project folder, start screen, recent list, Project Settings, Save As, saving
 - [Keyboard shortcuts and commands](shortcuts.md) — generated from the command registry
 - [Play in Editor](pie.md) — Play, Simulate, pause / step, time scale
+- [Play in Game Window](play-in-game.md) — the standalone game started from the editor, live reload on save, saves folder
 - [Level tools](level-tools.md) — placement, trigger volumes, layers, outliner filters, level management
 - [Content Browser and asset catalog](content.md) — levels, objects, textures, import / export
 - [Rendering](rendering.md) — view modes, renderer switching, ambient occlusion, ray tracing

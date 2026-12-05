@@ -7,6 +7,7 @@
 #include <imgui.h>
 
 #include "editor/EditorApp.hpp"
+#include "editor/GameWindow.hpp"
 #include "editor/LevelValidation.hpp"
 
 namespace ou::editor {
@@ -273,6 +274,7 @@ void EditorApp::registerCommands() {
            [](EditorContext& c) { c.showMetrics = !c.showMetrics; }, [](EditorContext& c) { return c.showMetrics; }});
     r.add({"help.about", "About OpenUnderworld Editor", "Help", ImGuiKey_None, "The editor's version, renderer and licences.", {},
            [](EditorContext& c) { c.showAbout = true; }});
+    registerGameWindowCommands(r); // Play in Game Window (GameWindow.cpp)
 }
 
 } // namespace ou::editor

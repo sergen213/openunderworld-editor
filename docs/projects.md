@@ -23,7 +23,8 @@ version refuses to overwrite it.
 * In the launcher ([launcher.md](launcher.md)): New Project… (name, location, start level, blank or a copy of another
   project), Open, Browse…, Locate…, Remove from List.
 * In the editor: the start screen (below), File > New Project…, File > Open Project…, File > Recent Projects.
-* From a shell: `ou-editor --project DIR`; `ou-game --project DIR` plays it in the standalone game.
+* From a shell: `ou-editor --project DIR`; `ou-game --project DIR` plays it in the standalone game (`--project-watch`: and
+  follows its saves); Alt+G does that from the editor ([play-in-game.md](play-in-game.md)).
 
 ### Start screen
 

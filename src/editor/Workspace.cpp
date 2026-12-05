@@ -8,6 +8,7 @@
 #include <imgui_internal.h> // DockBuilder*, BeginViewportSideBar
 
 #include "editor/Content.hpp"
+#include "editor/GameWindow.hpp"
 #include "editor/EditorApp.hpp"
 #include "editor/Layouts.hpp"
 #include "editor/Progress.hpp"
@@ -179,7 +180,8 @@ void EditorApp::drawMenuBar() {
         ImGui::EndMenu();
     }
     if (menu("Play", {"play.play", "play.from-selection", "play.from-camera", "play.simulate", nullptr, "play.pause", "play.step", "play.restart",
-                      nullptr, "play.stop", "play.stop-keep"}))
+                      nullptr, "play.stop", "play.stop-keep", nullptr, "play.game", "play.game-from-selection", "play.game-from-camera",
+                      "play.game-stop", "play.game-focus"}))
         ImGui::EndMenu();
     if (menu("Tools", {"tools.search", "tools.palette", nullptr, "tools.validate", "tools.metrics"})) ImGui::EndMenu();
     if (menu("Help", {"help.about"})) ImGui::EndMenu();
@@ -233,6 +235,10 @@ void EditorApp::drawToolbar() {
     c.button("play.restart", ctx_), ImGui::SameLine();
     c.button("play.stop", ctx_), ImGui::SameLine(0, 2);
     c.button("play.stop-keep", ctx_, "Keep");
+    ImGui::SameLine(0, 24);
+    c.button("play.game", ctx_, "Play in Game"), ImGui::SameLine(0, 2);
+    c.button("play.game-stop", ctx_, "Stop Game");
+    if (ctx_.gameWin && ctx_.gameWin->state != GameWindow::State::None) ImGui::SameLine(), ImGui::TextDisabled("game %s", ctx_.gameWin->status().c_str());
     ImGui::SameLine(0, 24);
     ImGui::SetNextItemWidth(90);
     const double lo = EditorContext::kMinTimeScale, hi = EditorContext::kMaxTimeScale;
