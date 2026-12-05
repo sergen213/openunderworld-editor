@@ -184,3 +184,26 @@ Open items when work resumes:
 * Tests: ou_edit_tests `ProjectManage.*` (v1 -> v2 migration, Save As refusals and copy, unused meshes and removal),
   ou_editor_shell_tests `EditorPrefs.RecentProjectsMergeAcrossInstances`, editor scenario `tests/editor/projects.json`
   (GL + VK; test module EditorTestProject.cpp).
+
+### 2026-12-05 — animation editor, AI agent panel, play in the game (merged from three agents)
+
+* **Animation editing** (EdAnimEdit; docs/animation.md): the engine has an opt-in animation override layer
+  (`anim::setAnimOverrides`, per object DRM: replaced / added clips, anim patterns, command events) read by every
+  consumer of a clip (Lara and her outfits, enemies, script objects, the chart); project section `animations/<object>.json`;
+  `World::reloadAnims()` picks edits up in a running world. The Animation panel has an Edit mode (dope sheet, curves,
+  pose handles, clip tools, events and patterns, undo), glTF / BVH import with a bone map, glTF export, 20 `anim.*`
+  commands, and the event graph node "Play Lara Clip".
+* **AI agent** (EdAgent; docs/agent.md): an MCP bridge on a private Unix socket (off until *Agent > Start Session*; token,
+  Read only / Ask / Auto), 19 tools over the editor's own commands, steps and probes (screenshots, instance listing,
+  project files confined to the project), one undo entry per agent turn, and the AI Agent chat panel with adapters for
+  Claude Code, omp, pi and Codex (each run live; a mock agent drives the offline tests). The step vocabulary the agent
+  reads is generated from EditorTest.hpp plus every EditorTest*.cpp module's leading comment.
+* **Play in game / share** (EdShipOut; docs/play-in-game.md, docs/playing.md, docs/packages.md): Alt+G starts `ou-game
+  --project DIR --project-watch`; a save in the editor reloads the running game in place (animations too). Install to
+  Game, the game launcher's Projects tab, `ou-game --config` active project, `.ouproject` export / import (`ou-project`
+  for a shell). One loader list in the engine (`kSections`, PlayProject.cpp) and one in packages (`kProjectEntries`,
+  Package.cpp, now with `animations`).
+* Merge fixes: `GameWindowPanel` order 3300 -> 3400 (collided with `AgentPanel`); the game's project reload calls
+  `World::reloadAnims()`; `docs/shortcuts.md` and `docs/agent-reference.md` regenerated.
+* Branches merged: editor agent/EdAnimEdit, agent/EdAgent, agent/EdShipOut; engine agent/EdAnimEdit-eng,
+  agent/EdShipOut-eng (EdAgent needed no engine change).
