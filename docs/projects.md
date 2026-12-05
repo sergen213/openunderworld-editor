@@ -24,7 +24,8 @@ version refuses to overwrite it.
   project), Open, Browse…, Locate…, Remove from List.
 * In the editor: the start screen (below), File > New Project…, File > Open Project…, File > Recent Projects.
 * From a shell: `ou-editor --project DIR`; `ou-game --project DIR` plays it in the standalone game (`--project-watch`: and
-  follows its saves); Alt+G does that from the editor ([play-in-game.md](play-in-game.md)).
+  follows its saves); Alt+G does that from the editor ([play-in-game.md](play-in-game.md)). Install to Game and Export Package hand the project to the game launcher and other
+  people ([playing.md](playing.md), [packages.md](packages.md)). Project Settings has a Version field the launcher shows.
 
 ### Start screen
 

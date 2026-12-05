@@ -50,6 +50,7 @@ everything you change lives in a project directory and reaches the game as overr
 - [Keyboard shortcuts and commands](shortcuts.md) — generated from the command registry
 - [Play in Editor](pie.md) — Play, Simulate, pause / step, time scale
 - [Play in Game Window](play-in-game.md) — the standalone game started from the editor, live reload on save, saves folder
+- [Edit, save, see it in the game, share it](playing.md) — the whole loop in plain language, with troubleshooting
 - [Install to Game, Export / Import Package](packages.md) — the game launcher's project list, the active project, one-file sharing
 - [Level tools](level-tools.md) — placement, trigger volumes, layers, outliner filters, level management
 - [Content Browser and asset catalog](content.md) — levels, objects, textures, import / export

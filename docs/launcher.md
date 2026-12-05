@@ -5,6 +5,9 @@ ones, keeps the game directory and the editor's start settings, and starts `ou-e
 entry open it; `OpenUnderworldEditor-*.AppImage editor ...` still starts the editor directly. It is a Qt 6 program, built
 when Qt 6 Widgets and Network are installed (as the engine's `ou-launcher`).
 
+> This launcher is the editor's. The game's own launcher has a **Projects** tab for installed projects and packages
+> ([playing.md](playing.md)); an editor project reaches it with File > Install to Game or a `.ouproject` package.
+
 ## Projects
 
 The list holds the projects you opened recently (the same list as the editor's File > Recent Projects): name, path,

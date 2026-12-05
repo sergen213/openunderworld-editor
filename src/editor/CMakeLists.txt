@@ -228,6 +228,22 @@ EOF
       exit $code]=] $<TARGET_FILE:ou-editor> ${PROJECT_SOURCE_DIR}/tests/game_window/play_in_game.json ${dir} ${renderer} $<TARGET_FILE:ou-game>)
     set_tests_properties(editor_selftest_play_in_game_${renderer} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
   endforeach()
+  # The whole flow (tests/ship/ship.json): edit, save, the launched game reloads, Stop, install, export, import.
+  foreach(renderer opengl vulkan)
+    set(dir ${CMAKE_CURRENT_BINARY_DIR}/editor_selftest/ship_${renderer})
+    add_test(NAME editor_selftest_ship_${renderer} COMMAND sh -c [=[
+      [ -n "$OU_GAME_DIR" ] && [ -n "$DISPLAY$WAYLAND_DISPLAY" ] || exit 77
+      case "$2" in /*) ;; *) exit 1 ;; esac
+      rm -rf "$2" && mkdir -p "$2/data" "$2/config" "$2/state" && cd "$2" || exit 1
+      export PATH="$(dirname "$4"):$PATH" XDG_STATE_HOME="$2/state"
+      XDG_DATA_HOME="$2/data" XDG_CONFIG_HOME="$2/config" "$0" --game-dir "$OU_GAME_DIR" --renderer "$3" --level 'pc-w\l4_ballcourt.drm' \
+        --spawn -20066,14150,3540,0 --self-test "$1" --no-audio --no-movies --no-cinematics --sync-loads --width 1280 --height 720 >"$2/report.txt" 2>"$2/log.txt"
+      code=$?
+      cat "$2/report.txt"
+      [ $code = 0 ] || { grep -E 'error|editor|game' "$2/log.txt" | tail -n 40; tail -n 30 "$2"/state/openunderworld-editor/logs/game-*.log 2>/dev/null; }
+      exit $code]=] $<TARGET_FILE:ou-editor> ${PROJECT_SOURCE_DIR}/tests/ship/ship.json ${dir} ${renderer} $<TARGET_FILE:ou-game>)
+    set_tests_properties(editor_selftest_ship_${renderer} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+  endforeach()
   # Install to Game, Export Package and the game launcher's side (docs/packages.md): the editor installs a project and
   # makes it active, ou-game --config plays it exactly as ou-game --project plays the folder; the exported package is
   # imported by `ou-project` alone (no editor, a fresh data home) and plays the same; misplaced imports are refused.

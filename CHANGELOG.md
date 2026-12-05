@@ -12,6 +12,8 @@
   game-data fingerprint) written safely and read back; import refuses unsafe names, links, size bombs, bad hashes, newer
   formats and destinations in the game folder, warns when made for other game data, and needs no editor (the launcher or
   `ou-project` imports it). See docs/packages.md.
+* Step 3 tests and docs: `editor_selftest_ship_{opengl,vulkan}` (edit, save, game reloads, Stop, install, export, import on both renderers),
+  `docs/playing.md` (the whole flow and troubleshooting).
 * Fixed: a game started with "your own saves" now keeps the editor's XDG data home instead of the default one.
 
 * **Play in Game Window** (Alt+G, Play menu, toolbar, Game Window panel): starts the standalone `ou-game` in its own
