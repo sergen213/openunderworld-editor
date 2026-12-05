@@ -50,5 +50,5 @@ public:
 };
 
 } // namespace
-OU_EDITOR_PANEL(GameWindowPanel, 3300);
+OU_EDITOR_PANEL(GameWindowPanel, 3400);
 } // namespace ou::editor
