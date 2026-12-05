@@ -194,4 +194,124 @@ Used as `editor_step {"step": {"do": ...}}` and `editor_probe {"names": [...]}`;
 // terrain.enabled.<unit>.<model>, terrain.saved.<unit>.<model> (the saved project's override, null none),
 // terrain.picked.enabled|saved (the last terrain-group step's group).
 
+// Editor-test module "agent" (TestModule.hpp): drives the agent bridge from a scenario. Tool calls go through the
+// bridge's own queue (the path a connected agent's calls take), not around it.
+//
+//   {"do": "agent-start", "mode": "read-only|ask|auto"?}  | {"do": "agent-stop"} | {"do": "agent-mode", "mode": "ask"} |
+//   {"do": "agent-turn", "message": "make the room red"} (a user message: counters reset, one History entry) | {"do": "agent-end-turn"} |
+//   {"do": "agent-call", "tool": "editor_step", "args": {...}, "as": "c1"} (queued; the result is read with the probes) |
+//   {"do": "agent-cancel"} (the user's Stop) | {"do": "agent-pause", "on": true} |
+//   {"do": "agent-limits", "maxCallsPerTurn": 3, "maxMutationsPerTurn": 2, "maxCallsPerMinute": 100} |
+//   {"do": "agent-connect", "as": "bridge"} (a real client of the socket: connects with the token, speaks MCP; "token": "wrong" is refused),
+//   probes: agent.active, agent.mode, agent.turn, agent.turnLabel, agent.turnEntries, agent.calls, agent.turnCalls, agent.pending, agent.paused,
+//   agent.cancelled, agent.grants, agent.transcript.count, agent.transcript.<i>.tool|status|class|describe|summary, agent.result.<name>.done|error|text|images|summary|json:<pointer>,
+//   agent.asking (the question's title, null none), agent.socket.exists|mode|dirMode, agent.refused (connections turned away),
+//   agent.history.undo (the label of the next undo), agent.config.mode (the MCP config file's mode), agent.tools (count).
+// The chat (AgentChat.hpp; the Agent panel's logic):
+//   {"do": "chat-settings", "backend": "claude|omp|pi|codex|generic|mock", "command": "env:OU_AGENT_MOCK" (env:NAME = that variable's value; env:NAME/rest appends /rest), "args": "...",
+//    "passEnv": "A B", "fullAccess": false, "model": "", "autoAttach": true, "consent": true, "maxSteps": 200} (each optional) |
+//   {"do": "chat-send", "text": "...", "attach": true} | {"do": "chat-detect"} | {"do": "chat-stop"} | {"do": "chat-new"} | {"do": "chat-clear"} |
+//   {"do": "chat-feedback", "kind": "right|undo|again"} | {"do": "chat-answer", "button": "Allow once|Allow changes for the chat|Deny"} (the inline question),
+//   probes: chat.status (idle|thinking|running tool|waiting for you), chat.busy, chat.detecting, chat.harness.<id>.state|path|detail (notfound|loggedin|notloggedin|unknown; step chat-detect), chat.count, chat.<i>.kind|text|has:<substring>|tool|state|args|attachment|images|imageBytes (i < 0 from the end),
+//   chat.sessionId, chat.consent, chat.file.exists, chat.file.items, chat.stderr, chat.briefing (text), chat.resources (count of MCP resources).
+
+// Editor-test steps and probes for the Animation panel (AnimWorkbench, docs/animation.md):
+//   {"do": "anim-subject", "subject": "lara"} | {"do": "anim-subject", "uid": 123}   an enemy / script object by intro uid
+//   {"do": "anim-clip", "name": "..."} | {"do": "anim-time", "seconds": 0.5} | {"do": "anim-play", "on": true}
+//   {"do": "anim-set", "loop": b, "inPlace": b, "onInstance": b, "speed": x, "orbitYaw": rad, "zoom": x,
+//                         "tab": "Clip" | "Root motion" | "Bones" | "Lara live", "popOut": true}
+//   {"do": "anim-mark"}   remembers the preview's pixel hash for anim.previewChanged
+// Probes: anim.subject (label), anim.clips, anim.clip (name), anim.time, anim.duration, anim.events, anim.patterns,
+// anim.bones, anim.renders, anim.previewChanged, anim.posedMeshes, anim.instancePoses, anim.whyNot ("" = on-instance
+// possible), anim.rootH (root motion's horizontal distance over the clip), anim.log, anim.log.stateChanges,
+// anim.live.layers (Lara's crossfade layers now), anim.live.clip.
+
+// Editor-test steps and probes for animation editing (AnimEditor / AnimEditUi, docs/animation.md "Editing"). Every step
+// is the same call the panel and the commands make; each reports a refusal as the step's failure unless "refused": true
+// (then the step passes only when the operation says why it did nothing).
+//   {"do": "anim-edit-mode", "on": true}
+//   {"do": "anim-edit-select", "key": k, "first": a, "last": b, "bone": n}   current key / key range / bone ("clear": true drops the range)
+//   {"do": "anim-edit-value", "bone": n, "channel": 0..8, "key": k, "value": x}      channel: RotX.. (axis-angle), Scale, Trans
+//   {"do": "anim-edit-pose", "bone": n, "key": k, "euler": [x, y, z]} | "translation": [x, y, z]   degrees / units
+//   {"do": "anim-edit-drag", "bone": n, "axis": 0..2, "degrees": d} | "move": [x, y, z]       the pose handles: begin, drag, end
+//   {"do": "anim-edit-op", "op": ..., ...}   ops: insert (count) delete duplicate move (delta) scale (count) retime (count)
+//        speed (units) trim reverse loop-blend (count) mirror root-scale (factor, axes) root-zero (axes) copy paste
+//        paste-insert copy-clip paste-clip (name) duplicate-clip (name) rename (name) delete-clip revert-clip revert-object
+//   {"do": "anim-edit-events", "events": [[command, parameter, frame], ...]}
+//   {"do": "anim-edit-pattern", "index": n | "append": true, "anims": [list indices], "rate": r, "mode": m}  (append: a new pattern)
+//   {"do": "anim-import", "path": file, "clip": n, "name": s, "scale": x, "yUp": b, "yaw": deg, "inPlace": b, "replace": b,
+//                         "map": {"bone": joint, ...}, "apply": true}      reads (and maps) the file; "apply" imports it
+//   {"do": "anim-export", "dir": d, "name": s}
+// Probes: animedit.keys / .timePerKey / .speed of the selected clip, animedit.value.<bone>.<channel>.<key>,
+// animedit.euler.<bone>.<key> ([x, y, z] degrees) and .<axis> (one of them), animedit.patternCount, animedit.trans.<bone>.<key>, animedit.rootDx (root X travel over the
+// clip), animedit.edited / .added (clips added) / .clips, animedit.events, animedit.pattern.<i> ({anims, rate, mode}),
+// animedit.published (the engine's published set has this subject's object), animedit.publishedClips, animedit.file
+// (animations/<object>.json exists), animedit.fileClips, animedit.selection ([first, last]), animedit.bone,
+// animedit.live.keys.<clip> / animedit.live.value.<clip>.<bone>.<channel>.<key> (the clip in the running world's Lara library:
+// what she is posed with), animedit.why, animedit.import.mapped / .joints / .clips / .report, animedit.export.files / .exist.
+
+// Editor-test steps and probes for the Audio and Effects panels (docs/audio.md, docs/effects.md):
+//   {"do": "audio-source", "name": "l2_cliffclimb"}
+//   {"do": "audio-play", "wave": i} | {"do": "audio-play", "graph": i}  (+ "volume", "semitones", "loop")
+//   {"do": "audio-stop"}   every audio step brings the panel forward; "tab" picks its tab (default Sounds / Emitters)
+//   {"do": "audio-select-marker", "unit": u, "index": i}    "index": -1 = the unit's first Enter / Start marker
+//   {"do": "audio-marker-set", "unit": u, "index": i, "world": [x, y, z] | "position": [unit frame], "radius": {"0": r}}
+//   {"do": "audio-marker-reset", "unit": u, "index": i}
+//   {"do": "fx-select", "object": name} | {"do": "fx-select", "selection": true}
+//   {"do": "fx-preview", "on": b, "def": i}                  def omitted: the birth records
+//   {"do": "fx-tweak", "def": i, "rate": x, "life": frames, "sizeScale": x, "velocityScale": x, "rgba": n} (key colours)
+// Probes: audio.source, audio.waves, audio.graphs, audio.playing, audio.voices (mixer), audio.markers,
+// audio.marker.<unit>.<i>.{x,y,z,radius<t>,overridden}, audio.selected, audio.log, audio.log.markers,
+// audio.log.musicVars, audio.log.contains.<text>; fx.object, fx.particles, fx.glows, fx.ribbons, fx.bolts, fx.lights, fx.events, fx.birth,
+// fx.tweaked, fx.previewing, fx.started, fx.live (the preview owner has effects), fx.count.{particles,emitters,glows,
+// ribbons,bolts} (the whole fx::System).
+
+// Editor-test steps and probes for the Content Browser and the asset catalog (EditorTest.hpp lists them). Steps act
+// through ContentServices as the panel does; assets are named by catalog id ("pc-w\\lara.drm", "texture:1234",
+// "project:assets/x.txt").
+
+// Editor-test steps and probes for projects and edits (EditorTest.hpp lists them). Steps act as the UI does: through
+// EditorContext and edit::Commands, the registered commands where one exists.
+
+// Editor-test steps and probes for Play in Game Window (EditorTest.hpp; docs/play-in-game.md).
+
+// Editor-test steps and probes for gameplay authoring (docs/event-graph.md). Graph steps edit the project's graph of
+// "unit" (default: the current unit) through edit::editGraph, as the Event Graph panel does: one undo step each.
+//   {"do": "graph-add-node", "type": "event.enter", "pos": [x, y], "params": {"uid": 123}}   its id: one past the highest
+//   {"do": "graph-link", "from": [node, "out"], "to": [node, "in"]}
+//   {"do": "graph-set-param", "node": 2, "param": "hidden", "value": true}
+//   {"do": "graph-move-node", "node": 2, "pos": [x, y]} | {"do": "graph-remove-node", "node": 2}
+//   {"do": "graph-tab", "tab": "Authored" | "Level wiring"}
+//   {"do": "place-lara", "position": [x, y, z], "yaw": deg, "unit": "..."}  Play from here (unit frame; on the floor below)
+// Probes: graph.nodes.<unit> / graph.links.<unit> (the project's), graph.fired.<unit>.<node> (runs this session),
+// graph.session (session ticks), graph.flag.<name>, graph.counter.<name>, graph.trace (entries), graphfile.<unit>.nodes
+// (levels/<unit>.graph.json read back; null: no file), object.<uid>.hidden | .inside | .state (the live script object;
+// null: none; before the world ticked: EditorContext::scriptView's preview), wiring.edges (the current unit's), wiring.out.<uid> / wiring.in.<uid>, observedCalls.
+
+// Editor-test steps and probes for data integrity (EditorTest.hpp lists them): the modal prompt (unsaved changes,
+// recovery) answered as its buttons do, a synthetic window close, an autosave, a hard crash (SIGKILL).
+
+// Editor-test steps and probes for the Physics panel, query tool and overlays (EditorTest.hpp lists them): they act
+// through the same functions the panel and viewport use (Physics.hpp).
+
+// Editor-test steps and probes for Play in Editor (EditorTest.hpp lists them; docs/pie.md).
+
+// Editor-test steps and probes for project management (EditorTest.hpp lists them): Save As, Project Settings, level
+// revert, unused imported meshes, the recent-project list and the start screen. Steps act as the UI does, through
+// EditorContext (the prompts they open are answered with the core "prompt" step).
+
+// Editor-test steps and probes for rendering (EditorTest.hpp lists them): they act through the same functions the
+// Rendering panel and the View Mode menu use.
+
+// Editor-test steps and probes for Install to Game and packages (EditorTest.hpp; docs/packages.md).
+
+// Probes for the edit -> save -> see it in the game flow (tests/editor/ship.json; docs/playing.md): what the running game's
+// log says about its reloads. The game itself is started by the game-* steps (EditorTestGame.cpp).
+
+// Editor-test steps and probes for the Water and Materials panels (EditorTest.hpp lists them): they act through the same
+// functions the panels use (Water.hpp, Materials.hpp).
+
+// Editor-test steps and probes for the workflow tools (EditorTest.hpp lists them): layouts, Search Everywhere, themes,
+// recent lists, the progress service. Steps call the same functions as the menus and the popup.
+
 ```
