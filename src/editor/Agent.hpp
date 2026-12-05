@@ -11,6 +11,7 @@
 #include <functional>
 #include <future>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -23,6 +24,7 @@
 namespace ou::editor {
 
 struct EditorContext;
+class AgentChat;
 
 class AgentServices {
 public:
@@ -52,6 +54,7 @@ public:
     // ---- one user message = one turn ----
     void beginTurn(const std::string& userMessage);
     void endTurn();
+    void userStop();            // Stop button / Shift+Esc: the chat's turn when it has one, else the bridge's
     void stop();                // the user's Stop: calls cancelled, the question closed, `onStop`
     void setPaused(bool p) { bridge.setPaused(p); }
     void setMode(agent::Mode m);
@@ -59,6 +62,31 @@ public:
     // The History entry of the running Mutate / Destructive call made now (the tool reports it): idempotent.
     void settleHistory();
     uint64_t turnEntries() const { return turnEntries_; } // History entries made by agent turns (probe)
+
+    // ---- the chat with an agent CLI (AgentChat.hpp): the Agent panel and its commands drive it ----
+    std::unique_ptr<AgentChat> chat;
+    // The permission question inline in the Agent panel while `inlineAsks` says it is on screen (else the modal prompt).
+    std::function<bool()> inlineAsks;
+    const agent::AskRequest* asking() const { return pendingAsk_ ? &pendingAsk_->request : nullptr; }
+    void answerAsk(agent::Answer a);
+    std::function<void(const agent::CallRecord&)> onCallFinished; // every finished call (after the Log line)
+    // The briefing the agent CLI is started with: what the editor is, its tools (live), the rules.
+    std::string briefing() const;
+
+    // ---- screenshots (the viewport_screenshot tool and the chat's "Attach viewport"): asked now, ready a few frames later ----
+    struct Shot {
+        std::string panel = "Viewport";
+        int maxWidth = 1024;
+        std::filesystem::path file;
+        int frames = 0;
+    };
+    struct ShotResult {
+        std::string error, png, label; // png: PNG bytes
+        int w = 0, h = 0;
+        bool flat = false; // nothing drawn there
+    };
+    std::string startShot(Shot& s, const std::string& panel, int maxWidth); // "" = asked
+    bool pollShot(Shot& s, ShotResult& out);                                 // true: `out` is the result (or the error)
 
     // ---- the editor's frame ----
     void pump(); // once per drawn (not loading) frame: the question, the tool in flight
@@ -101,6 +129,9 @@ agent::Class commandClass(const std::string& id);
 agent::Class stepClass(const nlohmann::json& step);
 // "" = the probe may be read by the agent, else why not (probes that read files, preferences of the agent itself).
 std::string probeProblem(const std::string& name);
+
+// docs/agent-reference.md: the briefing's rules, the permission classes and the step / probe vocabulary (`ou-editor --agent-reference`; also the MCP resource ou-editor://reference).
+std::string agentReference();
 
 extern const char* const kStepVocabulary; // the header comment of EditorTest.hpp (generated at build time)
 

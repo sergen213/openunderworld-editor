@@ -73,7 +73,7 @@ std::string ProjectFs::writeProtected(const std::string& rel) {
     if (parts.empty()) return "the project folder itself";
     const std::string first = lower(parts[0]), last = lower(parts.back());
     if (parts.size() == 1 && (first == "project.json" || first == "project.json.bak")) return "project.json is the editor's: use the editor's own commands";
-    for (const char* dir : {"levels", ".autosave", ".cache", ".git"})
+    for (const char* dir : {"levels", ".autosave", ".cache", ".git", ".oueditor"})
         if (first == dir) return "'" + parts[0] + "/' belongs to the editor: change levels with the editor's commands";
     if (last.ends_with(".bak") || last.ends_with(".tmp")) return "backup / temporary files belong to the editor";
     return "";
@@ -82,7 +82,7 @@ std::string ProjectFs::writeProtected(const std::string& rel) {
 std::string ProjectFs::readProtected(const std::string& rel) {
     for (const auto& p : components(rel)) {
         const std::string l = lower(p);
-        if (l == ".git" || l == ".ssh" || l == ".gnupg" || l == ".aws" || l == ".netrc" || l == ".npmrc" || l == ".pypirc" || l == ".autosave")
+        if (l == ".git" || l == ".ssh" || l == ".gnupg" || l == ".aws" || l == ".netrc" || l == ".npmrc" || l == ".pypirc" || l == ".autosave" || l == ".oueditor")
             return "'" + p + "' is not readable by the agent";
         if (l.starts_with(".env") || l.ends_with(".pem") || l.ends_with(".key") || l.ends_with(".p12") || l.ends_with(".pfx") || l.starts_with("id_rsa") ||
             l.starts_with("id_ed25519") || l.find("credential") != std::string::npos || l.find("secret") != std::string::npos || l.find("token") != std::string::npos)

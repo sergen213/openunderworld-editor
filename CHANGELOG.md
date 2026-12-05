@@ -10,6 +10,15 @@
   `project_files` confined to the project folder, undo / redo, Play controls). Permission modes Read only / Ask (default) /
   Auto; saving, closing or opening a project and overwriting files always ask. Everything one agent turn changes is one
   undo entry "Agent: <first words>". Stop, Pause, per-turn and per-minute call limits (`/agent/*` preferences).
+* **AI Agent panel** (Window > AI Agent, *AI Assist* layout, Agent menu; docs/agent.md): chat with an agent CLI inside the editor.
+  Streamed answers, a card per tool call with screenshot thumbnails, the permission question inline, Attach viewport (the
+  screenshot and selection travel with the message), Looks right / Undo that / Try again, Stop / Pause / New chat, a status
+  line, a first-run consent dialog. The chat is saved per project (`.oueditor/agent-chat.json`, text only). Works with Claude
+  Code, omp, pi and Codex (installed / logged-in state shown in Settings, model passed through, each CLI's own login, its
+  own settings never modified; one adapter file each), any other CLI by command + arguments, and a mock agent for the tests.
+  Editor tools only by default, Full access is an opt-in. The CLI runs in its own process group, killed with the editor, with a filtered environment (no
+  stored keys). The agent's briefing and `ou-editor://reference` / docs/agent-reference.md (`ou-editor --agent-reference`) are
+  generated from the editor's own step vocabulary. Editor-test `wait-until` step.
 * `History::collapse` (one named entry for many steps).
 
 ## 0.2.0 — 2026-12-04

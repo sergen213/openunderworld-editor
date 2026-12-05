@@ -31,6 +31,7 @@ const std::vector<LayoutPreset>& layoutPresets() {
         {"lighting", "Lighting & Rendering", {"Viewport", "Outliner", "Details", "Lighting", "Environment", "Rendering", "Materials", "Water", "Log"}},
         {"gameplay", "Gameplay", {"Viewport", "Outliner", "Details", "Triggers & Events", "Event Graph", "Interaction", "Enemies", "Player", "Log"}},
         {"debugging", "Debugging / Profiling", {"Viewport", "Outliner", "Details", "Log", "Console", "Profiler", "Runtime Stats", "Validation", "Physics"}},
+        {"ai-assist", "AI Assist", {"Viewport", "AI Agent", "Details", "Log", "History"}},
         {"animation-audio", "Animation & Audio", {"Viewport", "Outliner", "Details", "Animation", "Audio", "Effects", "Content Browser"}},
     };
     return p;

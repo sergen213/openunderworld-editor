@@ -22,6 +22,9 @@ Rgb fit(const Rgb& in, int maxWidth);
 // PNG bytes; empty on failure.
 std::string encodePng(const Rgb& in);
 std::string base64(const std::string& bytes);
+std::string unbase64(const std::string& b64); // the bytes (characters outside the alphabet are skipped)
+// Decodes a base64 PNG / JPEG to RGBA8 scaled down (box) to at most maxSide pixels on its long side (never up). False: not an image.
+bool decodeThumbnail(const std::string& base64Data, int maxSide, int& w, int& h, std::vector<unsigned char>& rgba);
 // Pixels unlike the first one by more than 24 (summed channels): 0 means a flat image (a blank capture).
 size_t litPixels(const Rgb& in);
 

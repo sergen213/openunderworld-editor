@@ -123,6 +123,12 @@ public:
     const std::vector<ToolDef>& tools() const { return tools_; }
     Hooks hooks;
     std::string instructions; // told to the agent in the MCP handshake
+    // Read-only documents offered as MCP resources (resources/list, resources/read). `read` runs on a connection thread: static text only.
+    struct Resource {
+        std::string uri, name, description, mime = "text/markdown";
+        std::function<std::string()> read;
+    };
+    std::vector<Resource> resources;
 
     // ---- the session (the bridge is off until started) ----
     struct Session {

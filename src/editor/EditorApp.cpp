@@ -1,5 +1,6 @@
 // EditorApp: the hooks, the Dear ImGui backends on the engine's renderer, the editor camera's input, the test host.
 #include "editor/EditorApp.hpp"
+#include "editor/AgentChat.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -238,6 +239,7 @@ void EditorApp::shutdown() {
     ctx_.prefs.save();
     ImGui::SaveIniSettingsToDisk(iniPath_.c_str());
     shutdownBackends();
+    if (agent_) agent_->chat->dropTextures(); // the chat's screenshot thumbnails leave the ImGui context
     ctx_.content.reset(); // its threads end; the thumbnail atlas leaves the ImGui context (its GPU copy went above)
     ctx_.levelTools.reset(); // the palette scan's workers read the host's bigfile: joined before the host frees it
     ImGui::DestroyContext();

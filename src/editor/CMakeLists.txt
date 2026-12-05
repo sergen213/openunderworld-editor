@@ -46,7 +46,7 @@ if(OU_EDITOR_TESTS)
         cat "$2/report.txt"
         [ $code = 0 ] || grep -E 'error|editor' "$2/log.txt" | tail -n 40
         exit $code]=] $<TARGET_FILE:ou-editor> ${scenario} ${dir} ${renderer})
-      set_tests_properties(editor_selftest_${name}_${renderer} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+      set_tests_properties(editor_selftest_${name}_${renderer} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600 ENVIRONMENT "OU_AGENT_MOCK=$<TARGET_FILE:ou_mock_agent>;OU_AGENT_FAKE_DIR=${PROJECT_SOURCE_DIR}/tests/agent/fake")
     endforeach()
   endforeach()
   # Crash recovery: run 1 edits, autosaves and dies by SIGKILL (exit 137, no shutdown); run 2 reopens the same project
@@ -168,6 +168,9 @@ if(OU_EDITOR_TESTS)
   # The keyboard shortcut reference is the registry's: docs/shortcuts.md must be `ou-editor --list-commands`'s output.
   add_test(NAME editor_shortcuts_doc COMMAND sh -c [=["$0" --list-commands | diff -u "$1" -]=] $<TARGET_FILE:ou-editor>
     ${PROJECT_SOURCE_DIR}/docs/shortcuts.md)
+  # docs/agent-reference.md is the agent's reference: the editor's own output (rules, permission classes, step vocabulary).
+  add_test(NAME editor_agent_reference_doc COMMAND sh -c [=["$0" --agent-reference | diff -u "$1" -]=] $<TARGET_FILE:ou-editor>
+    ${PROJECT_SOURCE_DIR}/docs/agent-reference.md)
   add_test(NAME editor_version COMMAND sh -c [=[v=$("$0" --version) && echo "$v" && [ "$v" = "ou-editor $1" ]]=] $<TARGET_FILE:ou-editor> ${PROJECT_VERSION})
   # Without --game-dir and with no configured one (scratch XDG dirs: no launcher or game config), ou-editor says how to
   # set it (the launcher) and exits 2 before any window; --list-layouts / --list-themes feed the launcher's choices.

@@ -398,11 +398,59 @@ ToolDef probeTool(AgentServices& a) {
 
 // ----------------------------------------------------------------------------------------------------- screenshot
 
-struct ShotState {
-    std::filesystem::path file;
-    std::string panel;
-    int maxWidth = 1024;
-};
+} // namespace
+
+std::string AgentServices::startShot(Shot& s, const std::string& panel, int maxWidth) {
+    s.panel = panel, s.maxWidth = std::clamp(maxWidth, 128, 2048), s.frames = 0;
+    if (panel != "Viewport" && panel != "window") {
+        const Panel* p = ctx.panel(panel);
+        if (!p) return "no panel " + panel;
+        if (!p->visible) return "the panel " + panel + " is closed (editor_step toggle-panel to open it)";
+    }
+    const auto dir = active() ? std::filesystem::path(session().socketPath).parent_path() : std::filesystem::temp_directory_path();
+    static uint64_t counter = 0;
+    s.file = dir / ("shot-" + std::to_string(::getpid()) + "-" + std::to_string(++counter) + ".ppm");
+    std::error_code ec;
+    std::filesystem::remove(s.file, ec);
+    ctx.host->screenshot(s.file);
+    return "";
+}
+
+bool AgentServices::pollShot(Shot& s, ShotResult& out) {
+    EditorContext& c = ctx;
+    ++s.frames;
+    std::ifstream f(s.file, std::ios::binary);
+    agent::Rgb img;
+    if (f) {
+        const std::string bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        if (!agent::parsePpm(bytes, img).empty()) img = {}; // still being written
+    }
+    if (img.w == 0) {
+        if (s.frames < 600) return false;
+        out.error = "the screenshot was not written";
+        return true;
+    }
+    std::error_code ec;
+    std::filesystem::remove(s.file, ec);
+    const float scale = ImGui::GetIO().DisplaySize.x > 0 ? float(img.w) / ImGui::GetIO().DisplaySize.x : 1.0f;
+    std::array<int, 4> rect{0, 0, img.w, img.h};
+    if (s.panel == "Viewport" && c.sceneRect) rect = {int(c.sceneRect->x), int(c.sceneRect->y), int(c.sceneRect->width), int(c.sceneRect->height)};
+    else if (s.panel != "window")
+        if (const ImGuiWindow* w = ImGui::FindWindowByName(s.panel.c_str()))
+            rect = {int(w->Pos.x * scale), int(w->Pos.y * scale), int(w->Size.x * scale), int(w->Size.y * scale)};
+    const agent::Rgb part = agent::fit(agent::crop(img, rect), s.maxWidth);
+    out.png = agent::encodePng(part);
+    if (out.png.empty()) {
+        out.error = "the PNG could not be made";
+        return true;
+    }
+    out.w = part.w, out.h = part.h, out.flat = agent::litPixels(part) == 0;
+    out.label = s.panel + " " + std::to_string(part.w) + "x" + std::to_string(part.h) + (out.flat ? " (flat colour: nothing rendered here yet?)" : "") + " | mode " +
+                (c.mode == Mode::Edit ? "edit" : c.mode == Mode::Play ? "play" : "simulate") + " | level " + c.host->world->currentUnit().data.name;
+    return true;
+}
+
+namespace {
 
 ToolDef screenshotTool(AgentServices& a) {
     ToolDef t;
@@ -414,53 +462,20 @@ ToolDef screenshotTool(AgentServices& a) {
     t.readOnlyHint = true;
     t.classify = [](const Json& args) { Classified c; c.cls = Class::Read; c.describe = args.value("panel", "Viewport"); return c; };
     t.run = [&a](Call& call) -> ToolResult {
-        EditorContext& c = a.ctx;
         if (!call.state.has_value()) {
-            ShotState s;
-            s.panel = call.args.value("panel", "Viewport");
-            s.maxWidth = std::clamp(call.args.value("maxWidth", 1024), 256, 2048);
-            if (s.panel != "Viewport" && s.panel != "window") {
-                const Panel* p = c.panel(s.panel);
-                if (!p) return ToolResult::error("no panel " + s.panel);
-                if (!p->visible) return ToolResult::error("the panel " + s.panel + " is closed (editor_step toggle-panel to open it)");
-            }
-            const auto dir = a.active() ? std::filesystem::path(a.session().socketPath).parent_path() : std::filesystem::temp_directory_path();
-            static uint64_t counter = 0;
-            s.file = dir / ("shot-" + std::to_string(::getpid()) + "-" + std::to_string(++counter) + ".ppm");
-            std::error_code ec;
-            std::filesystem::remove(s.file, ec);
-            c.host->screenshot(s.file);
+            AgentServices::Shot s;
+            if (auto why = a.startShot(s, call.args.value("panel", "Viewport"), std::clamp(call.args.value("maxWidth", 1024), 256, 2048)); !why.empty()) return ToolResult::error(why);
             call.state = std::move(s);
             return ToolResult::wait();
         }
-        ShotState& s = std::any_cast<ShotState&>(call.state);
-        std::ifstream f(s.file, std::ios::binary);
-        agent::Rgb img;
-        if (f) {
-            const std::string bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-            if (!agent::parsePpm(bytes, img).empty()) img = {}; // still being written
-        }
-        if (img.w == 0) return call.frames < 600 ? ToolResult::wait() : ToolResult::error("the screenshot was not written");
-        std::error_code ec;
-        std::filesystem::remove(s.file, ec);
-        const float scale = ImGui::GetIO().DisplaySize.x > 0 ? float(img.w) / ImGui::GetIO().DisplaySize.x : 1.0f;
-        std::array<int, 4> rect{0, 0, img.w, img.h};
-        if (s.panel == "Viewport" && c.sceneRect) rect = {int(c.sceneRect->x), int(c.sceneRect->y), int(c.sceneRect->width), int(c.sceneRect->height)};
-        else if (s.panel != "window")
-            if (const ImGuiWindow* w = ImGui::FindWindowByName(s.panel.c_str()))
-                rect = {int(w->Pos.x * scale), int(w->Pos.y * scale), int(w->Size.x * scale), int(w->Size.y * scale)};
-        const agent::Rgb part = agent::fit(agent::crop(img, rect), s.maxWidth);
-        const std::string png = agent::encodePng(part);
-        if (png.empty()) return ToolResult::error("the PNG could not be made");
-        ToolResult r;
-        const size_t lit = agent::litPixels(part);
-        r.content.push_back({agent::Content::Kind::Text,
-                             s.panel + " " + std::to_string(part.w) + "x" + std::to_string(part.h) + (lit == 0 ? " (flat colour: nothing rendered here yet?)" : "") +
-                                 " | mode " + (c.mode == Mode::Edit ? "edit" : c.mode == Mode::Play ? "play" : "simulate") + " | level " + c.host->world->currentUnit().data.name,
-                             {}, {}});
-        r.content.push_back({agent::Content::Kind::Image, {}, agent::base64(png), "image/png"});
-        r.summary = s.panel + " " + std::to_string(part.w) + "x" + std::to_string(part.h);
-        return r;
+        AgentServices::ShotResult r;
+        if (!a.pollShot(std::any_cast<AgentServices::Shot&>(call.state), r)) return ToolResult::wait();
+        if (!r.error.empty()) return ToolResult::error(r.error);
+        ToolResult out;
+        out.content.push_back({agent::Content::Kind::Text, r.label, {}, {}});
+        out.content.push_back({agent::Content::Kind::Image, {}, agent::base64(r.png), "image/png"});
+        out.summary = std::to_string(r.w) + "x" + std::to_string(r.h);
+        return out;
     };
     return t;
 }

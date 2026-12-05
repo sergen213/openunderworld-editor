@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include <stb_image.h>
 #include <stb_image_write.h>
 
 namespace ou::agent {
@@ -85,6 +86,47 @@ size_t litPixels(const Rgb& in) {
     for (size_t i = 3; i + 2 < in.px.size(); i += 3)
         n += std::abs(int(in.px[i]) - in.px[0]) + std::abs(int(in.px[i + 1]) - in.px[1]) + std::abs(int(in.px[i + 2]) - in.px[2]) > 24;
     return n;
+}
+
+} // namespace ou::agent
+
+namespace ou::agent {
+
+std::string unbase64(const std::string& b64) {
+    std::string bytes;
+    unsigned acc = 0;
+    int bits = 0;
+    for (const char ch : b64) {
+        const char* p = std::strchr("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", ch);
+        if (!p || !ch) continue; // '=' and line breaks
+        acc = (acc << 6) | unsigned(p - "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/");
+        bits += 6;
+        if (bits >= 8) bits -= 8, bytes += char((acc >> bits) & 0xFF);
+    }
+    return bytes;
+}
+
+bool decodeThumbnail(const std::string& b64, int maxSide, int& w, int& h, std::vector<unsigned char>& rgba) {
+    const std::string bytes = unbase64(b64);
+    int iw = 0, ih = 0, comp = 0;
+    unsigned char* px = stbi_load_from_memory(reinterpret_cast<const unsigned char*>(bytes.data()), int(bytes.size()), &iw, &ih, &comp, 4);
+    if (!px) return false;
+    const float k = std::min(1.0f, float(maxSide) / float(std::max(iw, ih)));
+    w = std::max(1, int(float(iw) * k)), h = std::max(1, int(float(ih) * k));
+    rgba.assign(size_t(w) * h * 4, 0);
+    for (int y = 0; y < h; ++y) {
+        const int y0 = int(int64_t(y) * ih / h), y1 = std::max(y0 + 1, int(int64_t(y + 1) * ih / h));
+        for (int x = 0; x < w; ++x) {
+            const int x0 = int(int64_t(x) * iw / w), x1 = std::max(x0 + 1, int(int64_t(x + 1) * iw / w));
+            unsigned sum[4] = {0, 0, 0, 0}, n = 0;
+            for (int yy = y0; yy < y1; ++yy)
+                for (int xx = x0; xx < x1; ++xx, ++n)
+                    for (int c = 0; c < 4; ++c) sum[c] += px[(size_t(yy) * iw + xx) * 4 + c];
+            for (int c = 0; c < 4; ++c) rgba[(size_t(y) * w + x) * 4 + c] = static_cast<unsigned char>(sum[c] / n);
+        }
+    }
+    stbi_image_free(px);
+    return true;
 }
 
 } // namespace ou::agent

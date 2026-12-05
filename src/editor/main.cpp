@@ -16,6 +16,7 @@
 #include "app/game/EditorHooks.hpp"
 #include "config/Config.hpp"
 #include "edit/Project.hpp"
+#include "editor/Agent.hpp"
 #include "editor/EditorApp.hpp"
 #include "editor/Layouts.hpp"
 #include "editor/Preferences.hpp"
@@ -77,6 +78,10 @@ int main(int argc, char** argv) {
         if (a == "--list-commands") { // docs/shortcuts.md: every registered command, its shortcut and what it does
             const ou::editor::EditorApp app(nullptr, std::nullopt, {});
             std::fputs(ou::editor::commandsMarkdown(app.commands()).c_str(), stdout);
+            return 0;
+        }
+        if (a == "--agent-reference") { // docs/agent-reference.md
+            std::fputs(ou::editor::agentReference().c_str(), stdout);
             return 0;
         }
         if (a == "--list-layouts" || a == "--list-themes") { // "id<TAB>name" lines (the launcher's choices)

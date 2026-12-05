@@ -70,7 +70,7 @@ void McpConnection::handle(const std::string& line) {
         for (const char* const* v = kVersions; *v; ++v)
             if (asked == *v) use = asked;
         Json result = {{"protocolVersion", use},
-                       {"capabilities", {{"tools", {{"listChanged", false}}}}},
+                       {"capabilities", {{"tools", {{"listChanged", false}}}, {"resources", {{"listChanged", false}, {"subscribe", false}}}}},
                        {"serverInfo", {{"name", "ou-editor"}, {"title", "OpenUnderworld Editor"}, {"version", bridge_.version}}}};
         if (!bridge_.instructions.empty()) result["instructions"] = bridge_.instructions;
         return reply(id, std::move(result));
@@ -85,7 +85,17 @@ void McpConnection::handle(const std::string& line) {
     if (!isRequest) return; // other notifications
     if (method == "ping") return reply(id, Json::object());
     if (method == "tools/list") return reply(id, {{"tools", bridge_.listTools()}});
-    if (method == "resources/list") return reply(id, {{"resources", Json::array()}});
+    if (method == "resources/list") {
+        Json list = Json::array();
+        for (const auto& r : bridge_.resources) list.push_back({{"uri", r.uri}, {"name", r.name}, {"description", r.description}, {"mimeType", r.mime}});
+        return reply(id, {{"resources", list}});
+    }
+    if (method == "resources/read") {
+        const std::string uri = params.value("uri", "");
+        for (const auto& r : bridge_.resources)
+            if (r.uri == uri) return reply(id, {{"contents", Json::array({{{"uri", r.uri}, {"mimeType", r.mime}, {"text", r.read()}}})}});
+        return replyError(id, -32002, "no resource " + uri);
+    }
     if (method == "resources/templates/list") return reply(id, {{"resourceTemplates", Json::array()}});
     if (method == "prompts/list") return reply(id, {{"prompts", Json::array()}});
     if (method == "tools/call") return callTool(id, params);

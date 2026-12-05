@@ -14,7 +14,7 @@ namespace {
 // The core steps (EditorApp::run); the rest come from the test modules (TestModule.hpp).
 const std::set<std::string> kCommands{"open-level", "wait-frames", "set-camera", "select-uid", "toggle-panel", "play",
                                       "simulate",   "pause",       "step",       "stop",       "mark",         "screenshot",
-                                      "mouse",      "command",     "key"};
+                                      "mouse",      "command",     "key",        "wait-until"};
 const std::set<std::string> kOps{"eq", "ne", "min", "max"};
 
 [[noreturn]] void bad(size_t i, const std::string& why) { throw std::runtime_error("step " + std::to_string(i + 1) + ": " + why); }
@@ -90,6 +90,8 @@ EditorTest EditorTest::parse(const nlohmann::json& j) {
             if (d == "open-level" && s.contains("spawn") && (!s["spawn"].is_array() || s["spawn"].size() != 4)) bad(i, "spawn is [x, y, z, yawDeg]");
             if (d == "wait-frames" && !(s.contains("frames") && s["frames"].is_number_integer() && s["frames"].get<int>() >= 0))
                 bad(i, "wait-frames needs \"frames\" >= 0");
+            if (d == "wait-until" && !(s.value("probe", std::string()).size() && (s.contains("eq") || s.contains("ne") || s.contains("min") || s.contains("max"))))
+                bad(i, "wait-until needs \"probe\" and eq / ne / min / max");
             if (d == "set-camera") requireVec3(s, "position", i), requireVec3(s, "target", i);
             if (d == "select-uid" && !(s.contains("uid") && s["uid"].is_number_integer())) bad(i, "select-uid needs \"uid\"");
             if (d == "toggle-panel" && !s.value("panel", std::string()).size()) bad(i, "toggle-panel needs \"panel\"");
@@ -125,6 +127,18 @@ bool EditorTest::frame(Host& host) {
         --waiting_;
         return false;
     }
+    if (until_) { // wait-until: the probe must meet its expectation within the step's frames, else the run fails
+        const auto& u = *until_;
+        const auto v = host.probe(u["probe"].get<std::string>());
+        if (v && checkExpectation(u, *v).empty()) {
+            std::printf("editor-test: step %zu wait-until %s: ok (%s)\n", next_, u["probe"].get<std::string>().c_str(), v->dump().c_str());
+            until_ = nullptr;
+        } else if (--untilLeft_ <= 0) {
+            failures_.push_back("step " + std::to_string(next_) + " wait-until " + u["probe"].get<std::string>() + ": " + (v ? checkExpectation(u, *v) : "unknown probe"));
+            until_ = nullptr;
+        } else
+            return false;
+    }
     // Expectations run back to back in one frame; a command ends the frame.
     while (next_ < steps_.size()) {
         const auto& s = steps_[next_++];
@@ -150,6 +164,10 @@ bool EditorTest::frame(Host& host) {
             continue;
         }
         const std::string d = s["do"];
+        if (d == "wait-until") {
+            until_ = &s, untilLeft_ = s.value("frames", 600);
+            return false;
+        }
         if (d == "wait-frames") {
             waiting_ = s["frames"].get<int>();
             return false;

@@ -14,4 +14,7 @@ if(OU_EDITOR_TESTS)
   add_executable(ou_agent_tests ${OU_AGENT_TESTS})
   target_link_libraries(ou_agent_tests PRIVATE ou_agent ou_edit GTest::gtest_main)
   gtest_discover_tests(ou_agent_tests DISCOVERY_TIMEOUT 60)
+  # The mock agent CLI (tests/agent/mock/mock_agent.cpp): the editor's chat tests run it instead of a real agent.
+  add_executable(ou_mock_agent ${PROJECT_SOURCE_DIR}/tests/agent/mock/mock_agent.cpp)
+  target_link_libraries(ou_mock_agent PRIVATE ou_agent)
 endif()

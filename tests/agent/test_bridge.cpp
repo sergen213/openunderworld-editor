@@ -279,6 +279,7 @@ TEST(AgentSocket, McpHandshakeListAndCall) {
     Fixture f;
     f.b.setMode(Mode::Auto);
     f.b.instructions = "be careful";
+    f.b.resources.push_back({"ou-editor://reference", "ref", "a document", "text/markdown", [] { return std::string("# hello"); }});
     Bridge::Session s;
     const std::string dir = "/tmp/ou-agent-test2-" + std::to_string(::getpid());
     ::mkdir(dir.c_str(), 0700);
@@ -299,6 +300,13 @@ TEST(AgentSocket, McpHandshakeListAndCall) {
     ASSERT_TRUE(res.contains("result")) << res.dump();
     EXPECT_EQ(res["result"]["isError"], false);
     EXPECT_EQ(res["result"]["content"][0]["text"], "edit done");
+    EXPECT_TRUE(init["result"]["capabilities"].contains("resources"));
+    const Json rl = c.rpc({{"jsonrpc", "2.0"}, {"id", 6}, {"method", "resources/list"}});
+    ASSERT_EQ(rl["result"]["resources"].size(), 1u);
+    EXPECT_EQ(rl["result"]["resources"][0]["uri"], "ou-editor://reference");
+    const Json rr = c.rpc({{"jsonrpc", "2.0"}, {"id", 7}, {"method", "resources/read"}, {"params", {{"uri", "ou-editor://reference"}}}});
+    EXPECT_EQ(rr["result"]["contents"][0]["text"], "# hello");
+    EXPECT_EQ(c.rpc({{"jsonrpc", "2.0"}, {"id", 8}, {"method", "resources/read"}, {"params", {{"uri", "file:///etc/passwd"}}}})["error"]["code"], -32002);
     const Json unknown = c.rpc({{"jsonrpc", "2.0"}, {"id", 4}, {"method", "bogus"}});
     EXPECT_EQ(unknown["error"]["code"], -32601);
     EXPECT_EQ(c.rpc({{"jsonrpc", "2.0"}, {"id", 5}, {"method", "ping"}})["result"], Json::object());
