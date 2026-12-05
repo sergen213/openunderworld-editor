@@ -1,0 +1,1107 @@
+{
+ "version": 1,
+ "name": "agent bridge",
+ "maxFrames": 3000,
+ "steps": [
+  {
+   "do": "open-level",
+   "unit": "l2_cliffclimb"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "expect": "agent.active",
+   "eq": false
+  },
+  {
+   "do": "new-project",
+   "path": "proj",
+   "name": "AgentBridge"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "expect": "project.open",
+   "eq": true
+  },
+  {
+   "do": "agent-start",
+   "mode": "ask"
+  },
+  {
+   "expect": "agent.active",
+   "eq": true
+  },
+  {
+   "expect": "agent.mode",
+   "eq": "ask"
+  },
+  {
+   "expect": "agent.socket.exists",
+   "eq": true
+  },
+  {
+   "expect": "agent.socket.mode",
+   "eq": 384
+  },
+  {
+   "expect": "agent.socket.dirMode",
+   "eq": 448
+  },
+  {
+   "expect": "agent.config.mode",
+   "eq": 384
+  },
+  {
+   "expect": "agent.tools",
+   "min": 17
+  },
+  {
+   "do": "agent-connect",
+   "as": "tcp"
+  },
+  {
+   "expect": "agent.result.tcp.text",
+   "ne": ""
+  },
+  {
+   "do": "agent-connect",
+   "token": "0000000000000000000000000000000000000000000000000000000000000000",
+   "fails": true
+  },
+  {
+   "expect": "agent.refused",
+   "min": 1
+  },
+  {
+   "do": "agent-start",
+   "fails": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_describe_state",
+   "args": {},
+   "as": "d1"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.d1.done",
+   "eq": true
+  },
+  {
+   "expect": "agent.result.d1.error",
+   "eq": false
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_probe",
+   "args": {
+    "names": [
+     "unit",
+     "project.open",
+     "selection.count",
+     "no.such.probe"
+    ]
+   },
+   "as": "p1"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.p1.done",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_probe",
+   "args": {
+    "names": [
+     "image.mean:/etc/passwd"
+    ]
+   },
+   "as": "p2"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.p2.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_list_commands",
+   "args": {
+    "filter": "undo"
+   },
+   "as": "lc"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.lc.error",
+   "eq": false
+  },
+  {
+   "do": "agent-call",
+   "tool": "log_tail",
+   "args": {
+    "lines": 5,
+    "contains": "agent session"
+   },
+   "as": "lg"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.lg.error",
+   "eq": false
+  },
+  {
+   "do": "agent-turn",
+   "message": "move the rock and then some more"
+  },
+  {
+   "expect": "agent.turnLabel",
+   "eq": "Agent: move the rock and then some"
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
+     "do": "select-key",
+     "key": "l2_cliffclimb/intro:3829"
+    }
+   },
+   "as": "s1"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "agent.result.s1.error",
+   "eq": false
+  },
+  {
+   "expect": "agent.asking",
+   "eq": null
+  },
+  {
+   "expect": "selection.local.x",
+   "min": -23855.5
+  },
+  {
+   "expect": "selection.local.x",
+   "max": -23855.3
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
+     "do": "set-transform",
+     "offset": [
+      500,
+      0,
+      0
+     ]
+    }
+   },
+   "as": "m1"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "agent.asking",
+   "ne": null
+  },
+  {
+   "expect": "agent.result.m1.done",
+   "eq": false
+  },
+  {
+   "expect": "selection.local.x",
+   "max": -23855.3
+  },
+  {
+   "do": "prompt",
+   "button": "Allow once"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "agent.result.m1.done",
+   "eq": true
+  },
+  {
+   "expect": "agent.result.m1.error",
+   "eq": false
+  },
+  {
+   "expect": "selection.local.x",
+   "min": -23355.5
+  },
+  {
+   "expect": "selection.local.x",
+   "max": -23355.3
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
+     "do": "set-transform",
+     "offset": [
+      500,
+      0,
+      0
+     ]
+    }
+   },
+   "as": "m2"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "agent.asking",
+   "ne": null
+  },
+  {
+   "do": "prompt",
+   "button": "Allow changes for the chat"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "agent.result.m2.done",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
+     "do": "set-transform",
+     "offset": [
+      500,
+      0,
+      0
+     ]
+    }
+   },
+   "as": "m3"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "agent.asking",
+   "eq": null
+  },
+  {
+   "expect": "agent.result.m3.done",
+   "eq": true
+  },
+  {
+   "expect": "agent.result.m3.error",
+   "eq": false
+  },
+  {
+   "expect": "selection.local.x",
+   "min": -22355.5
+  },
+  {
+   "expect": "selection.local.x",
+   "max": -22355.3
+  },
+  {
+   "expect": "history.size",
+   "eq": 1
+  },
+  {
+   "expect": "agent.turnEntries",
+   "eq": 1
+  },
+  {
+   "expect": "agent.history.undo",
+   "eq": "Agent: move the rock and then some"
+  },
+  {
+   "expect": "agent.transcript.count",
+   "min": 3
+  },
+  {
+   "expect": "agent.transcript.-1.status",
+   "eq": "ok"
+  },
+  {
+   "expect": "agent.transcript.-1.class",
+   "eq": "mutate"
+  },
+  {
+   "do": "agent-end-turn"
+  },
+  {
+   "do": "undo"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "selection.local.x",
+   "min": -23855.5
+  },
+  {
+   "expect": "selection.local.x",
+   "max": -23855.3
+  },
+  {
+   "expect": "history.size",
+   "eq": 1
+  },
+  {
+   "expect": "history.position",
+   "eq": 0
+  },
+  {
+   "do": "redo"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "selection.local.x",
+   "min": -22355.5
+  },
+  {
+   "expect": "selection.local.x",
+   "max": -22355.3
+  },
+  {
+   "do": "agent-turn",
+   "message": "nudge it once"
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
+     "do": "set-transform",
+     "offset": [
+      0,
+      100,
+      0
+     ]
+    }
+   },
+   "as": "m4"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "agent.result.m4.error",
+   "eq": false
+  },
+  {
+   "expect": "history.size",
+   "eq": 2
+  },
+  {
+   "expect": "agent.history.undo",
+   "eq": "Agent: nudge it once"
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
+     "do": "key",
+     "key": "Ctrl+S"
+    }
+   },
+   "as": "f0"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.f0.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
+     "do": "mouse",
+     "button": "left"
+    }
+   },
+   "as": "f1"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.f1.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
+     "do": "command",
+     "id": "file.save"
+    }
+   },
+   "as": "f2"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.f2.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
+     "do": "crash"
+    }
+   },
+   "as": "f3"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.f3.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
+     "do": "screenshot",
+     "path": "x.ppm"
+    }
+   },
+   "as": "f4"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.f4.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
+     "do": "prompt",
+     "button": "Cancel"
+    }
+   },
+   "as": "f5"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.f5.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
+     "do": "content-write",
+     "path": "a.txt",
+     "text": "x"
+    }
+   },
+   "as": "f6"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.f6.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_run_command",
+   "args": {
+    "id": "file.save"
+   },
+   "as": "sv"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "agent.asking",
+   "ne": null
+  },
+  {
+   "do": "prompt",
+   "button": "Deny"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "agent.result.sv.error",
+   "eq": true
+  },
+  {
+   "expect": "project.dirty",
+   "eq": true
+  },
+  {
+   "expect": "agent.transcript.-1.status",
+   "eq": "denied"
+  },
+  {
+   "do": "agent-mode",
+   "mode": "read-only"
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
+     "do": "set-transform",
+     "offset": [
+      0,
+      0,
+      5
+     ]
+    }
+   },
+   "as": "r1"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.r1.error",
+   "eq": true
+  },
+  {
+   "expect": "agent.asking",
+   "eq": null
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
+     "do": "set-camera",
+     "position": [
+      -20000,
+      -5000,
+      3000
+     ],
+     "target": [
+      -23855,
+      -9500,
+      2000
+     ]
+    }
+   },
+   "as": "r2"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "agent.result.r2.error",
+   "eq": false
+  },
+  {
+   "do": "agent-call",
+   "tool": "viewport_screenshot",
+   "args": {},
+   "as": "shot"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 8
+  },
+  {
+   "expect": "agent.result.shot.done",
+   "eq": true
+  },
+  {
+   "expect": "agent.result.shot.error",
+   "eq": false
+  },
+  {
+   "expect": "agent.result.shot.images",
+   "eq": 1
+  },
+  {
+   "expect": "agent.result.shot.imageBytes",
+   "min": 2000
+  },
+  {
+   "do": "agent-call",
+   "tool": "viewport_screenshot",
+   "args": {
+    "panel": "Outliner",
+    "maxWidth": 512
+   },
+   "as": "shot2"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 8
+  },
+  {
+   "expect": "agent.result.shot2.images",
+   "eq": 1
+  },
+  {
+   "do": "agent-mode",
+   "mode": "auto"
+  },
+  {
+   "do": "agent-call",
+   "tool": "project_files",
+   "args": {
+    "action": "write",
+    "path": "notes/hello.txt",
+    "text": "hi from the agent"
+   },
+   "as": "w1"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.w1.error",
+   "eq": false
+  },
+  {
+   "expect": "agent.asking",
+   "eq": null
+  },
+  {
+   "do": "agent-call",
+   "tool": "project_files",
+   "args": {
+    "action": "read",
+    "path": "notes/hello.txt"
+   },
+   "as": "r3"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.r3.text",
+   "eq": "hi from the agent"
+  },
+  {
+   "do": "agent-call",
+   "tool": "project_files",
+   "args": {
+    "action": "write",
+    "path": "notes/hello.txt",
+    "text": "again"
+   },
+   "as": "w2"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.w2.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "project_files",
+   "args": {
+    "action": "write",
+    "path": "notes/hello.txt",
+    "text": "again",
+    "overwrite": true
+   },
+   "as": "w3"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.asking",
+   "ne": null
+  },
+  {
+   "do": "prompt",
+   "button": "Deny"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.w3.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "project_files",
+   "args": {
+    "action": "write",
+    "path": "../escape.txt",
+    "text": "x"
+   },
+   "as": "t0"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.t0.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "project_files",
+   "args": {
+    "action": "write",
+    "path": "/tmp/escape.txt",
+    "text": "x"
+   },
+   "as": "t1"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.t1.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "project_files",
+   "args": {
+    "action": "write",
+    "path": "notes/../../escape.txt",
+    "text": "x"
+   },
+   "as": "t2"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.t2.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "project_files",
+   "args": {
+    "action": "write",
+    "path": "levels/l2_cliffclimb.json",
+    "text": "x"
+   },
+   "as": "t3"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.t3.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "project_files",
+   "args": {
+    "action": "write",
+    "path": "project.json",
+    "text": "x"
+   },
+   "as": "t4"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.t4.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "project_files",
+   "args": {
+    "action": "read",
+    "path": "../../../etc/passwd"
+   },
+   "as": "t9"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.t9.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "project_files",
+   "args": {
+    "action": "list",
+    "path": ""
+   },
+   "as": "ls"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.ls.error",
+   "eq": false
+  },
+  {
+   "do": "agent-limits",
+   "maxMutationsPerTurn": 1,
+   "maxCallsPerTurn": 50
+  },
+  {
+   "do": "agent-turn",
+   "message": "limit test"
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
+     "do": "set-transform",
+     "offset": [
+      0,
+      0,
+      1
+     ]
+    }
+   },
+   "as": "l1"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
+     "do": "set-transform",
+     "offset": [
+      0,
+      0,
+      1
+     ]
+    }
+   },
+   "as": "l2"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "agent.result.l1.error",
+   "eq": false
+  },
+  {
+   "expect": "agent.result.l2.error",
+   "eq": true
+  },
+  {
+   "do": "agent-limits",
+   "maxMutationsPerTurn": 100
+  },
+  {
+   "do": "agent-turn",
+   "message": "stop test"
+  },
+  {
+   "do": "agent-pause",
+   "on": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_describe_state",
+   "args": {},
+   "as": "z1"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "agent.pending",
+   "eq": 1
+  },
+  {
+   "expect": "agent.result.z1.done",
+   "eq": false
+  },
+  {
+   "do": "agent-pause",
+   "on": false
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "agent.result.z1.done",
+   "eq": true
+  },
+  {
+   "do": "agent-pause",
+   "on": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_describe_state",
+   "args": {},
+   "as": "z2"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "do": "agent-cancel"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.z2.error",
+   "eq": true
+  },
+  {
+   "expect": "agent.cancelled",
+   "eq": true
+  },
+  {
+   "expect": "agent.pending",
+   "eq": 0
+  },
+  {
+   "expect": "agent.paused",
+   "eq": false
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_describe_state",
+   "args": {},
+   "as": "z3"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.z3.error",
+   "eq": true
+  },
+  {
+   "do": "agent-turn",
+   "message": "after stop"
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_describe_state",
+   "args": {},
+   "as": "z4"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.z4.error",
+   "eq": false
+  },
+  {
+   "do": "agent-stop"
+  },
+  {
+   "expect": "agent.active",
+   "eq": false
+  },
+  {
+   "expect": "agent.socket.exists",
+   "eq": false
+  }
+ ]
+}

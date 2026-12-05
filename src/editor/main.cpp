@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "agent/Proxy.hpp"
 #include "app/game/EditorHooks.hpp"
 #include "config/Config.hpp"
 #include "edit/Project.hpp"
@@ -44,6 +45,7 @@ int main(int argc, char** argv) {
     std::optional<std::filesystem::path> startProject;
     for (int i = 1; i < argc; ++i) {
         const std::string_view a = argv[i];
+        if (a == "--agent-bridge-stdio") return ou::agent::runStdioProxy(); // an agent CLI's MCP server command (docs/agent.md): no window, no game
         if ((a == "--editor-test" || a == "--self-test") && i + 1 < argc) {
             testFile = argv[++i];
             continue;

@@ -182,6 +182,8 @@ void EditorApp::drawMenuBar() {
                       nullptr, "play.stop", "play.stop-keep"}))
         ImGui::EndMenu();
     if (menu("Tools", {"tools.search", "tools.palette", nullptr, "tools.validate", "tools.metrics"})) ImGui::EndMenu();
+    if (menu("Agent", {"agent.session-start", "agent.session-stop", nullptr, "agent.mode-read-only", "agent.mode-ask", "agent.mode-auto", nullptr, "agent.pause", "agent.stop", nullptr, "agent.copy-mcp-config"}))
+        ImGui::EndMenu();
     if (menu("Help", {"help.about"})) ImGui::EndMenu();
     ImGui::EndMainMenuBar();
 }

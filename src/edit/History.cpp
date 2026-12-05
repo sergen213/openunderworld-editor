@@ -34,6 +34,29 @@ void History::push(Transaction t) {
     notify(Event::Pushed, &done_.back());
 }
 
+void History::collapse(size_t from, const std::string& label) {
+    if (from >= pos_) return;
+    Transaction& head = done_[from];
+    head.label = label, head.mergeKey = 0;
+    for (size_t i = from + 1; i < pos_; ++i)
+        for (auto& c : done_[i].changes) {
+            const auto it = std::ranges::find_if(head.changes, [&](const Change& o) { return o.unit == c.unit && o.section == c.section && o.key == c.key; });
+            if (it != head.changes.end()) it->after = std::move(c.after);
+            else head.changes.push_back(std::move(c));
+        }
+    const size_t removed = pos_ - from - 1;
+    if (removed) {
+        done_.erase(done_.begin() + long(from) + 1, done_.begin() + long(pos_));
+        if (savedValid_) {
+            if (saved_ > from && saved_ < pos_) savedValid_ = false; // the saved state was one of the folded steps
+            else if (saved_ >= pos_) saved_ -= removed;
+        }
+        pos_ = from + 1;
+    }
+    mergeOpen_ = false;
+    notify(Event::Merged, &done_[from]);
+}
+
 bool History::undo() {
     if (!canUndo()) return false;
     mergeOpen_ = false;

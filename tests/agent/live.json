@@ -1,0 +1,8 @@
+{"version": 1, "name": "agent live session (driven by tests/agent/mcp_client.py)", "maxFrames": 120000, "steps": [
+ {"do": "open-level", "unit": "l2_cliffclimb"},
+ {"do": "wait-frames", "frames": 20},
+ {"do": "new-project", "path": "proj", "name": "AgentLive"},
+ {"do": "wait-frames", "frames": 20},
+ {"do": "agent-start", "mode": "auto"},
+ {"do": "wait-frames", "frames": 100000}
+]}

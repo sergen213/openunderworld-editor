@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+* **Agent bridge** (docs/agent.md): an AI agent CLI (Claude Code, omp, codex) can drive the open editor over MCP. Off until
+  *Agent > Start Session*: a private Unix socket (`$XDG_RUNTIME_DIR/ou-editor`, 0600, same user only, never TCP) with a
+  random per-session token, and `ou-editor --agent-bridge-stdio` as the MCP server command the CLI launches. 17 tools run
+  the editor's own commands, test steps and probes on the main thread (`editor_step`, `editor_run_command`,
+  `editor_probe`, `editor_describe_state`, `viewport_screenshot` as an MCP image, `log_tail`, `list_levels`, `open_level`,
+  `project_files` confined to the project folder, undo / redo, Play controls). Permission modes Read only / Ask (default) /
+  Auto; saving, closing or opening a project and overwriting files always ask. Everything one agent turn changes is one
+  undo entry "Agent: <first words>". Stop, Pause, per-turn and per-minute call limits (`/agent/*` preferences).
+* `History::collapse` (one named entry for many steps).
+
 ## 0.2.0 — 2026-12-04
 
 * **Editor launcher** (`ou-editor-launcher`, Qt 6), the AppImage's and the desktop entry's default: a project browser
