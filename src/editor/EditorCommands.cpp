@@ -8,6 +8,7 @@
 
 #include "editor/EditorApp.hpp"
 #include "editor/GameWindow.hpp"
+#include "editor/ProjectShare.hpp"
 #include "editor/LevelValidation.hpp"
 
 namespace ou::editor {
@@ -275,6 +276,7 @@ void EditorApp::registerCommands() {
     r.add({"help.about", "About OpenUnderworld Editor", "Help", ImGuiKey_None, "The editor's version, renderer and licences.", {},
            [](EditorContext& c) { c.showAbout = true; }});
     registerGameWindowCommands(r); // Play in Game Window (GameWindow.cpp)
+    registerProjectShareCommands(r); // Install to Game, Export / Import Package (ProjectShare.cpp)
 }
 
 } // namespace ou::editor

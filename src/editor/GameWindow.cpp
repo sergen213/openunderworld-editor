@@ -18,6 +18,7 @@
 #include "config/Config.hpp"
 #include "editor/EditorApp.hpp"
 #include "editor/RenderSettings.hpp"
+#include "editor/ProjectShare.hpp"
 
 extern char** environ;
 
@@ -141,19 +142,9 @@ std::string gameCommand(EditorContext& c, EditorContext::PlayFrom from, std::vec
 
 namespace {
 
-std::string launch(EditorContext& c, EditorContext::PlayFrom from) {
+// Starts `cmd` as the editor's one game child (log, saves folder `dataHome` "" = the user's own); `note` is a printf format with the pid.
+std::string spawn(EditorContext& c, std::vector<std::string> cmd, const std::string& dataHome, const char* note) {
     GameWindow& g = gameWindow(c);
-    std::vector<std::string> cmd;
-    if (auto why = gameCommand(c, from, cmd); !why.empty()) return why;
-    // the game's saves: its own folder (the XDG data home it reads and writes) unless the user's are chosen
-    std::string dataHome;
-    if (const SaveFolder f = saveFolder(c); f != SaveFolder::Real) {
-        std::error_code ec;
-        if (f == SaveFolder::Fresh) fs::remove_all(saveRoot(c), ec);
-        fs::create_directories(saveRoot(c), ec);
-        if (ec) return saveRoot(c).string() + ": " + ec.message();
-        dataHome = saveRoot(c).string();
-    }
     const fs::path logs = config::stateHome() / "openunderworld-editor" / "logs";
     std::error_code ec;
     fs::create_directories(logs, ec);
@@ -169,7 +160,7 @@ std::string launch(EditorContext& c, EditorContext::PlayFrom from) {
     }
     std::vector<std::string> env;
     for (char** e = environ; *e; ++e)
-        if (!std::string_view(*e).starts_with("XDG_DATA_HOME=")) env.emplace_back(*e);
+        if (dataHome.empty() || !std::string_view(*e).starts_with("XDG_DATA_HOME=")) env.emplace_back(*e); // "" = the editor's own data home
     if (!dataHome.empty()) env.push_back("XDG_DATA_HOME=" + dataHome);
     std::vector<char*> argv, envp;
     for (auto& a : cmd) argv.push_back(a.data());
@@ -188,8 +179,24 @@ std::string launch(EditorContext& c, EditorContext::PlayFrom from) {
     g.log = log, g.command = cmd, g.saves = dataHome;
     if (const auto at = std::ranges::find(cmd, "--level"); at != cmd.end() && at + 1 != cmd.end()) g.unit = *(at + 1);
     std::fprintf(stderr, "ou-editor: game started (pid %d, log %s)\n", int(pid), log.string().c_str());
-    c.notify.status("Started the game (pid " + std::to_string(pid) + "); it follows this project's saves");
+    { char m[160]; std::snprintf(m, sizeof m, note, int(pid)); c.notify.status(m); }
     return "";
+}
+
+std::string launch(EditorContext& c, EditorContext::PlayFrom from) {
+    GameWindow& g = gameWindow(c);
+    std::vector<std::string> cmd;
+    if (auto why = gameCommand(c, from, cmd); !why.empty()) return why;
+    // the game's saves: its own folder (the XDG data home it reads and writes) unless the user's are chosen
+    std::string dataHome;
+    if (const SaveFolder f = saveFolder(c); f != SaveFolder::Real) {
+        std::error_code ec;
+        if (f == SaveFolder::Fresh) fs::remove_all(saveRoot(c), ec);
+        fs::create_directories(saveRoot(c), ec);
+        if (ec) return saveRoot(c).string() + ": " + ec.message();
+        dataHome = saveRoot(c).string();
+    }
+    return spawn(c, cmd, dataHome, "Started the game (pid %d); it follows this project's saves");
 }
 
 std::string blocked(EditorContext& c) {
@@ -216,6 +223,18 @@ std::string playInGame(EditorContext& c, EditorContext::PlayFrom from) {
                                          if (const auto why = launch(x, from); !why.empty()) x.notify.error(why);
                                      }};
     return "";
+}
+
+std::string playInstalledGame(EditorContext& c) {
+    if (gameWindow(c).state == GameWindow::State::Running) return "The game is running: Stop Game first.";
+    const fs::path exe = findGame();
+    if (exe.empty()) return "ou-game is not next to ou-editor or on PATH.";
+    std::vector<std::string> cmd{exe.string()};
+    if (std::error_code ec; fs::is_regular_file(config::defaultConfigPath(), ec)) cmd.insert(cmd.end(), {"--config", config::defaultConfigPath().string()});
+    const fs::path gameDir = c.gameDir.empty() && c.project ? c.project->gameDir() : c.gameDir;
+    if (!gameDir.empty()) cmd.insert(cmd.end(), {"--game-dir", gameDir.string()});
+    for (auto& w : words(launchOptions(c))) cmd.push_back(std::move(w)); // the launch options apply to every start
+    return spawn(c, cmd, "", "Started the game (pid %d) with the launcher's project choice");
 }
 
 std::string stopGame(EditorContext& c) {

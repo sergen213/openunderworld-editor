@@ -130,6 +130,7 @@ void EditorApp::drawMenuBar() {
         if (recent.empty() || !editing) ImGui::SetItemTooltip("%s", !editing ? "Stop Play / Simulate first." : "No project opened yet.");
         for (const char* id : std::initializer_list<const char*>{"file.start-screen", nullptr, "file.save", "file.save-as", "file.save-all",
                                                                 "file.close-project", nullptr, "file.project-settings", "file.show-folder",
+                                                                nullptr, "file.install-to-game", "file.update-installed", "file.export-package", "file.import-package",
                                                                 nullptr, "file.open-level"})
             id ? c.menuItem(id, ctx_) : ImGui::Separator();
         // Recent levels and assets act as Search Everywhere's results do (one implementation).
@@ -181,7 +182,7 @@ void EditorApp::drawMenuBar() {
     }
     if (menu("Play", {"play.play", "play.from-selection", "play.from-camera", "play.simulate", nullptr, "play.pause", "play.step", "play.restart",
                       nullptr, "play.stop", "play.stop-keep", nullptr, "play.game", "play.game-from-selection", "play.game-from-camera",
-                      "play.game-stop", "play.game-focus"}))
+                      "play.game-stop", "play.game-focus", "play.installed-game"}))
         ImGui::EndMenu();
     if (menu("Tools", {"tools.search", "tools.palette", nullptr, "tools.validate", "tools.metrics"})) ImGui::EndMenu();
     if (menu("Help", {"help.about"})) ImGui::EndMenu();

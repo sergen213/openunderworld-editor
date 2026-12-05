@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+* **Install to Game** (File menu, Project Settings): copies the saved project into the game's own project list (per-user
+  data folder, never the game folder) and offers to make it the active project and launch the game; **Update Installed
+  Copy** refreshes it. The game launcher has a new **Projects** tab (thumbnail, version, author, size; Launch with it, Make
+  active, Remove, Open folder, Import package); `ou-game --config` plays the active project, `--no-project` ignores it,
+  `--project` wins. The menus show `PROJECT: <name>`; saves made with another project are refused with a message and marked
+  in the save list. `ou-project` does the same from a shell. Project Settings has a Version field.
+* **Export Package / Import Package**: one `.ouproject` file (ZIP with a manifest of per-file SHA-256, versions and the
+  game-data fingerprint) written safely and read back; import refuses unsafe names, links, size bombs, bad hashes, newer
+  formats and destinations in the game folder, warns when made for other game data, and needs no editor (the launcher or
+  `ou-project` imports it). See docs/packages.md.
+* Fixed: a game started with "your own saves" now keeps the editor's XDG data home instead of the default one.
+
 * **Play in Game Window** (Alt+G, Play menu, toolbar, Game Window panel): starts the standalone `ou-game` in its own
   window on the level being edited, playing the saved project (asks Save and play / Play last saved / Cancel when there
   are unsaved changes), from the level start, the selection or the camera, with the editor's renderer and graphics and

@@ -28,6 +28,7 @@ engine checkout for development.
 | `ou-game --editor ...` | Launch mode: execs an `ou-editor` found next to `ou-game` or on `PATH` (same arguments minus `--editor`). Fails with a clear message when the editor is not installed. |
 | Editor mode | Default in `ou-editor`. The world is loaded but does not tick; the render camera is the editor camera; input goes to the editor. |
 | Play in Editor (PIE) | The world ticks with game input from the viewport; Stop loads a fresh World as the Edit world was loaded (docs/pie.md). |
+| Install to Game / Packages | `ProjectShare.cpp` calls the engine's `ou_project` library (installed list under the XDG data home, `.ouproject` zip with manifest and SHA-256, refusals); the active project is the game launcher config's `launcher.active_project` (docs/packages.md). |
 | Play in Game Window | The editor starts `ou-game --project DIR --project-watch` as a child process (`GameWindow.cpp`); the game follows the project's saves in place (docs/play-in-game.md). |
 | Simulate | The world ticks (physics, scripts, AI) with no player input; editor camera stays free. |
 | Headless test | `ou-editor --self-test editor.json`: scripted editor commands with result assertions (see §9). Needs a display (private kwin), as `ou-game --self-test` does. |

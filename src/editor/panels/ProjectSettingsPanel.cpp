@@ -80,6 +80,17 @@ private:
         textField(ctx, "##description", p.details().description, [](edit::Project& q, std::string s) { q.details().description = std::move(s); }, true);
         ImGui::TextUnformatted("Author");
         textField(ctx, "##author", p.details().author, [](edit::Project& q, std::string s) { q.details().author = std::move(s); });
+        ImGui::TextUnformatted("Version");
+        ImGui::SetItemTooltip("Shown by the game launcher's Projects page and kept in a package (free text, e.g. 1.2).");
+        {
+            std::string ver = p.settings().value("version", std::string());
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            if (ImGui::InputText("##version", &ver))
+                ctx.editProjectSettings([&](edit::Project& q) {
+                    if (ver.empty()) q.settings().erase("version");
+                    else q.settings()["version"] = ver;
+                });
+        }
         ImGui::TextUnformatted("Notes");
         textField(ctx, "##notes", p.details().notes, [](edit::Project& q, std::string s) { q.details().notes = std::move(s); }, true);
 
@@ -98,6 +109,9 @@ private:
 
         ImGui::SeparatorText("Project");
         ImGui::Text("Directory: %s", p.dir().c_str());
+        ctx.commands.button("file.install-to-game", ctx), ImGui::SameLine();
+        ctx.commands.button("file.update-installed", ctx), ImGui::SameLine();
+        ctx.commands.button("file.export-package", ctx);
         if (p.openedVersion() < edit::Project::kVersion)
             ImGui::Text("Format: version %d, upgraded to %d by the next Save", p.openedVersion(), edit::Project::kVersion);
         else
