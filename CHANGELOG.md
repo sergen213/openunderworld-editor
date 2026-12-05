@@ -2,9 +2,10 @@
 
 ## Unreleased
 
+* **Agent finds objects**: new tools `editor_list_instances` (filter by unit, name, objectId, category, selection, layer, tag, or distance from a point / the camera; paged, 200 max) and `editor_instance_info` (the Details values of one object). Shift+Esc now stops the agent while the chat box has the keyboard. New test: `agent_idle_budget` (panel open, streaming reply).
 * **Agent bridge** (docs/agent.md): an AI agent CLI (Claude Code, omp, codex) can drive the open editor over MCP. Off until
   *Agent > Start Session*: a private Unix socket (`$XDG_RUNTIME_DIR/ou-editor`, 0600, same user only, never TCP) with a
-  random per-session token, and `ou-editor --agent-bridge-stdio` as the MCP server command the CLI launches. 17 tools run
+  random per-session token, and `ou-editor --agent-bridge-stdio` as the MCP server command the CLI launches. 19 tools run
   the editor's own commands, test steps and probes on the main thread (`editor_step`, `editor_run_command`,
   `editor_probe`, `editor_describe_state`, `viewport_screenshot` as an MCP image, `log_tail`, `list_levels`, `open_level`,
   `project_files` confined to the project folder, undo / redo, Play controls). Permission modes Read only / Ask (default) /

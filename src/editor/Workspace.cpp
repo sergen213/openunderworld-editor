@@ -33,6 +33,8 @@ void EditorApp::applyStyle() {
 void EditorApp::drawUi() {
     ctx_.refreshInstances(); // panels read the index
     drawMenuBar();
+    // Shift+Esc stops the agent even while its chat box has the keyboard (Esc alone is just a cancelled edit there).
+    if (ImGui::GetIO().WantTextInput && ctx_.agent && ImGui::GetIO().KeyShift && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) ctx_.commands.execute("agent.stop", ctx_);
     // keyboard shortcuts: never while typing into a field, nor while the game has the input (Play, viewport captured)
     if (!ImGui::GetIO().WantTextInput && !(ctx_.mode == Mode::Play && ctx_.gameInput) && !ctx_.flying && // WASD/QE fly
         !ctx_.orbiting &&

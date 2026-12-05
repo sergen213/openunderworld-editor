@@ -2,6 +2,7 @@
 // vocabulary and probes (EditorTest.hpp: every operation of the editor is one of them), plus screenshots, the log, the
 // level list and confined project files. All run on the main thread between frames (agent::Bridge::pump).
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <fstream>
 #include <set>
@@ -13,6 +14,7 @@
 #include "agent/Image.hpp"
 #include "agent/ProjectFs.hpp"
 #include "editor/Agent.hpp"
+#include "formats/Overrides.hpp"
 #include "editor/EditorContext.hpp"
 #include "editor/LevelTools.hpp"
 #include "editor/TestModule.hpp"
@@ -640,6 +642,167 @@ ToolDef undoRedo(AgentServices& a, bool undo) {
     return t;
 }
 
+// ------------------------------------------------------------------------------------------------------------ finding things
+
+std::string lower(std::string s) {
+    for (char& ch : s) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+    return s;
+}
+
+std::optional<edit::Key> keyFromName(const std::string& s) { // "unit/intro:123"
+    const size_t slash = s.find('/');
+    if (slash == std::string::npos) return std::nullopt;
+    return edit::Key::parseLocal(s.substr(0, slash), std::string_view(s).substr(slash + 1));
+}
+
+Json vec(const glm::vec3& v) { return Json::array({v.x, v.y, v.z}); }
+
+// An instance as the lists show it.
+Json instanceBrief(EditorContext& c, const edit::Instance& in) {
+    const Json m = c.meta(in.key);
+    Json j = {{"key", keyName(in.key)}, {"objectId", in.objectId}, {"name", in.name}, {"category", edit::categoryName(in.category)},
+              {"position", vec(glm::vec3(in.world[3]))}, {"unitPosition", vec(glm::vec3(in.local[3]))}, {"selected", c.selection.contains(in.key)}};
+    if (!in.typeName.empty() && in.typeName != in.name) j["type"] = in.typeName;
+    if (m.contains("label") && m["label"].is_string()) j["label"] = m["label"];
+    if (m.contains("layer") && m["layer"].is_string() && !m["layer"].get<std::string>().empty()) j["layer"] = m["layer"];
+    if (m.contains("tags") && m["tags"].is_array() && !m["tags"].empty()) j["tags"] = m["tags"];
+    if (in.dormant) j["dormant"] = true;
+    if (in.hidden) j["hidden"] = true;
+    return j;
+}
+
+ToolDef listInstances(AgentServices& a) {
+    ToolDef t;
+    t.name = "editor_list_instances";
+    t.description = "Finds objects in the loaded level(s): props, triggers, enemies, lights, water, pickups, doors, checkpoints... Filters (all optional, combined): "
+                    "unit, text (substring of the object name / type / label, case-insensitive), objectId, category (Prop, Marker, Scripted, Trigger, Door, Switch, Enemy, Pickup, "
+                    "Breakable, Checkpoint, Grapple, Vehicle, Water, Cinematic, PlayerStart, Imf, Light, Portal), selected (true = only the selection), layer, tag, "
+                    "near {point: [x,y,z] in world coordinates | \"camera\" | \"selection\", radius} (sorted nearest first, each item then has distance). "
+                    "Returns {total, offset, items} with key (unit/kind:id, what select-key takes), objectId, name, category, position (world), unitPosition, selected, "
+                    "label / layer / tags. At most 200 per call: page with offset. Select one with editor_step {do: select-key, key}.";
+    t.inputSchema = schemaObject({{"unit", {{"type", "string"}}},
+                                  {"text", {{"type", "string"}}},
+                                  {"objectId", {{"type", "integer"}}},
+                                  {"category", {{"type", "string"}}},
+                                  {"selected", {{"type", "boolean"}}},
+                                  {"layer", {{"type", "string"}}},
+                                  {"tag", {{"type", "string"}}},
+                                  {"near", {{"type", "object"}, {"properties", {{"point", {}}, {"radius", {{"type", "number"}}}}}}},
+                                  {"offset", {{"type", "integer"}, {"minimum", 0}}},
+                                  {"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 200}}}});
+    t.readOnlyHint = true;
+    t.classify = [](const Json& g) {
+        if (g.contains("near") && !g["near"].is_object()) return refused("near must be {point, radius}");
+        if (g.contains("near") && g["near"].contains("point")) {
+            const Json& p = g["near"]["point"];
+            const bool named = p.is_string() && (p == "camera" || p == "selection");
+            const bool xyz = p.is_array() && p.size() == 3 && std::all_of(p.begin(), p.end(), [](const Json& x) { return x.is_number(); });
+            if (!named && !xyz) return refused("near.point must be [x,y,z], \"camera\" or \"selection\"");
+        }
+        Classified c;
+        c.cls = Class::Read;
+        return c;
+    };
+    t.run = [&a](Call& call) {
+        EditorContext& c = a.ctx;
+        c.refreshInstances();
+        const Json& g = call.args;
+        const std::string unit = g.value("unit", ""), text = lower(g.value("text", "")), cat = lower(g.value("category", "")), layer = g.value("layer", ""), tag = g.value("tag", "");
+        const bool hasId = g.contains("objectId");
+        const int64_t oid = g.value("objectId", int64_t(0));
+        const bool onlySel = g.contains("selected");
+        const bool selWanted = g.value("selected", false);
+        bool near = false;
+        glm::vec3 origin{0};
+        float radius = 1e30f;
+        if (g.contains("near")) {
+            const Json& n = g["near"];
+            const Json p = n.contains("point") ? n["point"] : Json("camera");
+            if (p.is_array()) origin = {p[0].get<float>(), p[1].get<float>(), p[2].get<float>()}, near = true;
+            else if (p == "camera") origin = c.camera.position, near = true;
+            else if (const edit::Instance* s = c.primaryInstance()) origin = glm::vec3(s->world[3]), near = true;
+            else return ToolResult::error("near.point \"selection\": nothing is selected");
+            radius = n.value("radius", 1e30f);
+        }
+        if (!cat.empty()) { // a typo is an answer, not an empty list
+            bool known = false;
+            for (const auto& in : c.instances.all()) known |= lower(edit::categoryName(in.category)) == cat;
+            static const char* const all[] = {"prop", "marker", "scripted", "trigger", "door", "switch", "enemy", "pickup", "breakable", "checkpoint", "grapple", "vehicle", "water", "cinematic", "playerstart", "imf", "light", "portal"};
+            if (!known && std::find(std::begin(all), std::end(all), cat) == std::end(all)) return ToolResult::error("unknown category '" + g.value("category", "") + "'");
+        }
+        struct Hit {
+            const edit::Instance* in;
+            float d;
+        };
+        std::vector<Hit> hits;
+        for (const auto& in : c.instances.all()) {
+            if (!unit.empty() && in.key.unit != unit) continue;
+            if (hasId && in.objectId != oid) continue;
+            if (!cat.empty() && lower(edit::categoryName(in.category)) != cat) continue;
+            if (onlySel && c.selection.contains(in.key) != selWanted) continue;
+            const Json m = (layer.empty() && tag.empty() && text.empty()) ? Json() : c.meta(in.key);
+            if (!text.empty() && lower(in.name).find(text) == std::string::npos && lower(in.typeName).find(text) == std::string::npos &&
+                lower(m.value("label", "")).find(text) == std::string::npos)
+                continue;
+            if (!layer.empty() && m.value("layer", "") != layer) continue;
+            if (!tag.empty() && !(m.contains("tags") && m["tags"].is_array() && std::find(m["tags"].begin(), m["tags"].end(), Json(tag)) != m["tags"].end())) continue;
+            const float d = near ? glm::distance(origin, glm::vec3(in.world[3])) : 0.0f;
+            if (near && d > radius) continue;
+            hits.push_back({&in, d});
+        }
+        if (near) std::stable_sort(hits.begin(), hits.end(), [](const Hit& x, const Hit& y) { return x.d < y.d; });
+        const size_t offset = size_t(std::max<int64_t>(0, g.value("offset", int64_t(0)))), limit = size_t(std::clamp<int64_t>(g.value("limit", int64_t(50)), 1, 200));
+        Json items = Json::array();
+        for (size_t i = offset; i < hits.size() && items.size() < limit; ++i) {
+            Json j = instanceBrief(c, *hits[i].in);
+            if (near) j["distance"] = std::round(hits[i].d * 10) / 10;
+            items.push_back(std::move(j));
+        }
+        Json out = {{"total", hits.size()}, {"offset", offset}, {"items", items}};
+        if (offset + items.size() < hits.size()) out["next"] = {{"offset", offset + items.size()}};
+        return ToolResult::ok(out.dump(2), std::to_string(items.size()) + " of " + std::to_string(hits.size()));
+    };
+    return t;
+}
+
+ToolDef instanceInfo(AgentServices& a) {
+    ToolDef t;
+    t.name = "editor_instance_info";
+    t.description = "Everything the Details panel shows for ONE object, by key (unit/kind:id from editor_list_instances or the selection): name, category, "
+                    "world and unit-frame position, rotation (degrees) and scale, flags (dormant, hidden, scripted, collider, enemy, created by the project), "
+                    "intro script section, world bounds, editor metadata (label, layer, tags, locked, notes) and, for a light, its values (colour, radius, cone, shadow...).";
+    t.inputSchema = schemaObject({{"key", {{"type", "string"}, {"description", "unit/kind:id, e.g. l2_cliffclimb/intro:3831"}}}}, {"key"});
+    t.readOnlyHint = true;
+    t.classify = [](const Json& g) {
+        if (!g.contains("key") || !g["key"].is_string() || !keyFromName(g["key"].get<std::string>())) return refused("editor_instance_info needs key as unit/kind:id");
+        Classified c;
+        c.cls = Class::Read;
+        return c;
+    };
+    t.run = [&a](Call& call) {
+        EditorContext& c = a.ctx;
+        c.refreshInstances();
+        const auto k = keyFromName(call.args["key"].get<std::string>());
+        const edit::Instance* in = k ? c.instances.find(*k) : nullptr;
+        if (!in) return ToolResult::error("no instance " + call.args["key"].get<std::string>() + " (editor_list_instances)");
+        Json j = instanceBrief(c, *in);
+        const edit::Transform tr = edit::fromMatrix(in->local);
+        j["rotationDeg"] = vec(glm::degrees(tr.rotation)), j["scale"] = vec(tr.scale);
+        j["flags"] = {{"dormant", in->dormant}, {"hidden", in->hidden}, {"scripted", in->scripted}, {"collider", in->collider}, {"enemy", in->enemy}, {"createdByProject", in->editorCreated}, {"hasScriptObject", in->object}};
+        j["introScriptSection"] = in->scriptId;
+        if (in->bounds) j["worldBounds"] = {{"min", vec((*in->bounds)[0])}, {"max", vec((*in->bounds)[1])}};
+        const Json m = c.meta(in->key);
+        if (m.is_object()) j["meta"] = m;
+        if (k->kind == edit::Kind::Light && c.edits)
+            if (auto u = c.edits->effectiveUnit(k->unit); u && size_t(k->id) < u->environment.lights.size()) {
+                const auto v = formats::LightValues::of(u->environment.lights[size_t(k->id)]);
+                j["light"] = {{"position", Json(v.position)}, {"direction", Json(v.direction)}, {"color", Json(v.color)}, {"radius", v.radius}, {"coneInner", v.coneInner}, {"coneOuter", v.coneOuter}, {"shadow", v.shadow}, {"lit", v.lit}};
+            }
+        return ToolResult::ok(j.dump(2), keyName(*k));
+    };
+    return t;
+}
+
 ToolDef playTool(AgentServices& a, const char* name, const char* description, std::function<Json(const Json&)> step, std::function<Class(const Json&)> cls) {
     ToolDef t;
     t.name = name, t.description = description;
@@ -664,6 +827,8 @@ void registerAgentTools(AgentServices& a) {
     b.addTool(probeTool(a));
     b.addTool(screenshotTool(a));
     b.addTool(logTool(a));
+    b.addTool(listInstances(a));
+    b.addTool(instanceInfo(a));
     b.addTool(listLevels(a));
     b.addTool(openLevel(a));
     b.addTool(projectFiles(a));

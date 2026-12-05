@@ -8,7 +8,7 @@
 //   {"do": "agent-limits", "maxCallsPerTurn": 3, "maxMutationsPerTurn": 2, "maxCallsPerMinute": 100} |
 //   {"do": "agent-connect", "as": "bridge"} (a real client of the socket: connects with the token, speaks MCP; "token": "wrong" is refused),
 //   probes: agent.active, agent.mode, agent.turn, agent.turnLabel, agent.turnEntries, agent.calls, agent.turnCalls, agent.pending, agent.paused,
-//   agent.cancelled, agent.grants, agent.transcript.count, agent.transcript.<i>.tool|status|class|describe|summary, agent.result.<name>.done|error|text|images|summary,
+//   agent.cancelled, agent.grants, agent.transcript.count, agent.transcript.<i>.tool|status|class|describe|summary, agent.result.<name>.done|error|text|images|summary|json:<pointer>,
 //   agent.asking (the question's title, null none), agent.socket.exists|mode|dirMode, agent.refused (connections turned away),
 //   agent.history.undo (the label of the next undo), agent.config.mode (the MCP config file's mode), agent.tools (count).
 // The chat (AgentChat.hpp; the Agent panel's logic):
@@ -237,6 +237,17 @@ std::optional<Json> agentProbe(EditorContext& c, const std::string& n) {
         if (f == "done") return tc.result.has_value();
         if (!tc.result) return Json();
         if (f == "error") return tc.result->isError;
+        if (f.rfind("json:", 0) == 0) { // a value of the result's JSON text by JSON pointer, e.g. agent.result.x.json:/items/0/key (null when absent)
+            std::string text;
+            for (const auto& x : tc.result->content)
+                if (x.kind == agent::Content::Kind::Text) text += x.text;
+            Json parsed = Json::parse(text, nullptr, false);
+            try {
+                return parsed.is_discarded() ? Json() : parsed.at(Json::json_pointer(f.substr(5)));
+            } catch (const Json::exception&) {
+                return Json();
+            }
+        }
         if (f == "summary") return tc.result->summary;
         if (f == "images") return std::count_if(tc.result->content.begin(), tc.result->content.end(), [](const auto& x) { return x.kind == agent::Content::Kind::Image; });
         if (f == "imageBytes") {

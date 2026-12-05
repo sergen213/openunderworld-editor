@@ -58,7 +58,7 @@
   },
   {
    "expect": "agent.tools",
-   "min": 17
+   "min": 19
   },
   {
    "do": "agent-connect",
@@ -170,6 +170,241 @@
   {
    "expect": "agent.result.lg.error",
    "eq": false
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_list_instances",
+   "args": {
+    "category": "Trigger",
+    "limit": 3
+   },
+   "as": "li1"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.li1.error",
+   "eq": false
+  },
+  {
+   "expect": "agent.result.li1.json:/total",
+   "min": 10
+  },
+  {
+   "expect": "agent.result.li1.json:/items/2/category",
+   "eq": "Trigger"
+  },
+  {
+   "expect": "agent.result.li1.json:/next/offset",
+   "eq": 3
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_list_instances",
+   "args": {
+    "category": "Trigger",
+    "limit": 3,
+    "offset": 3
+   },
+   "as": "li2"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.li2.json:/offset",
+   "eq": 3
+  },
+  {
+   "expect": "agent.result.li2.json:/items/0/key",
+   "ne": null
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_list_instances",
+   "args": {
+    "objectId": 3829
+   },
+   "as": "li0"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_list_instances",
+   "args": {
+    "text": "watervolume",
+    "near": {
+     "point": "camera",
+     "radius": 1000000000.0
+    },
+    "limit": 2
+   },
+   "as": "li3"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.li3.error",
+   "eq": false
+  },
+  {
+   "expect": "agent.result.li3.json:/items/0/distance",
+   "min": 0
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_list_instances",
+   "args": {
+    "category": "light",
+    "limit": 1
+   },
+   "as": "li8"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.li8.json:/total",
+   "min": 1
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_list_instances",
+   "args": {
+    "category": "Lght"
+   },
+   "as": "li4"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.li4.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_list_instances",
+   "args": {
+    "near": {
+     "point": "nowhere"
+    }
+   },
+   "as": "li5"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.li5.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_list_instances",
+   "args": {
+    "limit": 500
+   },
+   "as": "li6"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.li6.error",
+   "eq": false
+  },
+  {
+   "expect": "agent.result.li6.json:/items/200",
+   "eq": null
+  },
+  {
+   "expect": "agent.result.li6.json:/items/199",
+   "ne": null
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_list_instances",
+   "args": {
+    "selected": true
+   },
+   "as": "li7"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.li7.json:/total",
+   "eq": 0
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_instance_info",
+   "args": {
+    "key": "l2_cliffclimb/intro:3829"
+   },
+   "as": "ii1"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.ii1.error",
+   "eq": false
+  },
+  {
+   "expect": "agent.result.ii1.json:/key",
+   "eq": "l2_cliffclimb/intro:3829"
+  },
+  {
+   "expect": "agent.result.ii1.json:/category",
+   "eq": "Trigger"
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_instance_info",
+   "args": {
+    "key": "l2_cliffclimb/intro:999999"
+   },
+   "as": "ii2"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.ii2.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_instance_info",
+   "args": {
+    "key": "nonsense"
+   },
+   "as": "ii3"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.ii3.error",
+   "eq": true
   },
   {
    "do": "agent-turn",

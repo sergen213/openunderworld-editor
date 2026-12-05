@@ -21,7 +21,7 @@ palette. Open or create a project first: the agent changes the project's levels.
 4. **Attach viewport** (also *Settings > Attach the viewport to every message*): the current viewport screenshot and your
    selection are sent with the message, so "this one" and "too dark" mean what you see.
 5. After an answer: **Looks right**, **Undo that**, **Try again** send canned follow-ups.
-6. **Stop** (Shift+Esc outside text fields) cancels the calls in flight and ends the CLI at once ("Stopped."). **Pause** holds
+6. **Stop** (button, or Shift+Esc, also while the chat box has the keyboard) cancels the calls in flight and ends the CLI at once ("Stopped."). **Pause** holds
    the next call. **New chat** starts a fresh conversation. The mode box is Read only / Ask / Auto (see Permissions).
 
 Every message is one agent turn = ONE undo entry `Agent: <first words>` (Ctrl+Z once undoes it all).
@@ -120,6 +120,8 @@ its environment (not its arguments, which `ps` shows) and copies lines between s
 | `editor_list_commands` / `editor_run_command` | the command registry (menus and shortcuts) |
 | `editor_step` / `editor_help` | the editor's test-step vocabulary run live (`docs/ARCHITECTURE.md` §9; `editor_help` prints it); waits until the editor settled, level loads included |
 | `editor_probe` | the probes (values of editor and engine state) |
+| `editor_list_instances` | finds objects: filters unit, text (name / type / label), objectId, category (Prop, Trigger, Enemy, Light, Water, Pickup, Door, Checkpoint, ...), selected, layer, tag, `near` {point \| "camera" \| "selection", radius} (nearest first, with distance); keys like `l2_cliffclimb/intro:3831`; at most 200 per call, `offset` pages |
+| `editor_instance_info` | one object by key: the Details panel's values (positions in world and unit frame, rotation, scale, flags, intro script, bounds, label / layer / tags, a light's values) |
 | `viewport_screenshot` | PNG of the viewport, a panel or the window, as an MCP image (`maxWidth` 256..2048) |
 | `log_tail` | the Log (which includes the agent's own calls) or the Console output |
 | `list_levels`, `open_level` | the game's levels, loading one |
