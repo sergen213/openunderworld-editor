@@ -12,6 +12,9 @@ panels the task needs (the others stay closed; open them from **Window**):
 | Gameplay | Viewport, Outliner, Details, Triggers & Events, Event Graph, Interaction, Enemies, Player, Log |
 | Debugging / Profiling | Viewport, Outliner, Details, Log, Console, Profiler, Runtime Stats, Validation, Physics |
 | Animation & Audio | Viewport, Outliner, Details, Animation, Audio, Effects, Content Browser |
+| AI Assist | Viewport, AI Agent (wide column, top right), Details, Log, History |
+
+Every preset docks the AI Agent panel in the right column too, closed until *Window > AI Agent* (or Agent > Open AI Agent Panel).
 
 **Save Layout As...** keeps the current arrangement (docking, window places and sizes, which panels are open) under a
 name; it is listed in the same menu and restored by clicking it. **Delete Saved Layout** removes one. **Reset Layout**

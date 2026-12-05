@@ -1,5 +1,6 @@
 // EditorApp: the hooks, the Dear ImGui backends on the engine's renderer, the editor camera's input, the test host.
 #include "editor/EditorApp.hpp"
+#include "editor/AgentChat.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -81,6 +82,9 @@ EditorApp::EditorApp(LogCapture* log, std::optional<EditorTest> test, std::files
     registerLayoutCommands(ctx_.commands);
     registerThemeCommands(ctx_.commands);
     registerSearchCommands(ctx_.commands);
+    registerAgentCommands(ctx_.commands);
+    agent_ = std::make_unique<AgentServices>(ctx_, *this);
+    ctx_.agent = agent_.get();
 }
 EditorApp::~EditorApp() { shutdown(); }
 
@@ -219,6 +223,7 @@ void EditorApp::shutdown() {
         for (const auto& f : test_->failures()) std::printf("editor-test: FAIL %s\n", f.c_str());
         std::printf("editor-test: %s %s (the last step quit the editor)\n", test_->name().c_str(), test_->passed() ? "PASSED" : "FAILED");
     }
+    if (agent_) agent_->stopSession(); // before the World and the project go
     if (!imguiReady_) return;
     imguiReady_ = false;
     if (ctx_.dirty() && !ctx_.discardOnExit) { // the window was closed (or the run ended) with unsaved edits: kept for recovery
@@ -235,6 +240,7 @@ void EditorApp::shutdown() {
     ctx_.prefs.save();
     ImGui::SaveIniSettingsToDisk(iniPath_.c_str());
     shutdownBackends();
+    if (agent_) agent_->chat->dropTextures(); // the chat's screenshot thumbnails leave the ImGui context
     ctx_.content.reset(); // its threads end; the thumbnail atlas leaves the ImGui context (its GPU copy went above)
     ctx_.levelTools.reset(); // the palette scan's workers read the host's bigfile: joined before the host frees it
     ImGui::DestroyContext();
@@ -330,6 +336,7 @@ void EditorApp::frame(render::FrameOptions& fo, bool loading) {
         std::fflush(stdout);
         ctx_.host->quit();
     }
+    if (!loading) agent_->pump(); // the agent's tool calls, between frames like a test step
     applyPendingLayout(ctx_); // a saved layout's docking, between frames (Layouts.hpp)
     if (backend_ == Backend::Vulkan) ImGui_ImplVulkan_NewFrame();
     else if (backend_ == Backend::OpenGL) ImGui_ImplOpenGL3_NewFrame();

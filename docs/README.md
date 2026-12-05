@@ -61,6 +61,7 @@ everything you change lives in a project directory and reaches the game as overr
 - [Effects](effects.md)
 - [Physics and collision](physics.md)
 - [Animation](animation.md)
+- [Agent bridge](agent.md) — an AI agent drives the editor over MCP
 - [Audio](audio.md)
 - [Gameplay: interaction inspection and event graphs](event-graph.md)
 - [Runtime panels](runtime-panels.md) — Log, Console, World Settings, History

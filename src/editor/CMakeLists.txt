@@ -8,9 +8,16 @@ include(${PROJECT_SOURCE_DIR}/cmake/ImGuizmo.cmake)
 # references (Panel.hpp, TestModule.hpp), which a static archive's link would drop.
 file(GLOB OU_EDITOR_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/panels/*.cpp)
 list(REMOVE_ITEM OU_EDITOR_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
+# The agent's step vocabulary is the comment block of EditorTest.hpp, compiled in so the two cannot drift apart.
+file(READ ${CMAKE_CURRENT_SOURCE_DIR}/EditorTest.hpp OU_STEP_HEADER)
+string(FIND "${OU_STEP_HEADER}" "#pragma once" OU_STEP_END)
+string(SUBSTRING "${OU_STEP_HEADER}" 0 ${OU_STEP_END} OU_STEP_DOC)
+configure_file(AgentHelp.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/AgentHelp.cpp @ONLY)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/EditorTest.hpp)
+list(APPEND OU_EDITOR_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/AgentHelp.cpp)
 add_library(ou_editor OBJECT ${OU_EDITOR_SOURCES})
 target_include_directories(ou_editor PUBLIC ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(ou_editor PUBLIC ou_game_app ou_edit ou_imgui ou_imguizmo ou_project)
+target_link_libraries(ou_editor PUBLIC ou_game_app ou_edit ou_agent ou_imgui ou_imguizmo ou_project)
 get_directory_property(OU_ENGINE_VER DIRECTORY ${OU_ENGINE_DIR} DEFINITION PROJECT_VERSION)
 target_compile_definitions(ou_editor PRIVATE OU_EDITOR_VERSION="${PROJECT_VERSION}" OU_ENGINE_VERSION="${OU_ENGINE_VER}")
 add_executable(ou-editor main.cpp)
@@ -41,7 +48,7 @@ if(OU_EDITOR_TESTS)
         cat "$2/report.txt"
         [ $code = 0 ] || grep -E 'error|editor' "$2/log.txt" | tail -n 40
         exit $code]=] $<TARGET_FILE:ou-editor> ${scenario} ${dir} ${renderer})
-      set_tests_properties(editor_selftest_${name}_${renderer} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+      set_tests_properties(editor_selftest_${name}_${renderer} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600 ENVIRONMENT "OU_AGENT_MOCK=$<TARGET_FILE:ou_mock_agent>;OU_AGENT_FAKE_DIR=${PROJECT_SOURCE_DIR}/tests/agent/fake")
     endforeach()
   endforeach()
   # Crash recovery: run 1 edits, autosaves and dies by SIGKILL (exit 137, no shutdown); run 2 reopens the same project
@@ -64,6 +71,26 @@ if(OU_EDITOR_TESTS)
       [ $code = 0 ] || grep -E 'error|editor' "$2/2_recover.log.txt" | tail -n 40
       exit $code]=] $<TARGET_FILE:ou-editor> ${PROJECT_SOURCE_DIR}/tests/editor/recovery ${dir} ${renderer})
     set_tests_properties(editor_selftest_crash_recovery_${renderer} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+  endforeach()
+  # The agent bridge as an agent CLI uses it: ou-editor runs a live session (tests/agent/live.json) and tests/agent/mcp_client.py
+  # launches the session's own MCP config command (`ou-editor --agent-bridge-stdio`) and drives the tools over stdio.
+  find_program(OU_PYTHON3 python3)
+  foreach(renderer opengl vulkan)
+    set(dir ${CMAKE_CURRENT_BINARY_DIR}/editor_selftest/agent_external_${renderer})
+    add_test(NAME editor_agent_external_${renderer} COMMAND sh -c [=[
+      [ -n "$OU_GAME_DIR" ] && [ -n "$DISPLAY$WAYLAND_DISPLAY" ] && [ -n "$5" ] || exit 77
+      case "$2" in /*) ;; *) exit 1 ;; esac
+      rm -rf "$2" && mkdir -p "$2/data" "$2/config" && cd "$2" || exit 1
+      XDG_DATA_HOME="$2/data" XDG_CONFIG_HOME="$2/config" "$0" --game-dir "$OU_GAME_DIR" --renderer "$3" --self-test "$1" \
+        --no-audio --no-movies --no-cinematics --sync-loads --width 1280 --height 720 >"$2/report.txt" 2>"$2/log.txt" &
+      editor=$!
+      "$5" "$4" "$editor" "$2/out"; code=$?
+      kill -KILL $editor 2>/dev/null; wait $editor 2>/dev/null
+      rm -f "${XDG_RUNTIME_DIR:-/tmp}"/ou-editor/agent-$editor-* 2>/dev/null
+      [ $code = 0 ] || grep -E 'error|agent' "$2/log.txt" | tail -n 30
+      exit $code]=] $<TARGET_FILE:ou-editor> ${PROJECT_SOURCE_DIR}/tests/agent/live.json ${dir} ${renderer}
+      ${PROJECT_SOURCE_DIR}/tests/agent/mcp_client.py "${OU_PYTHON3}")
+    set_tests_properties(editor_agent_external_${renderer} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
   endforeach()
   # The Profiler's GPU pass times exist only with OU_VK_PRESENT_STATS (read at renderer start).
   set_tests_properties(editor_selftest_profiler_gpu_vulkan PROPERTIES ENVIRONMENT OU_VK_PRESENT_STATS=1)
@@ -328,6 +355,9 @@ EOF
   # The keyboard shortcut reference is the registry's: docs/shortcuts.md must be `ou-editor --list-commands`'s output.
   add_test(NAME editor_shortcuts_doc COMMAND sh -c [=["$0" --list-commands | diff -u "$1" -]=] $<TARGET_FILE:ou-editor>
     ${PROJECT_SOURCE_DIR}/docs/shortcuts.md)
+  # docs/agent-reference.md is the agent's reference: the editor's own output (rules, permission classes, step vocabulary).
+  add_test(NAME editor_agent_reference_doc COMMAND sh -c [=["$0" --agent-reference | diff -u "$1" -]=] $<TARGET_FILE:ou-editor>
+    ${PROJECT_SOURCE_DIR}/docs/agent-reference.md)
   add_test(NAME editor_version COMMAND sh -c [=[v=$("$0" --version) && echo "$v" && [ "$v" = "ou-editor $1" ]]=] $<TARGET_FILE:ou-editor> ${PROJECT_VERSION})
   # Without --game-dir and with no configured one (scratch XDG dirs: no launcher or game config), ou-editor says how to
   # set it (the launcher) and exits 2 before any window; --list-layouts / --list-themes feed the launcher's choices.

@@ -34,6 +34,8 @@ void EditorApp::applyStyle() {
 void EditorApp::drawUi() {
     ctx_.refreshInstances(); // panels read the index
     drawMenuBar();
+    // Shift+Esc stops the agent even while its chat box has the keyboard (Esc alone is just a cancelled edit there).
+    if (ImGui::GetIO().WantTextInput && ctx_.agent && ImGui::GetIO().KeyShift && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) ctx_.commands.execute("agent.stop", ctx_);
     // keyboard shortcuts: never while typing into a field, nor while the game has the input (Play, viewport captured)
     if (!ImGui::GetIO().WantTextInput && !(ctx_.mode == Mode::Play && ctx_.gameInput) && !ctx_.flying && // WASD/QE fly
         !ctx_.orbiting &&
@@ -82,12 +84,13 @@ void EditorApp::buildDefaultLayout(unsigned dock) {
     ImGui::DockBuilderAddNode(dock, ImGuiDockNodeFlags_DockSpace);
     ImGui::DockBuilderSetNodeSize(dock, vp->WorkSize);
     ImGuiID centre = dock;
-    ImGuiID right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.24f, nullptr, &centre);
-    ImGuiID rightBottom = ImGui::DockBuilderSplitNode(right, ImGuiDir_Down, 0.55f, nullptr, &right);
-    ImGuiID bottom = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Down, 0.28f, nullptr, &centre);
     // Open: the panels of the layout preset asked for (Layouts.cpp), else the core workspace. The other panels are docked
     // in their slot but start closed (Window menu).
     const std::set<std::string> open = takeLayoutPanels(ctx_);
+    const bool chat = ctx_.prefs.get<std::string>("/layout/current", "") == "ai-assist"; // the AI Agent panel gets a wide, tall column
+    ImGuiID right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, chat ? 0.34f : 0.24f, nullptr, &centre);
+    ImGuiID rightBottom = ImGui::DockBuilderSplitNode(right, ImGuiDir_Down, chat ? 0.25f : 0.55f, nullptr, &right);
+    ImGuiID bottom = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Down, 0.28f, nullptr, &centre);
     focusTabs_.clear();
     std::set<ImGuiID> nodes;
     for (const auto& p : ctx_.panels) {
@@ -185,6 +188,8 @@ void EditorApp::drawMenuBar() {
                       "play.game-stop", "play.game-focus", "play.installed-game"}))
         ImGui::EndMenu();
     if (menu("Tools", {"tools.search", "tools.palette", nullptr, "tools.validate", "tools.metrics"})) ImGui::EndMenu();
+    if (menu("Agent", {"agent.open-panel", "agent.new-chat", "agent.attach-screenshot", nullptr, "agent.session-start", "agent.session-stop", nullptr, "agent.mode-read-only", "agent.mode-ask", "agent.mode-auto", nullptr, "agent.pause", "agent.stop", nullptr, "agent.copy-mcp-config"}))
+        ImGui::EndMenu();
     if (menu("Help", {"help.about"})) ImGui::EndMenu();
     ImGui::EndMainMenuBar();
 }

@@ -1,0 +1,895 @@
+{
+ "version": 1,
+ "name": "agent chat: panel, consent, mock agent CLI over the real bridge",
+ "maxFrames": 9000,
+ "steps": [
+  {
+   "do": "open-level",
+   "unit": "l2_cliffclimb"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "do": "new-project",
+   "path": "proj",
+   "name": "AgentChat"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "do": "chat-settings",
+   "backend": "mock",
+   "command": "env:OU_AGENT_MOCK",
+   "consent": false,
+   "autoAttach": false
+  },
+  {
+   "do": "layout",
+   "preset": "ai-assist"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "expect": "panel.AI Agent",
+   "eq": true
+  },
+  {
+   "do": "layout",
+   "preset": "level-design"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "expect": "panel.AI Agent",
+   "eq": false
+  },
+  {
+   "do": "toggle-panel",
+   "panel": "AI Agent",
+   "open": true
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "expect": "panel.AI Agent",
+   "eq": true
+  },
+  {
+   "expect": "chat.status",
+   "eq": "idle"
+  },
+  {
+   "expect": "chat.count",
+   "eq": 0
+  },
+  {
+   "expect": "chat.resources",
+   "eq": 1
+  },
+  {
+   "do": "chat-send",
+   "text": "hello there",
+   "attach": false
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "chat.status",
+   "eq": "waiting for you"
+  },
+  {
+   "expect": "chat.count",
+   "eq": 0
+  },
+  {
+   "expect": "agent.active",
+   "eq": false
+  },
+  {
+   "do": "prompt",
+   "button": "Cancel"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "chat.status",
+   "eq": "idle"
+  },
+  {
+   "expect": "chat.count",
+   "eq": 0
+  },
+  {
+   "expect": "chat.consent",
+   "eq": false
+  },
+  {
+   "expect": "agent.active",
+   "eq": false
+  },
+  {
+   "do": "chat-send",
+   "text": "hello there",
+   "attach": false
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "do": "prompt",
+   "button": "I understand, continue"
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.busy",
+   "frames": 900,
+   "eq": false
+  },
+  {
+   "expect": "chat.consent",
+   "eq": true
+  },
+  {
+   "expect": "agent.active",
+   "eq": true
+  },
+  {
+   "expect": "chat.count",
+   "eq": 2
+  },
+  {
+   "expect": "chat.0.kind",
+   "eq": "user"
+  },
+  {
+   "expect": "chat.0.text",
+   "eq": "hello there"
+  },
+  {
+   "expect": "chat.1.kind",
+   "eq": "agent"
+  },
+  {
+   "expect": "chat.1.text",
+   "eq": "mock: hello there"
+  },
+  {
+   "expect": "chat.sessionId",
+   "ne": ""
+  },
+  {
+   "expect": "chat.file.exists",
+   "eq": true
+  },
+  {
+   "expect": "chat.file.items",
+   "eq": 2
+  },
+  {
+   "do": "agent-mode",
+   "mode": "ask"
+  },
+  {
+   "do": "chat-send",
+   "text": "[{\"say\": \"Looking.\"}, {\"tool\": \"editor_describe_state\"}, {\"tool\": \"viewport_screenshot\"}, {\"say\": \"Now moving the rock.\"}, {\"tool\": \"editor_step\", \"args\": {\"step\": {\"do\": \"select-key\", \"key\": \"l2_cliffclimb/intro:3829\"}}}, {\"tool\": \"editor_step\", \"args\": {\"step\": {\"do\": \"set-transform\", \"offset\": [500, 0, 0]}}}, {\"tool\": \"editor_step\", \"args\": {\"step\": {\"do\": \"set-transform\", \"offset\": [500, 0, 0]}}}, {\"say\": \"Done.\"}]",
+   "attach": false
+  },
+  {
+   "do": "wait-until",
+   "probe": "agent.asking",
+   "frames": 900,
+   "ne": null
+  },
+  {
+   "expect": "chat.status",
+   "eq": "waiting for you"
+  },
+  {
+   "expect": "history.size",
+   "eq": 0
+  },
+  {
+   "do": "chat-answer",
+   "button": "Allow changes for the chat"
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.busy",
+   "frames": 900,
+   "eq": false
+  },
+  {
+   "expect": "chat.-1.text",
+   "eq": "Done."
+  },
+  {
+   "expect": "chat.-1.kind",
+   "eq": "agent"
+  },
+  {
+   "expect": "chat.-2.tool",
+   "eq": "editor_step"
+  },
+  {
+   "expect": "chat.-2.state",
+   "eq": "ok"
+  },
+  {
+   "expect": "chat.-3.state",
+   "eq": "ok"
+  },
+  {
+   "expect": "chat.-5.text",
+   "eq": "Now moving the rock."
+  },
+  {
+   "expect": "chat.-6.tool",
+   "eq": "viewport_screenshot"
+  },
+  {
+   "expect": "chat.-6.images",
+   "eq": 1
+  },
+  {
+   "expect": "chat.-6.imageBytes",
+   "min": 1500
+  },
+  {
+   "expect": "chat.-6.state",
+   "eq": "ok"
+  },
+  {
+   "expect": "chat.-7.tool",
+   "eq": "editor_describe_state"
+  },
+  {
+   "expect": "chat.-7.has:\"mode\"",
+   "eq": true
+  },
+  {
+   "expect": "history.size",
+   "eq": 1
+  },
+  {
+   "expect": "selection.local.x",
+   "min": -22855.5
+  },
+  {
+   "expect": "selection.local.x",
+   "max": -22855.3
+  },
+  {
+   "do": "undo"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "expect": "selection.local.x",
+   "min": -23855.5
+  },
+  {
+   "expect": "selection.local.x",
+   "max": -23855.3
+  },
+  {
+   "do": "redo"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 4
+  },
+  {
+   "do": "chat-send",
+   "text": "[{\"tool\": \"editor_run_command\", \"args\": {\"id\": \"file.save\"}}, {\"say\": \"Tried to save.\"}]",
+   "attach": false
+  },
+  {
+   "do": "wait-until",
+   "probe": "agent.asking",
+   "frames": 900,
+   "ne": null
+  },
+  {
+   "do": "chat-answer",
+   "button": "Deny"
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.busy",
+   "frames": 900,
+   "eq": false
+  },
+  {
+   "expect": "chat.-2.state",
+   "eq": "denied"
+  },
+  {
+   "expect": "chat.-1.text",
+   "eq": "Tried to save."
+  },
+  {
+   "expect": "project.dirty",
+   "eq": true
+  },
+  {
+   "do": "chat-send",
+   "text": "too dark, fix this one",
+   "attach": true
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.busy",
+   "frames": 900,
+   "eq": false
+  },
+  {
+   "expect": "chat.-2.kind",
+   "eq": "user"
+  },
+  {
+   "expect": "chat.-2.images",
+   "eq": 1
+  },
+  {
+   "expect": "chat.-2.attachment",
+   "ne": ""
+  },
+  {
+   "expect": "chat.-1.has:image(s)",
+   "eq": true
+  },
+  {
+   "expect": "chat.-1.has:intro:3829",
+   "eq": true
+  },
+  {
+   "expect": "chat.-1.has:[Editor context]",
+   "eq": true
+  },
+  {
+   "expect": "chat.-1.has:resumed",
+   "eq": true
+  },
+  {
+   "do": "chat-feedback",
+   "kind": "undo"
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.busy",
+   "frames": 900,
+   "eq": false
+  },
+  {
+   "expect": "chat.-2.has:editor_undo",
+   "eq": true
+  },
+  {
+   "expect": "chat.-1.kind",
+   "eq": "agent"
+  },
+  {
+   "do": "chat-feedback",
+   "kind": "right"
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.busy",
+   "frames": 900,
+   "eq": false
+  },
+  {
+   "expect": "chat.-2.has:That looks right",
+   "eq": true
+  },
+  {
+   "do": "chat-feedback",
+   "kind": "bogus",
+   "fails": true
+  },
+  {
+   "do": "chat-send",
+   "text": "[{\"say\": \"working\"}, {\"hang\": true}]",
+   "attach": false
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.status",
+   "frames": 900,
+   "ne": "idle"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 30
+  },
+  {
+   "do": "chat-stop"
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.busy",
+   "frames": 900,
+   "eq": false
+  },
+  {
+   "expect": "chat.-1.kind",
+   "eq": "note"
+  },
+  {
+   "expect": "chat.-1.text",
+   "eq": "Stopped."
+  },
+  {
+   "expect": "chat.status",
+   "eq": "idle"
+  },
+  {
+   "expect": "agent.cancelled",
+   "eq": true
+  },
+  {
+   "do": "chat-send",
+   "text": "after stop",
+   "attach": false
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.busy",
+   "frames": 900,
+   "eq": false
+  },
+  {
+   "expect": "chat.-1.has:mock: after stop",
+   "eq": true
+  },
+  {
+   "do": "chat-send",
+   "text": "[{\"fail\": \"boom from the mock\"}]",
+   "attach": false
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.busy",
+   "frames": 900,
+   "eq": false
+  },
+  {
+   "expect": "chat.-1.kind",
+   "eq": "error"
+  },
+  {
+   "expect": "chat.-1.has:boom from the mock",
+   "eq": true
+  },
+  {
+   "expect": "chat.-1.has:status 3",
+   "eq": true
+  },
+  {
+   "do": "chat-settings",
+   "command": "/nonexistent/agent-cli"
+  },
+  {
+   "do": "chat-send",
+   "text": "hi",
+   "attach": false
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.busy",
+   "frames": 900,
+   "eq": false
+  },
+  {
+   "expect": "chat.-1.kind",
+   "eq": "error"
+  },
+  {
+   "expect": "chat.-1.has:could not be started",
+   "eq": true
+  },
+  {
+   "do": "chat-settings",
+   "backend": "generic",
+   "command": "/bin/sh",
+   "args": "-c 'cat; echo generic-done'"
+  },
+  {
+   "do": "chat-send",
+   "text": "hello other cli",
+   "attach": false
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.busy",
+   "frames": 900,
+   "eq": false
+  },
+  {
+   "expect": "chat.-1.kind",
+   "eq": "agent"
+  },
+  {
+   "expect": "chat.-1.has:hello other cli",
+   "eq": true
+  },
+  {
+   "expect": "chat.-1.has:generic-done",
+   "eq": true
+  },
+  {
+   "do": "chat-settings",
+   "backend": "mock",
+   "command": "env:OU_AGENT_MOCK",
+   "args": ""
+  },
+  {
+   "expect": "chat.file.exists",
+   "eq": true
+  },
+  {
+   "do": "save-project"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "do": "close-project",
+   "discard": false
+  },
+  {
+   "do": "wait-frames",
+   "frames": 10
+  },
+  {
+   "expect": "chat.count",
+   "eq": 0
+  },
+  {
+   "do": "open-project",
+   "path": "proj"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "expect": "chat.count",
+   "min": 20
+  },
+  {
+   "expect": "chat.0.kind",
+   "eq": "user"
+  },
+  {
+   "expect": "chat.0.text",
+   "eq": "hello there"
+  },
+  {
+   "expect": "chat.-1.has:generic-done",
+   "eq": true
+  },
+  {
+   "expect": "chat.0.images",
+   "eq": 0
+  },
+  {
+   "do": "chat-new"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 5
+  },
+  {
+   "expect": "chat.count",
+   "eq": 0
+  },
+  {
+   "expect": "chat.file.exists",
+   "eq": false
+  },
+  {
+   "expect": "chat.sessionId",
+   "eq": ""
+  },
+  {
+   "do": "agent-mode",
+   "mode": "read-only"
+  },
+  {
+   "do": "chat-send",
+   "text": "[{\"tool\": \"editor_step\", \"args\": {\"step\": {\"do\": \"set-transform\", \"offset\": [0, 0, 9]}}}, {\"tool\": \"editor_describe_state\"}]",
+   "attach": false
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.busy",
+   "frames": 900,
+   "eq": false
+  },
+  {
+   "expect": "chat.-2.state",
+   "eq": "error"
+  },
+  {
+   "expect": "chat.-1.state",
+   "eq": "ok"
+  },
+  {
+   "do": "chat-clear"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "chat.count",
+   "eq": 0
+  },
+  {
+   "do": "chat-settings",
+   "backend": "omp",
+   "command": "/bin/true"
+  },
+  {
+   "do": "chat-settings",
+   "backend": "codex",
+   "command": "/bin/true"
+  },
+  {
+   "do": "chat-settings",
+   "backend": "pi",
+   "command": "/nonexistent/pi"
+  },
+  {
+   "do": "chat-detect"
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.detecting",
+   "eq": false,
+   "frames": 900
+  },
+  {
+   "expect": "chat.harness.omp.state",
+   "eq": "unknown"
+  },
+  {
+   "expect": "chat.harness.codex.state",
+   "eq": "loggedin"
+  },
+  {
+   "expect": "chat.harness.pi.state",
+   "eq": "notfound"
+  },
+  {
+   "expect": "chat.harness.omp.path",
+   "eq": "/bin/true"
+  },
+  {
+   "do": "chat-settings",
+   "backend": "codex",
+   "command": "/bin/false"
+  },
+  {
+   "do": "chat-detect"
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.detecting",
+   "eq": false,
+   "frames": 900
+  },
+  {
+   "expect": "chat.harness.codex.state",
+   "eq": "notloggedin"
+  },
+  {
+   "do": "chat-settings",
+   "backend": "claude",
+   "command": "env:OU_AGENT_FAKE_DIR/claude.sh",
+   "args": ""
+  },
+  {
+   "do": "chat-send",
+   "text": "select something claude",
+   "attach": false
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.busy",
+   "frames": 900,
+   "eq": false
+  },
+  {
+   "expect": "chat.0.kind",
+   "eq": "user"
+  },
+  {
+   "expect": "chat.count",
+   "min": 3
+  },
+  {
+   "expect": "chat.-1.kind",
+   "eq": "agent"
+  },
+  {
+   "expect": "chat.sessionId",
+   "ne": ""
+  },
+  {
+   "expect": "chat.busy",
+   "eq": false
+  },
+  {
+   "do": "chat-new"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "do": "chat-settings",
+   "backend": "omp",
+   "command": "env:OU_AGENT_FAKE_DIR/omp.sh",
+   "args": ""
+  },
+  {
+   "do": "chat-send",
+   "text": "select something omp",
+   "attach": false
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.busy",
+   "frames": 900,
+   "eq": false
+  },
+  {
+   "expect": "chat.0.kind",
+   "eq": "user"
+  },
+  {
+   "expect": "chat.count",
+   "min": 3
+  },
+  {
+   "expect": "chat.-1.kind",
+   "eq": "agent"
+  },
+  {
+   "expect": "chat.sessionId",
+   "ne": ""
+  },
+  {
+   "expect": "chat.busy",
+   "eq": false
+  },
+  {
+   "do": "chat-new"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "do": "chat-settings",
+   "backend": "pi",
+   "command": "env:OU_AGENT_FAKE_DIR/pi.sh",
+   "args": ""
+  },
+  {
+   "do": "chat-send",
+   "text": "select something pi",
+   "attach": false
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.busy",
+   "frames": 900,
+   "eq": false
+  },
+  {
+   "expect": "chat.0.kind",
+   "eq": "user"
+  },
+  {
+   "expect": "chat.count",
+   "min": 3
+  },
+  {
+   "expect": "chat.-1.kind",
+   "eq": "agent"
+  },
+  {
+   "expect": "chat.sessionId",
+   "ne": ""
+  },
+  {
+   "expect": "chat.busy",
+   "eq": false
+  },
+  {
+   "do": "chat-new"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "do": "chat-settings",
+   "backend": "codex",
+   "command": "env:OU_AGENT_FAKE_DIR/codex.sh",
+   "args": ""
+  },
+  {
+   "do": "chat-send",
+   "text": "select something codex",
+   "attach": false
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.busy",
+   "frames": 900,
+   "eq": false
+  },
+  {
+   "expect": "chat.0.kind",
+   "eq": "user"
+  },
+  {
+   "expect": "chat.count",
+   "min": 3
+  },
+  {
+   "expect": "chat.-1.kind",
+   "eq": "agent"
+  },
+  {
+   "expect": "chat.sessionId",
+   "ne": ""
+  },
+  {
+   "expect": "chat.busy",
+   "eq": false
+  },
+  {
+   "do": "chat-new"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "do": "chat-settings",
+   "backend": "mock",
+   "command": "env:OU_AGENT_MOCK",
+   "args": ""
+  },
+  {
+   "do": "agent-stop"
+  },
+  {
+   "expect": "agent.active",
+   "eq": false
+  }
+ ]
+}

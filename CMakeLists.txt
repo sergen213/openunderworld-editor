@@ -25,7 +25,7 @@ endif()
 
 # src/edit: editor data model (no UI). src/editor: the editor application (Dear ImGui). src/launcher: ou-editor-launcher
 # (Qt). Each owns its CMakeLists.txt.
-foreach(dir src/edit src/editor src/launcher)
+foreach(dir src/edit src/agent src/editor src/launcher)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${dir}/CMakeLists.txt")
     add_subdirectory(${dir})
   endif()

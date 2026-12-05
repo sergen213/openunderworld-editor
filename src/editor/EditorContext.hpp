@@ -54,6 +54,7 @@ enum class Mode : uint8_t {
 struct ContentServices; // Content.hpp
 struct LevelServices;   // LevelTools.hpp
 struct GameWindow;      // GameWindow.hpp
+class AgentServices;    // Agent.hpp
 
 struct EditorContext {
     // ---- services ----
@@ -78,6 +79,7 @@ struct EditorContext {
     std::map<uint16_t, std::string> objectList; // objectlist.txt
     std::vector<std::unique_ptr<Panel>> panels;
     std::shared_ptr<ContentServices> content; // asset catalog, thumbnails (content(ctx) makes it; Content.hpp)
+    AgentServices* agent = nullptr; // the agent bridge's editor side (EditorApp owns it; null in --list-commands)
     std::shared_ptr<LevelServices> levelTools; // placement palette, trigger handles (level(ctx) makes it; LevelTools.hpp)
     std::shared_ptr<GameWindow> gameWin;      // the standalone game started from the editor (gameWindow(ctx); GameWindow.hpp)
 

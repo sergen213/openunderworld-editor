@@ -41,6 +41,10 @@ public:
     bool canRedo() const { return pos_ < done_.size(); }
     const std::string& undoLabel() const; // empty when none
     const std::string& redoLabel() const;
+    // Folds the applied transactions [from, position()) into one named `label` (an agent's turn: one undo takes it all
+    // back). The documents are not touched, only how the steps are recorded: undoing it writes every change's first
+    // `before`, redoing every last `after`. No-op when `from` is not below position(). Listeners see Event::Merged.
+    void collapse(size_t from, const std::string& label);
     void endMerge() { mergeOpen_ = false; } // the drag ended: the next push with the same key starts a new transaction
 
     void markSaved();

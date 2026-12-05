@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -15,6 +16,7 @@
 #include <nlohmann/json.hpp>
 
 #include "app/game/EditorHooks.hpp"
+#include "editor/Agent.hpp"
 #include "editor/EditorContext.hpp"
 #include "editor/EditorTest.hpp"
 
@@ -101,6 +103,7 @@ private:
     std::string title_;                            // the window title set last
     std::string dialogDir_, dialogName_, dialogError_; // the New / Open Project dialog
     ImDrawData* drawData_ = nullptr;
+    std::unique_ptr<AgentServices> agent_; // the agent bridge (Agent.hpp); its session is off until started
 };
 
 } // namespace ou::editor

@@ -12,9 +12,11 @@
 #include <string_view>
 #include <vector>
 
+#include "agent/Proxy.hpp"
 #include "app/game/EditorHooks.hpp"
 #include "config/Config.hpp"
 #include "edit/Project.hpp"
+#include "editor/Agent.hpp"
 #include "editor/EditorApp.hpp"
 #include "editor/Layouts.hpp"
 #include "editor/Preferences.hpp"
@@ -44,6 +46,7 @@ int main(int argc, char** argv) {
     std::optional<std::filesystem::path> startProject;
     for (int i = 1; i < argc; ++i) {
         const std::string_view a = argv[i];
+        if (a == "--agent-bridge-stdio") return ou::agent::runStdioProxy(); // an agent CLI's MCP server command (docs/agent.md): no window, no game
         if ((a == "--editor-test" || a == "--self-test") && i + 1 < argc) {
             testFile = argv[++i];
             continue;
@@ -75,6 +78,10 @@ int main(int argc, char** argv) {
         if (a == "--list-commands") { // docs/shortcuts.md: every registered command, its shortcut and what it does
             const ou::editor::EditorApp app(nullptr, std::nullopt, {});
             std::fputs(ou::editor::commandsMarkdown(app.commands()).c_str(), stdout);
+            return 0;
+        }
+        if (a == "--agent-reference") { // docs/agent-reference.md
+            std::fputs(ou::editor::agentReference().c_str(), stdout);
             return 0;
         }
         if (a == "--list-layouts" || a == "--list-themes") { // "id<TAB>name" lines (the launcher's choices)

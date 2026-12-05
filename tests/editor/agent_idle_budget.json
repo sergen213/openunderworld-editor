@@ -1,0 +1,108 @@
+{
+ "version": 1,
+ "name": "agent idle frame budget: the AI Agent panel open with a streaming reply stays under the idle frame budget",
+ "maxFrames": 2400,
+ "steps": [
+  {
+   "do": "open-level",
+   "unit": "l2_cliffclimb"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "do": "new-project",
+   "path": "proj",
+   "name": "IdleAgent"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "do": "chat-settings",
+   "backend": "mock",
+   "command": "env:OU_AGENT_MOCK",
+   "args": "",
+   "consent": true,
+   "autoAttach": false
+  },
+  {
+   "do": "layout",
+   "preset": "ai-assist"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 30
+  },
+  {
+   "expect": "panel.AI Agent",
+   "eq": true
+  },
+  {
+   "do": "set-camera",
+   "position": [
+    -35002.4,
+    -15613.9,
+    565.2
+   ],
+   "target": [
+    -34746.9,
+    -14647.1,
+    569.1
+   ]
+  },
+  {
+   "do": "select-uid",
+   "uid": 3831
+  },
+  {
+   "do": "wait-frames",
+   "frames": 60
+  },
+  {
+   "do": "chat-send",
+   "text": "[{\"say\": \"Line 0: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 1: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 2: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 3: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 4: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 5: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 6: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 7: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 8: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 9: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 10: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 11: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 12: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 13: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 14: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 15: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 16: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 17: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 18: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 19: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 20: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 21: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 22: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 23: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 24: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 25: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 26: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 27: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 28: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 29: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 30: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 31: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 32: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 33: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 34: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 35: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 36: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 37: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 38: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 39: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 40: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 41: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 42: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 43: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 44: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 45: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 46: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 47: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 48: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 49: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 50: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 51: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 52: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 53: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 54: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 55: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 56: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 57: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 58: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 59: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 60: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 61: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 62: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 63: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 64: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 65: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 66: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 67: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 68: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"say\": \"Line 69: the rock moved a little to the left, the light is warmer, the water looks calmer now. \"}, {\"sleep\": 40}, {\"hang\": true}]",
+   "attach": false
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.count",
+   "min": 2,
+   "frames": 600
+  },
+  {
+   "do": "wait-frames",
+   "frames": 20
+  },
+  {
+   "do": "mark"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 120
+  },
+  {
+   "expect": "chat.busy",
+   "eq": true
+  },
+  {
+   "expect": "fps",
+   "min": 1
+  },
+  {
+   "expect": "frameMs.sinceMark",
+   "max": 25
+  },
+  {
+   "do": "chat-stop"
+  },
+  {
+   "do": "wait-until",
+   "probe": "chat.busy",
+   "eq": false,
+   "frames": 600
+  }
+ ]
+}

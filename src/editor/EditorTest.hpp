@@ -6,6 +6,7 @@
 //   {"version": 1, "name": "...", "maxFrames": 3600, "steps": [
 //     {"do": "open-level", "unit": "l2_cliffclimb", "spawn": [x, y, z, yawDeg]},   spawn optional (unit frame)
 //     {"do": "wait-frames", "frames": 30},
+//     {"do": "wait-until", "probe": "agent.chat.status", "eq": "idle", "frames": 600} (eq / ne / min / max; fails when it never holds)
 //     {"do": "set-camera", "position": [x, y, z], "target": [x, y, z]},
 //     {"do": "select-uid", "uid": 1234, "toggle": true},                             toggle optional (Ctrl+click)
 //     {"do": "command", "id": "play.simulate"},                                       a registered command, as a menu runs it
@@ -196,7 +197,7 @@ public:
     bool passed() const { return done_ && failures_.empty(); }
     // The run is ending (the loop quit) right after the last step ran (a step that quits, e.g. a prompt's "Don't Save"):
     // the scenario is over. Returns done().
-    bool endedByQuit() { return done_ = done_ || (next_ == steps_.size() && waiting_ == 0); }
+    bool endedByQuit() { return done_ = done_ || (next_ == steps_.size() && waiting_ == 0 && !until_); }
     const std::vector<std::string>& failures() const { return failures_; }
     const std::string& name() const { return name_; }
 
@@ -205,6 +206,8 @@ private:
     std::vector<nlohmann::json> steps_;
     size_t next_ = 0;
     int waiting_ = 0, frames_ = 0, maxFrames_ = 3600;
+    const nlohmann::json* until_ = nullptr; // the running wait-until step
+    int untilLeft_ = 0;
     bool done_ = false;
     std::vector<std::string> failures_;
 };
