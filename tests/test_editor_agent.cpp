@@ -38,6 +38,11 @@ TEST(AgentClasses, StepsCannotBypassThePermissionModel) {
     EXPECT_EQ(stepClass({{"do", "create"}}), Class::Mutate);
     EXPECT_EQ(stepClass({{"do", "select-key"}}), Class::View);
     EXPECT_EQ(stepClass({{"do", "set-camera"}}), Class::View);
+    for (const char* d : {"anim-subject", "anim-clip", "anim-time", "anim-play", "anim-mark", "anim-set", "anim-edit-select", "game-stop", "game-wait"})
+        EXPECT_EQ(stepClass({{"do", d}}), Class::View) << d;
+    for (const char* d : {"anim-edit-op", "anim-edit-value", "anim-import", "anim-export"}) EXPECT_EQ(stepClass({{"do", d}}), Class::Mutate) << d;
+    for (const char* d : {"share-install", "share-import", "share-active"}) EXPECT_EQ(stepClass({{"do", d}}), Class::Destructive) << d;
+    EXPECT_EQ(stepClass({{"do", "game-args"}}), Class::Forbidden);
     EXPECT_EQ(stepClass({{"do", "stop"}}), Class::View);
     EXPECT_EQ(stepClass({{"do", "stop"}, {"keep", true}}), Class::Mutate);
     EXPECT_EQ(stepClass({{"do", "level-variant"}, {"remove", "x"}}), Class::Destructive);

@@ -62,6 +62,7 @@ const std::set<std::string> kForbiddenSteps = {
     "prompt",              // the user's own questions (unsaved changes, permissions) are theirs to answer
     "screenshot",          // viewport_screenshot
     "content-write",       // project_files
+    "game-args",           // free-form arguments for the child ou-game process
     "agent-start", "agent-stop", "agent-turn", "agent-end-turn", "agent-mode", "agent-call", "agent-cancel", "agent-pause", // the bridge is not its own client
 };
 // They move what the user sees, never the project's data: allowed even in Read only mode.
@@ -72,10 +73,13 @@ const std::set<std::string> kViewSteps = {
     "content-browse", "content-select", "content-view", "content-inspect", "content-wait", "content-refresh", "content-thumbnail",
     "palette-wait", "palette-arm", "level-select", "level-preview", "measure", "bounds", "outliner-filter", "search", "layout",
     "validate-shader", "section-open", "runtime-select", "trace", "time-scale", "play", "simulate", "pause", "step", "restart",
+    "anim-subject", "anim-clip", "anim-time", "anim-play", "anim-mark", "anim-set", "anim-edit-mode", "anim-edit-select", // what the Animation panel shows
+    "game-stop", "game-focus", "game-wait",
     "open-level", "graphics", "revert-graphics", "brightness", "time-of-day", "selection-set", "clipboard-text", "copy", "autosave", "add-recent", "prune-recent",
 };
 const std::set<std::string> kDestructiveSteps = {"save-project", "save-project-as", "close-project", "new-project", "open-project", "revert-level",
-                                                 "delete-unused-meshes", "content-delete", "level-import"};
+                                                 "delete-unused-meshes", "content-delete", "level-import",
+                                                 "share-install", "share-import", "share-active"}; // the user's installed-project list and active project
 
 } // namespace
 
@@ -320,7 +324,8 @@ ToolDef editorStep(AgentServices& a) {
         c.describe = "step " + brief(s), c.grantKey = "editor_step:" + d;
         if (c.cls == Class::Forbidden) return refused("the step '" + d + "' is not available to the agent" + (d == "command" ? " (use editor_run_command)" : d == "screenshot" ? " (use viewport_screenshot)" : ""));
         // Steps that name a file: inside the project only (they read or write it); the project lifecycle steps ask.
-        for (const char* key : {"file", "path"}) {
+        if (d == "share-import" && s.contains("dest")) return refused("share-import: 'dest' is not available to the agent (it imports into the project list)");
+        for (const char* key : {"file", "path", "dir"}) {
             if (!s.contains(key)) continue;
             if (!s[key].is_string()) return refused(std::string(key) + " must be a string");
             const bool lifecycle = d == "new-project" || d == "open-project" || d == "save-project-as" || d == "add-recent";
@@ -332,12 +337,12 @@ ToolDef editorStep(AgentServices& a) {
     t.run = [&a](Call& call) -> ToolResult {
         Json step = call.args["step"];
         const std::string d = step["do"];
-        if (step.contains("file") || step.contains("path")) { // project-relative -> absolute, links refused
+        if (step.contains("file") || step.contains("path") || step.contains("dir")) { // project-relative -> absolute, links refused
             const bool lifecycle = d == "new-project" || d == "open-project" || d == "save-project-as" || d == "add-recent";
             if (!lifecycle) {
                 if (!a.ctx.project) return ToolResult::error("no project is open");
                 const agent::ProjectFs fs(a.ctx.project->dir());
-                for (const char* key : {"file", "path"})
+                for (const char* key : {"file", "path", "dir"})
                     if (step.contains(key)) {
                         std::filesystem::path abs;
                         if (auto why = fs.checkedPath(step[key].get<std::string>(), abs); !why.empty()) return ToolResult::error(std::string(key) + ": " + why);

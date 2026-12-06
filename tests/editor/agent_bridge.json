@@ -754,6 +754,84 @@
    "tool": "editor_step",
    "args": {
     "step": {
+     "do": "game-args",
+     "args": "--anything"
+    }
+   },
+   "as": "g0"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.g0.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
+     "do": "anim-export",
+     "dir": "/tmp/agent-escape",
+     "name": "x"
+    }
+   },
+   "as": "g1"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.g1.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
+     "do": "anim-import",
+     "path": "../../etc/passwd"
+    }
+   },
+   "as": "g2"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.g2.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
+     "do": "share-import",
+     "file": "p.ouproject",
+     "dest": "/tmp/agent-escape"
+    }
+   },
+   "as": "g3"
+  },
+  {
+   "do": "wait-frames",
+   "frames": 3
+  },
+  {
+   "expect": "agent.result.g3.error",
+   "eq": true
+  },
+  {
+   "do": "agent-call",
+   "tool": "editor_step",
+   "args": {
+    "step": {
      "do": "screenshot",
      "path": "x.ppm"
     }

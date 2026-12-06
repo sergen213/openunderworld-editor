@@ -9,3 +9,7 @@ imgui.ini
 *.000
 *.001
 *.002
+
+# build and test logs written next to the build dirs
+/build-*.log*
+/build-*.out
