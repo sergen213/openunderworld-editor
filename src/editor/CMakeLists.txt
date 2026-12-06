@@ -395,6 +395,45 @@ EOF
     $<TARGET_FILE:ou-game> $<TARGET_FILE:ou-editor> ${PROJECT_SOURCE_DIR}/tests/project_play/make_anim_project.json
     ${PROJECT_SOURCE_DIR}/tests/determinism/play_determinism.json ${OU_ENGINE_DIR}/tests/replays/ballcourt_door_lever.txt ${dir})
   set_tests_properties(editor_game_project_play_anim PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+  # Live reload of an animation edit: a watching ou-game on a project WITHOUT the edit has the animation document copied
+  # in right after it started; its first reload (before tick 0) must play exactly as ou-game --project on the edited
+  # project does, tick for tick (World::reloadAnims through ProjectWatch), and differ from the unedited game.
+  set(dir ${CMAKE_CURRENT_BINARY_DIR}/editor_selftest/project_reload_anim)
+  add_test(NAME editor_game_project_reload_anim COMMAND sh -c [=[
+    [ -n "$OU_GAME_DIR" ] && [ -n "$DISPLAY$WAYLAND_DISPLAY" ] || exit 77
+    game=$0 editor=$1 make=$2 script=$3 dir=$4 n=360
+    case "$dir" in /*) ;; *) exit 1 ;; esac
+    rm -rf "$dir" && mkdir -p "$dir/data" "$dir/config" && cd "$dir" || exit 1
+    run() {
+      tag=$1 bin=$2; shift 2
+      XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" OU_STATE_HASH_LOG="$dir/$tag.hashes" "$bin" --game-dir "$OU_GAME_DIR" \
+        --renderer opengl --level 'pc-w\l4_ballcourt.drm' --spawn -20066,14150,3540,0 --no-audio \
+        --no-movies --no-cinematics --sync-loads --width 1280 --height 720 "$@" >"$dir/$tag.out" 2>"$dir/$tag.log"
+    }
+    run make "$editor" --self-test "$make" || { echo "making the project failed"; cat "$dir/make.out"; exit 1; }
+    [ -f proj/animations/lara.json ] || { echo "no animation document"; ls -R proj; exit 1; }
+    cp -r proj projR && rm -rf projR/animations
+    run plain "$game" --input-script "$script" --frames 420 || { echo "ou-game failed"; tail -n 20 plain.log; exit 1; }
+    run fresh "$game" --input-script "$script" --frames 420 --project "$dir/proj" || { echo "ou-game --project failed"; tail -n 20 fresh.log; exit 1; }
+    (run reload "$game" --input-script "$script" --frames 600 --project "$dir/projR" --project-watch) &
+    pid=$!
+    until grep -q 'ou-game: project AnimFixture' reload.log 2>/dev/null; do kill -0 $pid 2>/dev/null || break; sleep 0.02; done
+    cp -r proj/animations projR/
+    wait $pid; code=$?
+    grep -E 'ou-game: project|reload' reload.log
+    [ $code = 0 ] || { echo "ou-game --project-watch ended with $code"; exit 1; }
+    grep -q 'reloaded at tick 0:' reload.log || { echo "no reload before tick 0"; exit 1; }
+    for t in plain fresh reload; do
+      head -n $n $t.hashes >$t.first
+      [ "$(wc -l <$t.first)" = $n ] || { echo "$t: fewer than $n ticks logged"; exit 1; }
+      echo "$t: $(sed -n "${n}p" $t.first)"
+    done
+    cmp -s plain.first fresh.first && { echo "the animation edit changed nothing"; exit 1; }
+    diff fresh.first reload.first | head -n 6
+    cmp -s fresh.first reload.first]=]
+    $<TARGET_FILE:ou-game> $<TARGET_FILE:ou-editor> ${PROJECT_SOURCE_DIR}/tests/project_play/make_anim_project.json
+    ${OU_ENGINE_DIR}/tests/replays/ballcourt_door_lever.txt ${dir})
+  set_tests_properties(editor_game_project_reload_anim PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
   # The keyboard shortcut reference is the registry's: docs/shortcuts.md must be `ou-editor --list-commands`'s output.
   add_test(NAME editor_shortcuts_doc COMMAND sh -c [=["$0" --list-commands | diff -u "$1" -]=] $<TARGET_FILE:ou-editor>
     ${PROJECT_SOURCE_DIR}/docs/shortcuts.md)
