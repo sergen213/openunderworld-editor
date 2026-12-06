@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-12-05
 
 * **Install to Game** (File menu, Project Settings): copies the saved project into the game's own project list (per-user
   data folder, never the game folder) and offers to make it the active project and launch the game; **Update Installed
