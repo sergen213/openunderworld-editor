@@ -1,5 +1,7 @@
 # OpenUnderworld Editor
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/X4J02COYWB)
+
 An Unreal-inspired level and game editor for Tomb Raider: Underworld, built on the
 [OpenUnderworld](https://github.com/sergen213/openunderworld) engine: the same World, renderer (OpenGL / Vulkan with ray tracing), Jolt physics,
 water and ambient-occlusion systems the game uses, with Dear ImGui (docking) on top through the engine's own SDL3 window
